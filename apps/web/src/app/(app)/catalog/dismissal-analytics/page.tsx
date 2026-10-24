@@ -5,6 +5,7 @@ import { PageSubnav } from '@/components/PageSubnav';
 import { apiFetch } from '@/lib/api';
 import shared from '../../../page-shared.module.css';
 import styles from './page.module.css';
+import { ManagerTurnoverMatrix } from './ManagerTurnoverMatrix';
 
 type NamedCount = { label: string; count: number; id?: string | null };
 type Flow = { reason: string; destination: string; count: number };
@@ -493,6 +494,8 @@ function DismissalDashboardInner() {
           </div>
         </>
       ) : null}
+
+      <ManagerTurnoverMatrix />
     </div>
   );
 }

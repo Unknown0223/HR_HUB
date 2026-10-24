@@ -12,6 +12,8 @@ import {
   parseScheduleSettings,
 } from '../attendance/schedule-settings';
 import { round2 } from './catalog-hours.util';
+import { buildTurnoverMatrix, divisionSubtree } from './manager-turnover';
+import { runUnscoped } from '../common/data-scope';
 import { fmtHm, minutesOfDay } from '../attendance/attendance-day';
 import { CHANNEL_LABELS, STAGE_LABELS } from '../recruitment/recruitment.constants';
 
@@ -8316,6 +8318,76 @@ ORDER BY pp.month;`,
       colTotals,
       grandTotal: colTotals.reduce((s, n) => s + n, 0),
     };
+  }
+
+  /** «Матрица: руководитель × месяц» — hires / dismissals per responsible manager. */
+  async managerTurnoverMatrix(tenantId: string, opts: { year?: number; divisionId?: string } = {}) {
+    const year =
+      opts.year && Number.isInteger(opts.year) && opts.year >= 2000 && opts.year <= 2100
+        ? opts.year
+        : new Date().getFullYear();
+    const start = new Date(Date.UTC(year, 0, 1));
+    const end = new Date(Date.UTC(year, 11, 31, 23, 59, 59, 999));
+
+    // Org structure only (no personal data) — read unscoped so a manager's chain resolves past their subtree.
+    const divisions = await runUnscoped(() =>
+      this.prisma.division.findMany({
+        where: { tenantId },
+        select: { id: true, parentId: true, managerId: true },
+      }),
+    );
+
+    const where: Prisma.EmployeeWhereInput = {
+      tenantId,
+      OR: [{ hiredAt: { gte: start, lte: end } }, { dismissedAt: { gte: start, lte: end } }],
+    };
+    if (opts.divisionId) {
+      where.divisionId = { in: [...divisionSubtree(opts.divisionId, divisions)] };
+    }
+
+    const employees = await this.prisma.employee.findMany({
+      where,
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        middleName: true,
+        divisionId: true,
+        hiredAt: true,
+        dismissedAt: true,
+        division: { select: { name: true } },
+        position: { select: { name: true } },
+        dismissalReason: { select: { name: true } },
+      },
+    });
+
+    const managerIds = [...new Set(divisions.map((d) => d.managerId).filter((x): x is string => !!x))];
+    const managers = managerIds.length
+      ? await runUnscoped(() =>
+          this.prisma.employee.findMany({
+            where: { tenantId, id: { in: managerIds } },
+            select: { id: true, firstName: true, lastName: true, middleName: true },
+          }),
+        )
+      : [];
+    const fio = (p: { lastName: string; firstName: string; middleName: string | null }) =>
+      [p.lastName, p.firstName, p.middleName].filter(Boolean).join(' ');
+
+    return buildTurnoverMatrix({
+      year,
+      divisions,
+      managerNames: new Map(managers.map((m) => [m.id, fio(m)])),
+      employees: employees.map((e) => ({
+        id: e.id,
+        name: fio(e),
+        divisionId: e.divisionId,
+        division: e.division?.name ?? null,
+        position: e.position?.name ?? null,
+        hiredAt: e.hiredAt,
+        dismissedAt: e.dismissedAt,
+        reason: e.dismissalReason?.name ?? null,
+      })),
+    });
   }
 
   /**

@@ -5,6 +5,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -236,6 +237,21 @@ export class CatalogController {
       from,
       to,
     );
+  }
+
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Get('analytics/manager-turnover')
+  @ApiQuery({ name: 'year', required: false })
+  @ApiQuery({ name: 'divisionId', required: false })
+  managerTurnover(
+    @CurrentTenant() t: string | null,
+    @Query('year') year?: string,
+    @Query('divisionId', new ParseUUIDPipe({ optional: true })) divisionId?: string,
+  ) {
+    return this.catalog.managerTurnoverMatrix(this.catalog.requireTenant(t), {
+      year: year ? Number(year) : undefined,
+      divisionId,
+    });
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)

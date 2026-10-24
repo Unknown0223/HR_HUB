@@ -1,0 +1,237 @@
+.card {
+  min-height: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.select {
+  font: inherit;
+  font-size: 13px;
+  height: 36px;
+  padding: 0 10px;
+  max-width: 260px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--shadow-focus);
+}
+
+.legendHired {
+  color: #16a34a;
+  font-weight: 600;
+}
+
+.legendDismissed {
+  color: #dc2626;
+  font-weight: 600;
+}
+
+.noData {
+  margin: 8px 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  transition: opacity 0.15s ease;
+}
+
+.busy {
+  opacity: 0.55;
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.th {
+  position: sticky;
+  top: 0;
+  padding: 10px 8px;
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+}
+
+.th:hover {
+  color: var(--ink);
+}
+
+.th:first-child {
+  text-align: left;
+}
+
+.sortIcon {
+  margin-left: 3px;
+  font-size: 10px;
+}
+
+.sortIdle {
+  opacity: 0.35;
+}
+
+.table td {
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.table tbody tr:hover td {
+  background: var(--surface-subtle);
+}
+
+.sticky {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+
+.table thead th.sticky {
+  z-index: 4;
+  background: var(--surface-subtle);
+}
+
+.table td.manager {
+  text-align: left;
+  font-weight: 600;
+  color: var(--ink);
+  min-width: 220px;
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-right: 1px solid var(--line);
+}
+
+.noManager {
+  font-style: italic;
+  color: var(--ink-muted) !important;
+  font-weight: 500 !important;
+}
+
+.cell {
+  min-width: 64px;
+}
+
+.pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.slash {
+  color: var(--ink-muted);
+}
+
+.empty {
+  color: var(--ink-muted);
+  opacity: 0.6;
+}
+
+.num {
+  appearance: none;
+  border: none;
+  background: none;
+  padding: 1px 3px;
+  border-radius: 5px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.num:hover {
+  text-decoration: underline;
+  background: var(--surface-subtle);
+}
+
+.num:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.hired {
+  color: #16a34a !important;
+}
+
+.dismissed {
+  color: #dc2626 !important;
+}
+
+.table td.total {
+  font-weight: 700;
+  min-width: 82px;
+}
+
+.table tfoot td {
+  background: var(--surface-subtle);
+  font-weight: 700;
+  border-top: 2px solid var(--line-strong);
+  border-bottom: none;
+}
+
+.list {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.list th {
+  text-align: left;
+  padding: 8px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+  border-bottom: 1px solid var(--line);
+}
+
+.list td {
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.link {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
