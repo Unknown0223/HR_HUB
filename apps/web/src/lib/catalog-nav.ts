@@ -38,7 +38,6 @@ export const CATALOG_NAV: NavGroup[] = [
       { href: '/catalog/clearance-templates', label: 'Шаблоны обходных листов' },
       { href: '/catalog/absences', label: 'Все отсутствия сотрудников' },
       { href: '/catalog/absence-types', label: 'Типы отпуска' },
-      { href: '/catalog/timesheet-adjustments', label: 'Корректировки табеля' },
       { href: '/catalog/hr-requests', label: 'Заявки на кадровые изменения' },
       { href: '/catalog/incidents', label: 'Инциденты' },
       { href: '/catalog/incident-types', label: 'Типы инцидента' },
@@ -49,8 +48,6 @@ export const CATALOG_NAV: NavGroup[] = [
       { href: '/positions?tab=groups', label: 'Группа должностей' },
       { href: '/catalog/position-groups', label: 'Группа должностей (справочник)' },
       { href: '/catalog/grades', label: 'Разряды' },
-      { href: '/catalog/staff-positions', label: 'Позиции' },
-      { href: '/catalog/staff-positions/structure', label: 'Оргструктура по позициям' },
       { href: '/catalog/tariff-groups', label: 'Тарифные группы' },
       { href: '/catalog/tariff-approvals', label: 'Утверждения тарифных групп' },
       { href: '/catalog/grade-history', label: 'Повышение разрядов' },
@@ -229,26 +226,6 @@ export const RESOURCE_META: Record<string, { title: string; fields: FieldDef[] }
       { name: 'note', label: 'Примечание' },
     ],
   },
-  'staff-positions': {
-    title: 'Позиции',
-    fields: [
-      { name: 'divisionId', label: 'Подразделение', required: true },
-      { name: 'openedAt', label: 'Дата открытия', type: 'date', required: true },
-      { name: 'closedAt', label: 'Дата закрытия', type: 'date' },
-      { name: 'positionId', label: 'Должность', required: true },
-      { name: 'groupName', label: 'Группа позиций' },
-      { name: 'gradeId', label: 'Разряд' },
-      { name: 'scheduleId', label: 'График работы' },
-      { name: 'vacationDays', label: 'Кол-во отпускных дней', type: 'number' },
-      { name: 'roles', label: 'Роли' },
-      { name: 'code', label: 'Код' },
-      { name: 'headcount', label: 'Количество единиц', type: 'number', required: true },
-      { name: 'title', label: 'Название', required: true },
-      { name: 'isActive', label: 'Статус', type: 'boolean' },
-      { name: 'isPrimary', label: 'Основной', type: 'boolean' },
-      { name: 'contractualSalary', label: 'Договорная зарплата', type: 'boolean' },
-    ],
-  },
   'dismissal-reasons': {
     title: 'Причины увольнения',
     fields: [
@@ -356,15 +333,6 @@ export const RESOURCE_META: Record<string, { title: string; fields: FieldDef[] }
     fields: [
       { name: 'code', label: 'Код', required: true },
       { name: 'name', label: 'Наименование', required: true },
-    ],
-  },
-  'timesheet-adjustments': {
-    title: 'Корректировки табеля',
-    fields: [
-      { name: 'employeeId', label: 'Сотрудник', required: true },
-      { name: 'workDate', label: 'Дата', type: 'date', required: true },
-      { name: 'newStatus', label: 'Новый статус (on_time/late/absent/leave/day_off)', required: true },
-      { name: 'reason', label: 'Причина', required: true },
     ],
   },
   'schedule-shifts': {

@@ -16,8 +16,6 @@ import {
 import { apiDownload, apiFetch } from '@/lib/api';
 import type { ColumnDef } from '@/lib/catalog-columns';
 import { downloadCsv } from '@/lib/csv';
-import { mediaSrc } from '@/lib/media';
-import { PhotoThumb, usePhotoLightbox, type PhotoLightboxApi } from '@/components/PhotoLightbox';
 import { downloadXlsxViaApi } from '@/lib/excel';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import { useUrlParam } from '@/lib/use-url-state';
@@ -153,10 +151,6 @@ function StatusBadge({ active }: { active: boolean }) {
   );
 }
 
-function initials(last: string, first: string) {
-  return `${(last || '?')[0] ?? ''}${(first || '?')[0] ?? ''}`.toUpperCase();
-}
-
 function fullName(p: {
   lastName: string;
   firstName: string;
@@ -191,56 +185,122 @@ function findChild(node: TreeNode, id: string): TreeNode | undefined {
   return (node.children ?? []).find((c) => c.id === id);
 }
 
-function Avatar({
-  photoUrl,
-  lastName,
-  firstName,
-  sizeClass,
-  lightbox,
-  slides,
-  index = 0,
+function empCountLabel(n: number) {
+  return n === 1 ? '1 сотрудник' : `${n} сотрудника(ов)`;
+}
+
+function collectIds(nodes: TreeNode[], depth: number, maxDepth: number, out: Set<string>) {
+  for (const n of nodes) {
+    if (!n.children?.length) continue;
+    if (depth < maxDepth) out.add(n.id);
+    collectIds(n.children, depth + 1, maxDepth, out);
+  }
+  return out;
+}
+
+function LadderRow({
+  node,
+  level,
+  open,
+  onToggle,
 }: {
-  photoUrl: string | null;
-  lastName: string;
-  firstName: string;
-  sizeClass?: string;
-  lightbox?: PhotoLightboxApi;
-  slides?: { src: string; caption?: string }[];
-  index?: number;
+  node: TreeNode;
+  level: number;
+  open: Set<string>;
+  onToggle: (id: string) => void;
 }) {
-  const src = mediaSrc(photoUrl);
-  if (src && lightbox) {
-    return (
-      <PhotoThumb
-        className={sizeClass || chart.avatar}
-        src={src}
-        alt=""
-        width={42}
-        height={42}
-        lightbox={lightbox}
-        slides={slides?.length ? slides : [{ src, caption: `${lastName} ${firstName}` }]}
-        index={index}
-      />
-    );
-  }
-  if (src) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        className={sizeClass || chart.avatar}
-        src={src}
-        alt=""
-        width={42}
-        height={42}
-        loading="lazy"
-        decoding="async"
-      />
-    );
-  }
+  const kids = node.children ?? [];
+  const isOpen = open.has(node.id);
   return (
-    <span className={chart.avatarFallback}>
-      {initials(lastName, firstName)}
-    </span>
+    <li className={chart.ladderItem}>
+      <div className={chart.ladderRow}>
+        {kids.length ? (
+          <button
+            type="button"
+            className={chart.ladderToggle}
+            onClick={() => onToggle(node.id)}
+            aria-expanded={isOpen}
+            aria-label={isOpen ? 'Свернуть' : 'Развернуть'}
+          >
+            <i className={`fas ${isOpen ? 'fa-minus' : 'fa-plus'}`} aria-hidden />
+          </button>
+        ) : (
+          <span className={chart.ladderLeaf} aria-hidden />
+        )}
+        <span className={`${chart.ladderCode} ${headerClass(level)}`}>{node.code || node.name}</span>
+        <div className={chart.ladderMain}>
+          <div className={chart.ladderName}>{node.name}</div>
+          <div className={chart.ladderMgr}>
+            {node.manager ? (
+              <>
+                <i className="fas fa-user-tie" aria-hidden /> {fullName(node.manager)}
+                {node.manager.positionName ? (
+                  <span className={chart.ladderMgrPos}> · {node.manager.positionName}</span>
+                ) : null}
+              </>
+            ) : (
+              <span className={chart.emptyMgr}>Руководитель не назначен</span>
+            )}
+          </div>
+        </div>
+        <div className={chart.ladderStats}>
+          <Link className={chart.empLink} href={`/employees?divisionId=${node.id}`}>
+            <i className="fas fa-users" aria-hidden /> {empCountLabel(node.employeeCount)}
+          </Link>
+          {node.childDivisionCount ? (
+            <span className={chart.ladderSub}>
+              <i className="fas fa-sitemap" aria-hidden /> {node.childDivisionCount}
+            </span>
+          ) : null}
+        </div>
+      </div>
+      {kids.length && isOpen ? (
+        <ul className={chart.ladderList}>
+          {kids.map((k) => (
+            <LadderRow key={k.id} node={k} level={level + 1} open={open} onToggle={onToggle} />
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
+
+function LadderTree({ roots }: { roots: TreeNode[] }) {
+  const visible = useMemo(
+    () => roots.filter((r) => !isStubNode(r) || r.children?.length),
+    [roots],
+  );
+  const [open, setOpen] = useState<Set<string>>(() => collectIds(visible, 0, 2, new Set()));
+
+  function toggle(id: string) {
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  return (
+    <div className={chart.ladder}>
+      <div className={chart.ladderActions}>
+        <button
+          type="button"
+          className={chart.footerBtn}
+          onClick={() => setOpen(collectIds(visible, 0, Infinity, new Set()))}
+        >
+          Развернуть все
+        </button>
+        <button type="button" className={chart.footerBtn} onClick={() => setOpen(new Set())}>
+          Свернуть все
+        </button>
+      </div>
+      <ul className={`${chart.ladderList} ${chart.ladderRoot}`}>
+        {visible.map((r) => (
+          <LadderRow key={r.id} node={r} level={0} open={open} onToggle={toggle} />
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -257,27 +317,9 @@ function OrgCard({
   stubsOpen?: boolean;
   onToggleStubs?: () => void;
 }) {
-  const photos = usePhotoLightbox();
-  const empLabel =
-    node.employeeCount === 1
-      ? '1 сотрудник'
-      : `${node.employeeCount} сотрудника(ов)`;
   const stubCount = (node.children ?? []).filter(isStubNode).length;
-  const cardSlides = [
-    node.manager
-      ? {
-          src: mediaSrc(node.manager.photoUrl) || '',
-          caption: fullName(node.manager),
-        }
-      : null,
-    ...node.employeesPreview.map((e) => ({
-      src: mediaSrc(e.photoUrl) || '',
-      caption: fullName(e),
-    })),
-  ].filter((s): s is { src: string; caption: string } => Boolean(s?.src));
 
   return (
-    <>
     <div className={[chart.card, compact ? chart.miniCard : ''].filter(Boolean).join(' ')}>
       <div className={`${chart.cardHeader} ${headerClass(level)}`}>
         <span>{node.code || node.name}</span>
@@ -285,58 +327,24 @@ function OrgCard({
       <div className={chart.body}>
         <div className={chart.manager}>
           {node.manager ? (
-            <>
-              <Avatar
-                photoUrl={node.manager.photoUrl}
-                lastName={node.manager.lastName}
-                firstName={node.manager.firstName}
-                sizeClass={chart.managerPhoto}
-                lightbox={photos}
-                slides={cardSlides}
-                index={Math.max(
-                  0,
-                  cardSlides.findIndex(
-                    (s) => s.src === mediaSrc(node.manager?.photoUrl),
-                  ),
-                )}
-              />
-              <div className={chart.managerMeta}>
-                <div className={chart.managerName}>{fullName(node.manager)}</div>
-                <div className={chart.managerTitle}>
-                  {node.manager.positionName || 'Руководитель'}
-                </div>
+            <div className={chart.managerMeta}>
+              <div className={chart.managerName}>{fullName(node.manager)}</div>
+              <div className={chart.managerTitle}>
+                {node.manager.positionName || 'Руководитель'}
               </div>
-            </>
+            </div>
           ) : (
             <span className={chart.emptyMgr}>Руководитель не назначен</span>
           )}
         </div>
         <div className={chart.staffBlock}>
           <div className={chart.staffRow}>
-            <div className={chart.avatarStack}>
-              {node.employeesPreview.slice(0, 5).map((e) => {
-                const src = mediaSrc(e.photoUrl);
-                return (
-                  <Avatar
-                    key={e.id}
-                    photoUrl={e.photoUrl}
-                    lastName={e.lastName}
-                    firstName={e.firstName}
-                    lightbox={photos}
-                    slides={cardSlides}
-                    index={Math.max(
-                      0,
-                      src ? cardSlides.findIndex((s) => s.src === src) : 0,
-                    )}
-                  />
-                );
-              })}
-            </div>
+            <i className="fas fa-users" aria-hidden />
             <Link
               className={chart.empLink}
               href={`/employees?divisionId=${node.id}`}
             >
-              {empLabel}
+              {empCountLabel(node.employeeCount)}
             </Link>
           </div>
         </div>
@@ -350,8 +358,6 @@ function OrgCard({
         ) : null}
       </div>
     </div>
-    {photos.node}
-    </>
   );
 }
 
@@ -543,7 +549,7 @@ function DivisionsPageInner() {
   const [exportOpen, setExportOpen] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [chartMode, setChartMode] = useState<'focus' | 'full'>('focus');
+  const [chartMode, setChartMode] = useState<'ladder' | 'focus' | 'full'>('ladder');
   const [createOpen, setCreateOpen] = useState(false);
   const [createSaving, setCreateSaving] = useState(false);
   const [groupOpen, setGroupOpen] = useState(false);
@@ -1278,6 +1284,13 @@ function DivisionsPageInner() {
             <div className={chart.modeSwitch}>
               <button
                 type="button"
+                className={chartMode === 'ladder' ? chart.modeBtnActive : chart.modeBtn}
+                onClick={() => setChartMode('ladder')}
+              >
+                Лесенка
+              </button>
+              <button
+                type="button"
                 className={chartMode === 'focus' ? chart.modeBtnActive : chart.modeBtn}
                 onClick={() => setChartMode('focus')}
               >
@@ -1293,7 +1306,9 @@ function DivisionsPageInner() {
             </div>
           </div>
           {tree.length ? (
-            chartMode === 'focus' ? (
+            chartMode === 'ladder' ? (
+              <LadderTree roots={tree} />
+            ) : chartMode === 'focus' ? (
               <FocusChart roots={tree} />
             ) : (
               <FullMap roots={tree} />

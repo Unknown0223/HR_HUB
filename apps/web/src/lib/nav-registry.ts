@@ -94,6 +94,12 @@ export const NAV_SECTIONS: NavSection[] = [
         items: [
           { id: 'candidates', label: 'Кандидаты', href: '/catalog/candidates', faIcon: 'fa-user-plus' },
           { id: 'vacancies', label: 'Вакансии', href: '/catalog/vacancies', faIcon: 'fa-door-open' },
+          {
+            id: 'recruitment-analytics',
+            label: 'Аналитика подбора',
+            href: '/catalog/recruitment-analytics',
+            faIcon: 'fa-chart-bar',
+          },
         ],
       },
     ],
@@ -158,13 +164,6 @@ export const NAV_SECTIONS: NavSection[] = [
             faIcon: 'fa-briefcase',
             aliases: ['/positions', '/positions?tab=groups', '/catalog/position-groups'],
           },
-          {
-            id: 'staff-positions',
-            label: 'Позиции',
-            href: '/catalog/staff-positions',
-            faIcon: 'fa-code-branch',
-            aliases: ['/catalog/staff-positions/structure'],
-          },
         ],
       },
       {
@@ -201,7 +200,6 @@ export const NAV_SECTIONS: NavSection[] = [
           { id: 'problems', label: 'Проблемные отметки', href: '/attendance/problems', faIcon: 'fa-exclamation-triangle' },
           { id: 'latest', label: 'Последние отметки', href: '/attendance/latest', faIcon: 'fa-stream' },
           { id: 'correction', label: 'Корректировка табеля', href: '/attendance/correction', faIcon: 'fa-edit' },
-          { id: 'timesheet-adjustments', label: 'Корректировки табеля (часы)', href: '/catalog/timesheet-adjustments', faIcon: 'fa-th' },
         ],
       },
       {

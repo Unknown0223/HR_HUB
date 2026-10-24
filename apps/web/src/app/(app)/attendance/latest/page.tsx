@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { PageSubnav } from '@/components/PageSubnav';
 import { apiFetch } from '@/lib/api';
 import { mediaSrc } from '@/lib/media';
-import { fmtDateTimeTz } from '@/lib/tz';
+import { fmtDateTimeTz, ymdToday } from '@/lib/tz';
 import { PhotoThumb, usePhotoLightbox } from '@/components/PhotoLightbox';
 import styles from './page.module.css';
 
@@ -27,32 +27,51 @@ type Mark = {
   } | null;
 };
 
+const PAGE_SIZE = 500;
+
+type MarksPage = { items: Mark[]; total: number };
+
 function LatestInner() {
   const router = useRouter();
   const [rows, setRows] = useState<Mark[]>([]);
   const [error, setError] = useState('');
+  const [loaded, setLoaded] = useState(false);
   const photos = usePhotoLightbox();
 
   async function load() {
     setError('');
     try {
-      const data = await apiFetch<Mark[]>('/api/attendance/marks/latest?limit=12');
-      setRows(Array.isArray(data) ? data : []);
+      const day = ymdToday();
+      const all: Mark[] = [];
+      for (let page = 1; ; page++) {
+        const res = await apiFetch<MarksPage>(
+          `/api/attendance/marks?from=${day}&to=${day}&page=${page}&limit=${PAGE_SIZE}`,
+        );
+        const items = Array.isArray(res?.items) ? res.items : [];
+        all.push(...items);
+        if (items.length < PAGE_SIZE || page * PAGE_SIZE >= (res?.total ?? 0)) break;
+      }
+      setRows(all);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Ошибка');
+    } finally {
+      setLoaded(true);
     }
   }
 
   useEffect(() => {
     void load();
-    const t = setInterval(() => void load(), 15000);
+    const t = setInterval(() => void load(), 60000);
     return () => clearInterval(t);
   }, []);
 
   return (
     <div className={styles.wrap}>
-      <PageSubnav groupKey="marks" titleOverride="Отображение последних отметок" />
+      <PageSubnav groupKey="marks" titleOverride="Отметки за сегодня" />
       <div className={styles.toolbar}>
+        <span className={styles.count}>
+          Всего отметок за сегодня: <strong>{rows.length}</strong>
+        </span>
         <button
           type="button"
           className={styles.btnGhost}
@@ -61,13 +80,13 @@ function LatestInner() {
           Закрыть
         </button>
         <button type="button" className={styles.btnPrimary} onClick={() => void load()}>
-          Настройки
+          Обновить
         </button>
       </div>
       {error ? <p className={styles.error}>{error}</p> : null}
       <div className={styles.grid}>
         {rows.length === 0 ? (
-          <p className={styles.empty}>Нет данных</p>
+          <p className={styles.empty}>{loaded ? 'Сегодня отметок нет' : 'Загрузка…'}</p>
         ) : (
           rows.map((m) => {
             const e = m.employee;

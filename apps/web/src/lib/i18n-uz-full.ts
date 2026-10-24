@@ -772,6 +772,7 @@ export const UZ_FULL: UzDictionary = {
   "Вступает в силу с": "Kuchga kirish sanasi",
   "Вся организация": "Butun tashkilot",
   "Вся схема": "Butun sxema",
+  "Лесенка": "Zinapoya",
   "Всё еще работает": "Hali ham ishlamoqda",
   "Вт": "Se",
   "Вторая половина месяца": "Oyning ikkinchi yarmi",

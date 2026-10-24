@@ -105,10 +105,7 @@ export const FORM_SIBLINGS: Record<string, SiblingGroup> = {
   },
   'position-templates': {
     title: 'Шаблоны должностей',
-    siblings: [
-      { label: 'Группа должностей', href: '/catalog/position-groups' },
-      { label: 'Позиции', href: '/catalog/staff-positions' },
-    ],
+    siblings: [{ label: 'Группа должностей', href: '/catalog/position-groups' }],
   },
   'report-templates': {
     title: 'Шаблоны отчетов',
@@ -150,19 +147,6 @@ export const FORM_SIBLINGS: Record<string, SiblingGroup> = {
   'deduction-types': {
     title: 'Удержания',
     siblings: [{ label: 'Начисления', href: '/catalog/accrual-types' }],
-  },
-  'staff-positions': {
-    title: 'Позиции',
-    siblings: [
-      {
-        label: 'Организационная структура по позициям',
-        href: '/catalog/staff-positions/structure',
-      },
-    ],
-  },
-  'staff-positions-structure': {
-    title: 'Организационная структура по позициям',
-    siblings: [{ label: 'Позиции', href: '/catalog/staff-positions' }],
   },
   grades: {
     title: 'Разряды',
@@ -600,10 +584,6 @@ export const FORM_SIBLINGS: Record<string, SiblingGroup> = {
     title: 'Табель',
     siblings: [],
   },
-  'timesheet-adjustments': {
-    title: 'Корректировки табеля',
-    siblings: [{ label: 'Корректировка табеля (сетка)', href: '/attendance/correction' }],
-  },
   'hr-requests': {
     title: 'Заявки на кадровые изменения',
     siblings: [],
@@ -674,7 +654,6 @@ export const FORM_SIBLINGS: Record<string, SiblingGroup> = {
     title: 'Корректировка табеля',
     siblings: [
       { label: 'Отметки', href: '/attendance/marks' },
-      { label: 'Корректировки табеля (часы)', href: '/catalog/timesheet-adjustments' },
       { label: 'Список проблемных отметок', href: '/attendance/problems' },
     ],
   },
@@ -739,6 +718,10 @@ export const FORM_SIBLINGS: Record<string, SiblingGroup> = {
     title: 'Вакансии',
     siblings: [{ label: 'Кандидаты', href: '/catalog/candidates' }],
   },
+  'recruitment-analytics': {
+    title: 'Аналитика подбора',
+    siblings: [],
+  },
   'reports-candidates': {
     title: 'Отчет по кандидатам',
     siblings: [],
@@ -798,7 +781,6 @@ export const CATALOG_SIBLING_KEY: Record<string, string> = {
   'fact-types': 'fact-types',
   'accrual-types': 'accrual-types',
   'deduction-types': 'deduction-types',
-  'staff-positions': 'staff-positions',
   grades: 'grades',
   'tariff-approvals': 'tariff-approvals',
   'tariff-groups': 'tariff-groups',
@@ -835,7 +817,6 @@ export const CATALOG_SIBLING_KEY: Record<string, string> = {
   'sales-policies': 'sales-policies',
   'one-time-accruals': 'one-time-accruals',
   'gph-services': 'gph-services',
-  'timesheet-adjustments': 'timesheet-adjustments',
   'schedule-overrides': 'schedule-overrides',
   'position-schedules': 'position-schedules',
   rosters: 'rosters',

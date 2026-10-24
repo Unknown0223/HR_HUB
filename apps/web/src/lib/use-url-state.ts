@@ -40,6 +40,28 @@ export function useUrlParam(
   return [value, set];
 }
 
+/**
+ * Update several query params in one navigation; calling separate
+ * `useUrlParam` setters back-to-back makes the last one drop the others.
+ */
+export function useSetUrlParams() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  return useCallback(
+    (updates: Record<string, string>) => {
+      const params = new URLSearchParams(searchParams?.toString() ?? '');
+      for (const [k, v] of Object.entries(updates)) {
+        if (v) params.set(k, v);
+        else params.delete(k);
+      }
+      const qs = params.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    },
+    [pathname, router, searchParams],
+  );
+}
+
 /** Multiple query params as a memoized query string builder. */
 export function useQueryObject(keys: Record<string, string | undefined>) {
   return useMemo(() => {

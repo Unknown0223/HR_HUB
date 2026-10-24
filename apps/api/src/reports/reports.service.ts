@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { DayStatus, DocumentType } from '@prisma/client';
 import ExcelJS from 'exceljs';
 import { PrismaService } from '../prisma/prisma.service';
+import { ATTENDANCE_TZ } from '../attendance/attendance-day';
 import { daysAgo, parseDateParam, parseYearMonth, startOfCurrentMonth } from '../common/date-range';
 
 @Injectable()
@@ -132,28 +133,34 @@ export class ReportsService {
   async markDetails(tenantId: string, from?: string, to?: string) {
     const gte = parseDateParam(from, daysAgo(7), 'from');
     const lte = parseDateParam(to, new Date(), 'to');
-    const marks = await this.prisma.attendanceMark.findMany({
-      where: { tenantId, occurredAt: { gte, lte } },
-      include: {
-        employee: {
-          select: { id: true, firstName: true, lastName: true, tabNumber: true },
+    const where = { tenantId, occurredAt: { gte, lte } };
+    const [marks, grouped] = await Promise.all([
+      this.prisma.attendanceMark.findMany({
+        where,
+        include: {
+          employee: {
+            select: { id: true, firstName: true, lastName: true, tabNumber: true },
+          },
+          device: { select: { id: true, name: true, serialNumber: true } },
         },
-        device: { select: { id: true, name: true, serialNumber: true } },
-      },
-      orderBy: { occurredAt: 'desc' },
-      take: 500,
-    });
+        orderBy: { occurredAt: 'desc' },
+        take: 1000,
+      }),
+      this.prisma.attendanceMark.groupBy({ by: ['source'], where, _count: { _all: true } }),
+    ]);
 
     const bySource: Record<string, number> = {};
-    for (const m of marks) {
-      bySource[m.source] = (bySource[m.source] || 0) + 1;
+    let total = 0;
+    for (const g of grouped) {
+      bySource[g.source] = g._count._all;
+      total += g._count._all;
     }
 
     return {
       title: 'Belgilar detallari',
       from: gte,
       to: lte,
-      total: marks.length,
+      total,
       bySource,
       marks,
     };
@@ -493,7 +500,7 @@ export class ReportsService {
     ws.getRow(1).font = { bold: true };
     for (const m of data.marks) {
       ws.addRow([
-        String(m.occurredAt),
+        m.occurredAt.toLocaleString('ru-RU', { timeZone: ATTENDANCE_TZ, hour12: false }),
         m.employee ? `${m.employee.lastName} ${m.employee.firstName}` : '',
         m.employee?.tabNumber ?? '',
         m.direction,

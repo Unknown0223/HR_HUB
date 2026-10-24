@@ -187,117 +187,120 @@ model Tenant {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  users          User[]
-  divisions      Division[]
-  positions      Position[]
-  employees      Employee[]
-  persons        Person[]
-  locations      Location[]
-  devices        Device[]
-  attendanceMarks AttendanceMark[]
-  attendanceDays AttendanceDay[]
-  problemMarks   ProblemMark[]
-  absenceTypes   AbsenceType[]
-  absences       Absence[]
-  hrRequests     HrRequest[]
-  hrDocuments    HrDocument[]
-  hrChangeRequests HrChangeRequest[]
-  workSchedules  WorkSchedule[]
-  productionCalendars ProductionCalendar[]
-  qrCodes        QrCode[]
-  payrollPolicies PayrollPolicy[]
-  finePolicies    FinePolicy[]
-  allowancePolicies AllowancePolicy[]
-  timesheetSheets TimesheetSheet[]
-  payrollPeriods  PayrollPeriod[]
-  payrollLines    PayrollLine[]
-  payrollAdvances PayrollAdvance[]
-  advanceLimits   AdvanceLimit[]
-  advanceRequests AdvanceRequest[]
-  payrollAccrualDocs PayrollAccrualDoc[]
+  users                User[]
+  divisions            Division[]
+  positions            Position[]
+  employees            Employee[]
+  persons              Person[]
+  locations            Location[]
+  devices              Device[]
+  attendanceMarks      AttendanceMark[]
+  attendanceDays       AttendanceDay[]
+  problemMarks         ProblemMark[]
+  absenceTypes         AbsenceType[]
+  absences             Absence[]
+  hrRequests           HrRequest[]
+  hrDocuments          HrDocument[]
+  hrChangeRequests     HrChangeRequest[]
+  workSchedules        WorkSchedule[]
+  productionCalendars  ProductionCalendar[]
+  qrCodes              QrCode[]
+  payrollPolicies      PayrollPolicy[]
+  finePolicies         FinePolicy[]
+  allowancePolicies    AllowancePolicy[]
+  timesheetSheets      TimesheetSheet[]
+  payrollPeriods       PayrollPeriod[]
+  payrollLines         PayrollLine[]
+  payrollAdvances      PayrollAdvance[]
+  advanceLimits        AdvanceLimit[]
+  advanceRequests      AdvanceRequest[]
+  payrollAccrualDocs   PayrollAccrualDoc[]
   payrollLedgerEntries PayrollLedgerEntry[]
-  settlementAudits   SettlementAudit[]
-  payrollSheets      PayrollSheet[]
-  payrollSheetAudits PayrollSheetAudit[]
-  payrollSheetSetting PayrollSheetSetting?
-  payrollManualOps    PayrollManualOp[]
-  payrollManualAudits PayrollManualAudit[]
-  tenantSetting   TenantSetting?
-  dictionaries    Dictionary[]
-  personDocuments PersonDocument[]
-  integrations    ExternalIntegration[]
-  auditLogs       AuditLog[]
-  clearanceTemplates ClearanceTemplate[]
-  clearanceSheets    ClearanceSheet[]
-  incidentTypes      IncidentType[]
-  incidents          Incident[]
-  notifications      Notification[]
+  settlementAudits     SettlementAudit[]
+  payrollSheets        PayrollSheet[]
+  payrollSheetAudits   PayrollSheetAudit[]
+  payrollSheetSetting  PayrollSheetSetting?
+  payrollManualOps     PayrollManualOp[]
+  payrollManualAudits  PayrollManualAudit[]
+  tenantSetting        TenantSetting?
+  dictionaries         Dictionary[]
+  personDocuments      PersonDocument[]
+  integrations         ExternalIntegration[]
+  auditLogs            AuditLog[]
+  clearanceTemplates   ClearanceTemplate[]
+  clearanceSheets      ClearanceSheet[]
+  incidentTypes        IncidentType[]
+  incidents            Incident[]
+  notifications        Notification[]
 
-  divisionGroups     DivisionGroup[]
-  positionGroups     PositionGroup[]
-  grades             Grade[]
-  employeeGradeHistory EmployeeGradeHistory[]
-  gradePromotions    GradePromotion[]
+  divisionGroups                DivisionGroup[]
+  positionGroups                PositionGroup[]
+  grades                        Grade[]
+  employeeGradeHistory          EmployeeGradeHistory[]
+  gradePromotions               GradePromotion[]
   gradePromotionRecommendations GradePromotionRecommendation[]
-  careerPaths        CareerPath[]
-  tariffGroups       TariffGroup[]
-  tariffApprovals    TariffGroupApproval[]
-  staffPositions     StaffPosition[]
-  dismissalReasons   DismissalReason[]
-  gphContracts       GphContract[]
-  gphServices        GphService[]
-  nameChanges        EmployeeNameChange[]
-  wageChanges        WageChange[]
-  locationTypes      LocationType[]
-  timesheetAdjustments TimesheetAdjustment[]
-  timesheetCorrections TimesheetCorrection[]
-  scheduleShifts     ScheduleShift[]
-  scheduleShiftAssignments ScheduleShiftAssignment[]
-  scheduleOverrides  EmployeeScheduleOverride[]
-  individualSchedules IndividualSchedule[]
-  positionSchedules  PositionSchedule[]
-  positionScheduleDocs PositionScheduleDoc[]
-  workRosters        WorkRoster[]
-  internalTrips      InternalTrip[]
-  gpsTrackPoints     GpsTrackPoint[]
-  trackingDevices    TrackingDevice[]
-  paymentOrders      PaymentOrder[]
-  accountPairs       AccountPair[]
-  settlements        Settlement[]
-  salesCommissionPolicies SalesCommissionPolicy[]
-  salesCommissionAccruals SalesCommissionAccrual[]
-  oneTimeAccrualDocs OneTimeAccrualDoc[]
-  bonusAccrualDocs   BonusAccrualDoc[]
-  employeeLoans      EmployeeLoan[]
-  travelExpenseReports TravelExpenseReport[]
-  candidates         Candidate[]
-  vacancies          Vacancy[]
-  employeeRelatives  EmployeeRelative[]
-  employeeCertificates EmployeeCertificate[]
-  employeeTenures      EmployeeTenure[]
-  employeeWorkplaces   EmployeeWorkplace[]
-  employeeAwards       EmployeeAward[]
-  employeeFiles        EmployeeFile[]
-  employeeInventory    EmployeeInventory[]
-  employeeCars         EmployeeCar[]
-  employeeMarkBlocks   EmployeeMarkBlock[]
-  employeeAccessGrants EmployeeAccessGrant[]
-  employeeBankAccounts EmployeeBankAccount[]
-  employeeBankCards    EmployeeBankCard[]
-  timeTypes          TimeType[]
-  reportTemplates    ReportTemplate[]
-  positionTemplates  PositionTemplate[]
-  dynamicFields      DynamicField[]
-  dynamicObjects     DynamicObject[]
-  factTypes          FactType[]
-  facts              Fact[]
-  accrualTypes       AccrualType[]
-  deductionTypes     DeductionType[]
-  hireDocumentExceptions HireDocumentException[]
-  deviceProvisionSessions DeviceProvisionSession[]
-  deviceCredentialVault   DeviceCredentialVault[]
-  deviceCredentialAudits  DeviceCredentialAudit[]
-  employeeJoinRequests    EmployeeJoinRequest[]
+  careerPaths                   CareerPath[]
+  tariffGroups                  TariffGroup[]
+  tariffApprovals               TariffGroupApproval[]
+  staffPositions                StaffPosition[]
+  dismissalReasons              DismissalReason[]
+  gphContracts                  GphContract[]
+  gphServices                   GphService[]
+  nameChanges                   EmployeeNameChange[]
+  wageChanges                   WageChange[]
+  locationTypes                 LocationType[]
+  timesheetAdjustments          TimesheetAdjustment[]
+  timesheetCorrections          TimesheetCorrection[]
+  scheduleShifts                ScheduleShift[]
+  scheduleShiftAssignments      ScheduleShiftAssignment[]
+  scheduleOverrides             EmployeeScheduleOverride[]
+  individualSchedules           IndividualSchedule[]
+  positionSchedules             PositionSchedule[]
+  positionScheduleDocs          PositionScheduleDoc[]
+  workRosters                   WorkRoster[]
+  internalTrips                 InternalTrip[]
+  gpsTrackPoints                GpsTrackPoint[]
+  trackingDevices               TrackingDevice[]
+  paymentOrders                 PaymentOrder[]
+  accountPairs                  AccountPair[]
+  settlements                   Settlement[]
+  salesCommissionPolicies       SalesCommissionPolicy[]
+  salesCommissionAccruals       SalesCommissionAccrual[]
+  oneTimeAccrualDocs            OneTimeAccrualDoc[]
+  bonusAccrualDocs              BonusAccrualDoc[]
+  employeeLoans                 EmployeeLoan[]
+  travelExpenseReports          TravelExpenseReport[]
+  candidates                    Candidate[]
+  vacancies                     Vacancy[]
+  candidateStageEvents          CandidateStageEvent[]
+  recruitmentConfig             RecruitmentConfig?
+  recruitmentBotSessions        RecruitmentBotSession[]
+  employeeRelatives             EmployeeRelative[]
+  employeeCertificates          EmployeeCertificate[]
+  employeeTenures               EmployeeTenure[]
+  employeeWorkplaces            EmployeeWorkplace[]
+  employeeAwards                EmployeeAward[]
+  employeeFiles                 EmployeeFile[]
+  employeeInventory             EmployeeInventory[]
+  employeeCars                  EmployeeCar[]
+  employeeMarkBlocks            EmployeeMarkBlock[]
+  employeeAccessGrants          EmployeeAccessGrant[]
+  employeeBankAccounts          EmployeeBankAccount[]
+  employeeBankCards             EmployeeBankCard[]
+  timeTypes                     TimeType[]
+  reportTemplates               ReportTemplate[]
+  positionTemplates             PositionTemplate[]
+  dynamicFields                 DynamicField[]
+  dynamicObjects                DynamicObject[]
+  factTypes                     FactType[]
+  facts                         Fact[]
+  accrualTypes                  AccrualType[]
+  deductionTypes                DeductionType[]
+  hireDocumentExceptions        HireDocumentException[]
+  deviceProvisionSessions       DeviceProvisionSession[]
+  deviceCredentialVault         DeviceCredentialVault[]
+  deviceCredentialAudits        DeviceCredentialAudit[]
+  employeeJoinRequests          EmployeeJoinRequest[]
 
   @@map("tenants")
 }
@@ -315,12 +318,15 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  tenant        Tenant?           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  notifications Notification[]
-  accessScopes  UserAccessScope[]
-  sessions      UserSession[]
-  telegramLink  TelegramLink?
-  authTokens    AuthToken[]
+  tenant               Tenant?               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  notifications        Notification[]
+  accessScopes         UserAccessScope[]
+  sessions             UserSession[]
+  telegramLink         TelegramLink?
+  authTokens           AuthToken[]
+  recruitingVacancies  Vacancy[]             @relation("VacancyRecruiter")
+  recruitingCandidates Candidate[]           @relation("CandidateRecruiter")
+  candidateStageEvents CandidateStageEvent[]
 
   @@index([tenantId])
   @@map("users")
@@ -416,36 +422,37 @@ model Division {
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
 
-  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  parent        Division?      @relation("DivisionTree", fields: [parentId], references: [id])
-  children      Division[]     @relation("DivisionTree")
-  manager       Employee?      @relation("DivisionManager", fields: [managerId], references: [id], onDelete: SetNull)
-  divisionGroup DivisionGroup? @relation(fields: [divisionGroupId], references: [id])
-  location      Location?      @relation(fields: [locationId], references: [id], onDelete: SetNull)
-  schedule      WorkSchedule?  @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
-  employees     Employee[]
-  staffPositions StaffPosition[]
-  gphContracts  GphContract[]
-  timesheetCorrections TimesheetCorrection[]
-  timesheetSheets TimesheetSheet[]
-  payrollAccrualDocs PayrollAccrualDoc[]
-  payrollSheets PayrollSheet[]
-  salesCommissionAccruals SalesCommissionAccrual[]
-  oneTimeAccrualDocs OneTimeAccrualDoc[]
-  bonusAccrualDocs   BonusAccrualDoc[]
-  individualSchedules IndividualSchedule[]
-  positionScheduleDocs PositionScheduleDoc[]
-  hrChangeRequests HrChangeRequest[]
-  clearanceTemplates ClearanceTemplate[]
-  gradePromotions GradePromotion[]
+  tenant                        Tenant                         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  parent                        Division?                      @relation("DivisionTree", fields: [parentId], references: [id])
+  children                      Division[]                     @relation("DivisionTree")
+  manager                       Employee?                      @relation("DivisionManager", fields: [managerId], references: [id], onDelete: SetNull)
+  divisionGroup                 DivisionGroup?                 @relation(fields: [divisionGroupId], references: [id])
+  location                      Location?                      @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  schedule                      WorkSchedule?                  @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  employees                     Employee[]
+  staffPositions                StaffPosition[]
+  vacancies                     Vacancy[]
+  gphContracts                  GphContract[]
+  timesheetCorrections          TimesheetCorrection[]
+  timesheetSheets               TimesheetSheet[]
+  payrollAccrualDocs            PayrollAccrualDoc[]
+  payrollSheets                 PayrollSheet[]
+  salesCommissionAccruals       SalesCommissionAccrual[]
+  oneTimeAccrualDocs            OneTimeAccrualDoc[]
+  bonusAccrualDocs              BonusAccrualDoc[]
+  individualSchedules           IndividualSchedule[]
+  positionScheduleDocs          PositionScheduleDoc[]
+  hrChangeRequests              HrChangeRequest[]
+  clearanceTemplates            ClearanceTemplate[]
+  gradePromotions               GradePromotion[]
   gradePromotionRecommendations GradePromotionRecommendation[]
-  tripsAsRecipient InternalTrip[] @relation("TripRecipient")
-  tripsAsSender    InternalTrip[] @relation("TripSender")
-  positionTemplates PositionTemplate[]
-  facts            Fact[]
-  hireDocumentExceptions HireDocumentException[]
-  finePolicies           FinePolicy[]
-  allowancePolicies      AllowancePolicy[]
+  tripsAsRecipient              InternalTrip[]                 @relation("TripRecipient")
+  tripsAsSender                 InternalTrip[]                 @relation("TripSender")
+  positionTemplates             PositionTemplate[]
+  facts                         Fact[]
+  hireDocumentExceptions        HireDocumentException[]
+  finePolicies                  FinePolicy[]
+  allowancePolicies             AllowancePolicy[]
 
   @@unique([tenantId, code])
   @@index([tenantId])
@@ -476,23 +483,24 @@ model Position {
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
-  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  positionGroup PositionGroup? @relation(fields: [positionGroupId], references: [id])
-  employees     Employee[]
-  staffPositions StaffPosition[]
-  careerSteps   CareerPathStep[]
-  positionSchedules PositionSchedule[]
-  positionScheduleDocLines PositionScheduleDocLine[]
-  positionTemplates PositionTemplate[]
-  hrChangeRequests HrChangeRequest[]
-  clearanceTemplates ClearanceTemplate[]
+  tenant                        Tenant                         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  positionGroup                 PositionGroup?                 @relation(fields: [positionGroupId], references: [id])
+  employees                     Employee[]
+  staffPositions                StaffPosition[]
+  vacancies                     Vacancy[]
+  careerSteps                   CareerPathStep[]
+  positionSchedules             PositionSchedule[]
+  positionScheduleDocLines      PositionScheduleDocLine[]
+  positionTemplates             PositionTemplate[]
+  hrChangeRequests              HrChangeRequest[]
+  clearanceTemplates            ClearanceTemplate[]
   gradePromotionRecommendations GradePromotionRecommendation[]
-  internalTrips InternalTrip[]
-  hireDocumentExceptions HireDocumentException[]
-  finePolicies           FinePolicy[]
-  salesCommissionPolicies SalesCommissionPolicy[]
-  salesCommissionAccruals SalesCommissionAccrual[]
-  salesCommissionLines    SalesCommissionLine[]
+  internalTrips                 InternalTrip[]
+  hireDocumentExceptions        HireDocumentException[]
+  finePolicies                  FinePolicy[]
+  salesCommissionPolicies       SalesCommissionPolicy[]
+  salesCommissionAccruals       SalesCommissionAccrual[]
+  salesCommissionLines          SalesCommissionLine[]
 
   @@unique([tenantId, code])
   @@index([tenantId])
@@ -500,39 +508,39 @@ model Position {
 }
 
 model Person {
-  id         String   @id @default(uuid()) @db.Uuid
-  tenantId   String   @map("tenant_id") @db.Uuid
-  firstName  String   @map("first_name")
-  lastName   String   @map("last_name")
-  middleName String?  @map("middle_name")
-  birthDate  DateTime? @map("birth_date") @db.Date
-  gender     String?
-  pinfl      String?
-  passport   String?
-  phone      String?
-  email      String?
+  id                    String    @id @default(uuid()) @db.Uuid
+  tenantId              String    @map("tenant_id") @db.Uuid
+  firstName             String    @map("first_name")
+  lastName              String    @map("last_name")
+  middleName            String?   @map("middle_name")
+  birthDate             DateTime? @map("birth_date") @db.Date
+  gender                String?
+  pinfl                 String?
+  passport              String?
+  phone                 String?
+  email                 String?
   /// Worklyn directory fields
-  code                 String?  @map("code")
-  inn                  String?
-  inps                 String?
-  nationality          String?
-  regionId             String?  @map("region_id") @db.Uuid
-  addressResidence     String?  @map("address_residence") @db.Text
-  addressRegistration  String?  @map("address_registration") @db.Text
-  photoUrl             String?  @map("photo_url")
-  useForFaceRecognition Boolean @default(true) @map("use_for_face_recognition")
-  isKeyPerson          Boolean  @default(false) @map("is_key_person")
-  accessAllEmployees   Boolean  @default(false) @map("access_all_employees")
-  isBlacklisted        Boolean  @default(false) @map("is_blacklisted")
-  isActive             Boolean  @default(true) @map("is_active")
-  isPinned             Boolean  @default(false) @map("is_pinned")
-  createdAt  DateTime @default(now()) @map("created_at")
-  updatedAt  DateTime @updatedAt @map("updated_at")
+  code                  String?   @map("code")
+  inn                   String?
+  inps                  String?
+  nationality           String?
+  regionId              String?   @map("region_id") @db.Uuid
+  addressResidence      String?   @map("address_residence") @db.Text
+  addressRegistration   String?   @map("address_registration") @db.Text
+  photoUrl              String?   @map("photo_url")
+  useForFaceRecognition Boolean   @default(true) @map("use_for_face_recognition")
+  isKeyPerson           Boolean   @default(false) @map("is_key_person")
+  accessAllEmployees    Boolean   @default(false) @map("access_all_employees")
+  isBlacklisted         Boolean   @default(false) @map("is_blacklisted")
+  isActive              Boolean   @default(true) @map("is_active")
+  isPinned              Boolean   @default(false) @map("is_pinned")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
 
-  tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  region    DictionaryItem?  @relation(fields: [regionId], references: [id])
-  employees Employee[]
-  documents PersonDocument[]
+  tenant       Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  region       DictionaryItem?  @relation(fields: [regionId], references: [id])
+  employees    Employee[]
+  documents    PersonDocument[]
   gphContracts GphContract[]
 
   @@index([tenantId])
@@ -542,110 +550,111 @@ model Person {
 }
 
 model Employee {
-  id             String           @id @default(uuid()) @db.Uuid
-  tenantId       String           @map("tenant_id") @db.Uuid
-  personId       String?          @map("person_id") @db.Uuid
-  tabNumber      String           @map("tab_number")
-  firstName      String           @map("first_name")
-  lastName       String           @map("last_name")
-  middleName     String?          @map("middle_name")
-  email          String?
-  phone          String?
+  id                   String             @id @default(uuid()) @db.Uuid
+  tenantId             String             @map("tenant_id") @db.Uuid
+  personId             String?            @map("person_id") @db.Uuid
+  tabNumber            String             @map("tab_number")
+  firstName            String             @map("first_name")
+  lastName             String             @map("last_name")
+  middleName           String?            @map("middle_name")
+  email                String?
+  phone                String?
   /// Telegram @username (without @) for bot / HR contact
-  telegramUsername String?       @map("telegram_username")
-  divisionId     String?          @map("division_id") @db.Uuid
-  positionId     String?          @map("position_id") @db.Uuid
-  gradeId        String?          @map("grade_id") @db.Uuid
-  regionId       String?          @map("region_id") @db.Uuid
-  staffPositionId String?         @map("staff_position_id") @db.Uuid
-  dismissalReasonId String?       @map("dismissal_reason_id") @db.Uuid
-  status         EmploymentStatus @default(active)
-  employmentType EmploymentType   @default(staff) @map("employment_type")
-  hiredAt        DateTime?        @map("hired_at") @db.Date
-  dismissedAt    DateTime?        @map("dismissed_at") @db.Date
+  telegramUsername     String?            @map("telegram_username")
+  divisionId           String?            @map("division_id") @db.Uuid
+  positionId           String?            @map("position_id") @db.Uuid
+  gradeId              String?            @map("grade_id") @db.Uuid
+  regionId             String?            @map("region_id") @db.Uuid
+  staffPositionId      String?            @map("staff_position_id") @db.Uuid
+  dismissalReasonId    String?            @map("dismissal_reason_id") @db.Uuid
+  status               EmploymentStatus   @default(active)
+  employmentType       EmploymentType     @default(staff) @map("employment_type")
+  hiredAt              DateTime?          @map("hired_at") @db.Date
+  dismissedAt          DateTime?          @map("dismissed_at") @db.Date
   /// Откуда пришел (Worklyn analytics)
-  employmentSource String?        @map("employment_source")
+  employmentSource     String?            @map("employment_source")
   /// Куда ушел после увольнения
-  dismissalDestination String?    @map("dismissal_destination")
+  dismissalDestination String?            @map("dismissal_destination")
   /// Ключевой сотрудник
-  isKeyEmployee  Boolean          @default(false) @map("is_key_employee")
+  isKeyEmployee        Boolean            @default(false) @map("is_key_employee")
   /// Уровень зарплаты относительно рынка
-  salaryMarketLevel SalaryMarketLevel? @map("salary_market_level")
-  externalId     String?          @map("external_id")
-  scheduleId     String?          @map("schedule_id") @db.Uuid
-  baseSalary     Decimal?         @map("base_salary") @db.Decimal(14, 2)
-  createdAt      DateTime         @default(now()) @map("created_at")
-  updatedAt      DateTime         @updatedAt @map("updated_at")
+  salaryMarketLevel    SalaryMarketLevel? @map("salary_market_level")
+  externalId           String?            @map("external_id")
+  scheduleId           String?            @map("schedule_id") @db.Uuid
+  baseSalary           Decimal?           @map("base_salary") @db.Decimal(14, 2)
+  createdAt            DateTime           @default(now()) @map("created_at")
+  updatedAt            DateTime           @updatedAt @map("updated_at")
 
-  tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  person   Person?       @relation(fields: [personId], references: [id])
-  division Division?     @relation(fields: [divisionId], references: [id])
-  position Position?     @relation(fields: [positionId], references: [id])
-  schedule WorkSchedule? @relation(fields: [scheduleId], references: [id])
-  grade            Grade?           @relation(fields: [gradeId], references: [id])
-  region           DictionaryItem?  @relation(fields: [regionId], references: [id])
-  staffPosition    StaffPosition?   @relation(fields: [staffPositionId], references: [id])
-  dismissalReason  DismissalReason? @relation(fields: [dismissalReasonId], references: [id])
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  person          Person?          @relation(fields: [personId], references: [id])
+  division        Division?        @relation(fields: [divisionId], references: [id])
+  position        Position?        @relation(fields: [positionId], references: [id])
+  schedule        WorkSchedule?    @relation(fields: [scheduleId], references: [id])
+  grade           Grade?           @relation(fields: [gradeId], references: [id])
+  region          DictionaryItem?  @relation(fields: [regionId], references: [id])
+  staffPosition   StaffPosition?   @relation(fields: [staffPositionId], references: [id])
+  dismissalReason DismissalReason? @relation(fields: [dismissalReasonId], references: [id])
 
-  marks      AttendanceMark[]
-  days       AttendanceDay[]
-  absences   Absence[]
-  requests   HrRequest[]
-  documents  HrDocument[]
-  hrChangeRequests HrChangeRequest[]
-  hrChangeRequestLines HrChangeRequestLine[]
-  personDocuments PersonDocument[]
-  faceProfile FaceProfile?
-  payrollLines    PayrollLine[]
-  payrollAdvances PayrollAdvance[]
-  advanceRequests AdvanceRequest[]
-  payrollAccrualLines PayrollAccrualLine[]
-  payrollAccrualDeductions PayrollAccrualDeduction[]
-  payrollSheetLines PayrollSheetLine[]
-  clearanceSheets ClearanceSheet[]
-  clearanceTemplateEmployees ClearanceTemplateEmployee[]
-  absenceTypeEmployees AbsenceTypeEmployee[]
-  incidents       Incident[]
-  managedIncidents Incident[] @relation("IncidentManager")
-  gradeHistory     EmployeeGradeHistory[]
-  gradePromotionLines GradePromotionLine[]
+  marks                         AttendanceMark[]
+  days                          AttendanceDay[]
+  absences                      Absence[]
+  requests                      HrRequest[]
+  documents                     HrDocument[]
+  hrChangeRequests              HrChangeRequest[]
+  hrChangeRequestLines          HrChangeRequestLine[]
+  personDocuments               PersonDocument[]
+  faceProfile                   FaceProfile?
+  payrollLines                  PayrollLine[]
+  payrollAdvances               PayrollAdvance[]
+  advanceRequests               AdvanceRequest[]
+  payrollAccrualLines           PayrollAccrualLine[]
+  payrollAccrualDeductions      PayrollAccrualDeduction[]
+  payrollSheetLines             PayrollSheetLine[]
+  clearanceSheets               ClearanceSheet[]
+  clearanceTemplateEmployees    ClearanceTemplateEmployee[]
+  absenceTypeEmployees          AbsenceTypeEmployee[]
+  incidents                     Incident[]
+  managedIncidents              Incident[]                     @relation("IncidentManager")
+  gradeHistory                  EmployeeGradeHistory[]
+  gradePromotionLines           GradePromotionLine[]
   gradePromotionRecommendations GradePromotionRecommendation[]
-  gphContracts     GphContract[]
-  nameChanges      EmployeeNameChange[]
-  wageChanges      WageChange[]
-  timesheetAdjustments TimesheetAdjustment[]
-  timesheetCorrectionLines TimesheetCorrectionLine[]
-  timesheetSheetLines TimesheetSheetLine[]
-  scheduleOverrides EmployeeScheduleOverride[]
-  individualScheduleLines IndividualScheduleLine[]
-  positionScheduleDocLines PositionScheduleDocLine[]
-  workRosterLines WorkRosterLine[]
-  shiftAssignments ScheduleShiftAssignment[]
-  shiftReplacements ScheduleShiftAssignment[] @relation("ShiftReplacedBy")
-  internalTrips    InternalTrip[]
-  gpsTrackPoints   GpsTrackPoint[]
-  trackingDevices  TrackingDevice[]
-  paymentOrders    PaymentOrder[]
-  settlements      Settlement[]
-  salesCommissionLines SalesCommissionLine[]
-  oneTimeAccrualLines OneTimeAccrualLine[]
-  bonusAccrualLines   BonusAccrualLine[]
-  facts            Fact[]
-  loans            EmployeeLoan[]
-  travelReports    TravelExpenseReport[]
-  relatives        EmployeeRelative[]
-  certificates     EmployeeCertificate[]
-  tenures          EmployeeTenure[]
-  workplaces       EmployeeWorkplace[]
-  awards           EmployeeAward[]
-  files            EmployeeFile[]
-  inventoryItems   EmployeeInventory[]
-  cars             EmployeeCar[]
-  markBlocks       EmployeeMarkBlock[]
-  accessGrants     EmployeeAccessGrant[]
-  bankAccounts     EmployeeBankAccount[]
-  bankCards        EmployeeBankCard[]
-  managedDivisions Division[] @relation("DivisionManager")
+  gphContracts                  GphContract[]
+  nameChanges                   EmployeeNameChange[]
+  wageChanges                   WageChange[]
+  timesheetAdjustments          TimesheetAdjustment[]
+  timesheetCorrectionLines      TimesheetCorrectionLine[]
+  timesheetSheetLines           TimesheetSheetLine[]
+  scheduleOverrides             EmployeeScheduleOverride[]
+  individualScheduleLines       IndividualScheduleLine[]
+  positionScheduleDocLines      PositionScheduleDocLine[]
+  workRosterLines               WorkRosterLine[]
+  shiftAssignments              ScheduleShiftAssignment[]
+  shiftReplacements             ScheduleShiftAssignment[]      @relation("ShiftReplacedBy")
+  internalTrips                 InternalTrip[]
+  gpsTrackPoints                GpsTrackPoint[]
+  trackingDevices               TrackingDevice[]
+  paymentOrders                 PaymentOrder[]
+  settlements                   Settlement[]
+  salesCommissionLines          SalesCommissionLine[]
+  oneTimeAccrualLines           OneTimeAccrualLine[]
+  bonusAccrualLines             BonusAccrualLine[]
+  facts                         Fact[]
+  loans                         EmployeeLoan[]
+  travelReports                 TravelExpenseReport[]
+  relatives                     EmployeeRelative[]
+  certificates                  EmployeeCertificate[]
+  tenures                       EmployeeTenure[]
+  workplaces                    EmployeeWorkplace[]
+  awards                        EmployeeAward[]
+  files                         EmployeeFile[]
+  inventoryItems                EmployeeInventory[]
+  cars                          EmployeeCar[]
+  markBlocks                    EmployeeMarkBlock[]
+  accessGrants                  EmployeeAccessGrant[]
+  bankAccounts                  EmployeeBankAccount[]
+  bankCards                     EmployeeBankCard[]
+  managedDivisions              Division[]                     @relation("DivisionManager")
+  hiredFromCandidates           Candidate[]
 
   @@unique([tenantId, tabNumber])
   @@index([tenantId])
@@ -668,30 +677,30 @@ enum WorkScheduleKind {
 }
 
 model WorkSchedule {
-  id        String           @id @default(uuid()) @db.Uuid
-  tenantId  String           @map("tenant_id") @db.Uuid
-  code      String
-  name      String
-  kind      WorkScheduleKind @default(ordinary)
-  startTime String           @default("09:00") @map("start_time")
-  endTime   String           @default("18:00") @map("end_time")
-  graceMinutes Int           @default(15) @map("grace_minutes")
+  id           String           @id @default(uuid()) @db.Uuid
+  tenantId     String           @map("tenant_id") @db.Uuid
+  code         String
+  name         String
+  kind         WorkScheduleKind @default(ordinary)
+  startTime    String           @default("09:00") @map("start_time")
+  endTime      String           @default("18:00") @map("end_time")
+  graceMinutes Int              @default(15) @map("grace_minutes")
   /// Worklyn schedule knobs: weekPattern, graceOut, trackLate/Early, delayMode, yearGrid, …
-  settings  Json?
-  isActive  Boolean          @default(true) @map("is_active")
-  createdAt DateTime         @default(now()) @map("created_at")
-  updatedAt DateTime         @updatedAt @map("updated_at")
+  settings     Json?
+  isActive     Boolean          @default(true) @map("is_active")
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
 
-  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  employees Employee[]
-  divisions Division[]
-  shifts    ScheduleShift[]
-  overrides EmployeeScheduleOverride[]
+  tenant            Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employees         Employee[]
+  divisions         Division[]
+  shifts            ScheduleShift[]
+  overrides         EmployeeScheduleOverride[]
   positionSchedules PositionSchedule[]
-  staffPositions StaffPosition[]
-  workRosters WorkRoster[]
-  shiftAssignments ScheduleShiftAssignment[]
-  internalTrips InternalTrip[]
+  staffPositions    StaffPosition[]
+  workRosters       WorkRoster[]
+  shiftAssignments  ScheduleShiftAssignment[]
+  internalTrips     InternalTrip[]
   positionTemplates PositionTemplate[]
   allowancePolicies AllowancePolicy[]
 
@@ -703,25 +712,25 @@ model WorkSchedule {
 
 /// Worklyn «Производственные календари»
 model ProductionCalendar {
-  id                   String   @id @default(uuid()) @db.Uuid
-  tenantId             String   @map("tenant_id") @db.Uuid
-  code                 String
-  name                 String
-  year                 Int
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  code            String
+  name            String
+  year            Int
   /// Weekend weekday numbers: 0=Sun … 6=Sat (JSON number[])
-  weekendDays          Json     @default("[0,6]") @map("weekend_days")
-  preHolidayHours      String?  @map("pre_holiday_hours")
-  holidayHours         String?  @map("holiday_hours")
-  dailyAttendance      String   @default("08:00") @map("daily_attendance")
-  monthlyLimit         Boolean  @default(false) @map("monthly_limit")
-  dailyLimit           Boolean  @default(false) @map("daily_limit")
+  weekendDays     Json     @default("[0,6]") @map("weekend_days")
+  preHolidayHours String?  @map("pre_holiday_hours")
+  holidayHours    String?  @map("holiday_hours")
+  dailyAttendance String   @default("08:00") @map("daily_attendance")
+  monthlyLimit    Boolean  @default(false) @map("monthly_limit")
+  dailyLimit      Boolean  @default(false) @map("daily_limit")
   /// Cached totals from recalculate
-  totals               Json?
-  isActive             Boolean  @default(true) @map("is_active")
-  createdAt            DateTime @default(now()) @map("created_at")
-  updatedAt            DateTime @updatedAt @map("updated_at")
+  totals          Json?
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
 
-  tenant Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   days   ProductionCalendarDay[]
 
   @@unique([tenantId, code])
@@ -738,13 +747,13 @@ enum ProdCalendarDayType {
 }
 
 model ProductionCalendarDay {
-  id              String              @id @default(uuid()) @db.Uuid
-  calendarId      String              @map("calendar_id") @db.Uuid
-  day             DateTime            @db.Date
-  dayType         ProdCalendarDayType @default(holiday) @map("day_type")
-  name            String?
-  replacementDay  DateTime?           @map("replacement_day") @db.Date
-  hours           Decimal?            @db.Decimal(5, 2)
+  id             String              @id @default(uuid()) @db.Uuid
+  calendarId     String              @map("calendar_id") @db.Uuid
+  day            DateTime            @db.Date
+  dayType        ProdCalendarDayType @default(holiday) @map("day_type")
+  name           String?
+  replacementDay DateTime?           @map("replacement_day") @db.Date
+  hours          Decimal?            @db.Decimal(5, 2)
 
   calendar ProductionCalendar @relation(fields: [calendarId], references: [id], onDelete: Cascade)
 
@@ -824,11 +833,11 @@ model Device {
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
-  tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  location  Location?        @relation(fields: [locationId], references: [id])
-  marks     AttendanceMark[]
-  faceSyncs DeviceFaceSync[]
-  credentialVault DeviceCredentialVault?
+  tenant           Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  location         Location?               @relation(fields: [locationId], references: [id])
+  marks            AttendanceMark[]
+  faceSyncs        DeviceFaceSync[]
+  credentialVault  DeviceCredentialVault?
   credentialAudits DeviceCredentialAudit[]
 
   @@unique([tenantId, serialNumber])
@@ -907,7 +916,7 @@ model FaceProfile {
   createdAt    DateTime       @default(now()) @map("created_at")
   updatedAt    DateTime       @updatedAt @map("updated_at")
 
-  employee  Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employee    Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   deviceSyncs DeviceFaceSync[]
 
   @@index([tenantId])
@@ -936,16 +945,16 @@ model DeviceFaceSync {
 }
 
 model AttendanceMark {
-  id                  String         @id @default(uuid()) @db.Uuid
-  tenantId            String         @map("tenant_id") @db.Uuid
-  employeeId          String?        @map("employee_id") @db.Uuid
-  deviceId            String?        @map("device_id") @db.Uuid
-  employeeExternalId  String?        @map("employee_external_id")
-  direction           PunchDirection @default(AUTO)
-  occurredAt          DateTime       @map("occurred_at")
-  source              String         @default("manual")
-  rawPayload          Json?          @map("raw_payload")
-  createdAt           DateTime       @default(now()) @map("created_at")
+  id                 String         @id @default(uuid()) @db.Uuid
+  tenantId           String         @map("tenant_id") @db.Uuid
+  employeeId         String?        @map("employee_id") @db.Uuid
+  deviceId           String?        @map("device_id") @db.Uuid
+  employeeExternalId String?        @map("employee_external_id")
+  direction          PunchDirection @default(AUTO)
+  occurredAt         DateTime       @map("occurred_at")
+  source             String         @default("manual")
+  rawPayload         Json?          @map("raw_payload")
+  createdAt          DateTime       @default(now()) @map("created_at")
 
   tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   employee Employee? @relation(fields: [employeeId], references: [id])
@@ -972,26 +981,26 @@ model PunchDayCode {
 }
 
 model AttendanceDay {
-  id         String    @id @default(uuid()) @db.Uuid
-  tenantId   String    @map("tenant_id") @db.Uuid
-  employeeId String    @map("employee_id") @db.Uuid
-  workDate   DateTime  @map("work_date") @db.Date
-  status     DayStatus @default(not_started)
-  firstInAt  DateTime? @map("first_in_at")
-  lastOutAt  DateTime? @map("last_out_at")
-  lateMinutes Int      @default(0) @map("late_minutes")
-  earlyLeaveMinutes Int @default(0) @map("early_leave_minutes")
+  id                String    @id @default(uuid()) @db.Uuid
+  tenantId          String    @map("tenant_id") @db.Uuid
+  employeeId        String    @map("employee_id") @db.Uuid
+  workDate          DateTime  @map("work_date") @db.Date
+  status            DayStatus @default(not_started)
+  firstInAt         DateTime? @map("first_in_at")
+  lastOutAt         DateTime? @map("last_out_at")
+  lateMinutes       Int       @default(0) @map("late_minutes")
+  earlyLeaveMinutes Int       @default(0) @map("early_leave_minutes")
   /// Official hours after timesheet correction post (каталог)
-  plannedHours  Decimal? @map("planned_hours") @db.Decimal(8, 2)
-  onTimeHours   Decimal? @map("on_time_hours") @db.Decimal(8, 2)
-  outsideHours  Decimal? @map("outside_hours") @db.Decimal(8, 2)
-  workedHours   Decimal? @map("worked_hours") @db.Decimal(8, 2)
-  overtimeHours Decimal? @map("overtime_hours") @db.Decimal(8, 2)
-  beforeHours   Decimal? @map("before_hours") @db.Decimal(8, 2)
-  afterHours    Decimal? @map("after_hours") @db.Decimal(8, 2)
-  correctionId  String?  @map("correction_id") @db.Uuid
-  createdAt  DateTime  @default(now()) @map("created_at")
-  updatedAt  DateTime  @updatedAt @map("updated_at")
+  plannedHours      Decimal?  @map("planned_hours") @db.Decimal(8, 2)
+  onTimeHours       Decimal?  @map("on_time_hours") @db.Decimal(8, 2)
+  outsideHours      Decimal?  @map("outside_hours") @db.Decimal(8, 2)
+  workedHours       Decimal?  @map("worked_hours") @db.Decimal(8, 2)
+  overtimeHours     Decimal?  @map("overtime_hours") @db.Decimal(8, 2)
+  beforeHours       Decimal?  @map("before_hours") @db.Decimal(8, 2)
+  afterHours        Decimal?  @map("after_hours") @db.Decimal(8, 2)
+  correctionId      String?   @map("correction_id") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
@@ -1003,12 +1012,12 @@ model AttendanceDay {
 }
 
 model ProblemMark {
-  id         String   @id @default(uuid()) @db.Uuid
-  tenantId   String   @map("tenant_id") @db.Uuid
-  reason     String
-  payload    Json
-  resolved   Boolean  @default(false)
-  createdAt  DateTime @default(now()) @map("created_at")
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  reason    String
+  payload   Json
+  resolved  Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -1017,39 +1026,39 @@ model ProblemMark {
 }
 
 model AbsenceType {
-  id          String   @id @default(uuid()) @db.Uuid
-  tenantId    String   @map("tenant_id") @db.Uuid
-  code        String
-  name        String
+  id                   String   @id @default(uuid()) @db.Uuid
+  tenantId             String   @map("tenant_id") @db.Uuid
+  code                 String
+  name                 String
   /// Годовой | Разовый (Вид вычисления / вид начисления)
-  calcKind    String   @default("annual") @map("calc_kind")
-  description String?
+  calcKind             String   @default("annual") @map("calc_kind")
+  description          String?
   /// Начисления (label)
-  accrualName String?  @map("accrual_name")
-  timeTypeId  String?  @map("time_type_id") @db.Uuid
-  paid        Boolean  @default(true)
-  isActive    Boolean  @default(true) @map("is_active")
+  accrualName          String?  @map("accrual_name")
+  timeTypeId           String?  @map("time_type_id") @db.Uuid
+  paid                 Boolean  @default(true)
+  isActive             Boolean  @default(true) @map("is_active")
   /// Worklyn: allow employees to create requests for this type
-  allowEmployeeRequest Boolean @default(true) @map("allow_employee_request")
+  allowEmployeeRequest Boolean  @default(true) @map("allow_employee_request")
   /// Учитывать неиспользованное время
-  trackUnusedTime Boolean @default(false) @map("track_unused_time")
+  trackUnusedTime      Boolean  @default(false) @map("track_unused_time")
   /// Ограничение времени запроса
-  requestTimeLimit Boolean @default(false) @map("request_time_limit")
+  requestTimeLimit     Boolean  @default(false) @map("request_time_limit")
   /// calendar | working | production
-  providedIn  String   @default("working") @map("provided_in")
+  providedIn           String   @default("working") @map("provided_in")
   /// Является ежегодным
-  isAnnual    Boolean  @default(false) @map("is_annual")
-  daysPerYear Int?     @map("days_per_year")
-  limitDays   Int?     @map("limit_days")
-  monthlyQtyLimit  Boolean @default(false) @map("monthly_qty_limit")
-  monthlyHourLimit Boolean @default(false) @map("monthly_hour_limit")
-  carryoverPolicy  String? @map("carryover_policy")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+  isAnnual             Boolean  @default(false) @map("is_annual")
+  daysPerYear          Int?     @map("days_per_year")
+  limitDays            Int?     @map("limit_days")
+  monthlyQtyLimit      Boolean  @default(false) @map("monthly_qty_limit")
+  monthlyHourLimit     Boolean  @default(false) @map("monthly_hour_limit")
+  carryoverPolicy      String?  @map("carryover_policy")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @default(now()) @updatedAt @map("updated_at")
 
-  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  timeType TimeType? @relation(fields: [timeTypeId], references: [id], onDelete: SetNull)
-  absences Absence[]
+  tenant    Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  timeType  TimeType?             @relation(fields: [timeTypeId], references: [id], onDelete: SetNull)
+  absences  Absence[]
   employees AbsenceTypeEmployee[]
 
   @@unique([tenantId, code])
@@ -1163,41 +1172,41 @@ model HrDocument {
 
 /// Заявки на кадровые изменения (каталог)
 model HrChangeRequest {
-  id                 String        @id @default(uuid()) @db.Uuid
-  tenantId           String        @map("tenant_id") @db.Uuid
-  kind               HrChangeKind
-  status             RequestStatus @default(draft)
-  number             String?
-  requestDate        DateTime      @map("request_date") @db.Date
-  title              String?
-  divisionId         String?       @map("division_id") @db.Uuid
-  positionId         String?       @map("position_id") @db.Uuid
-  staffPositionId    String?       @map("staff_position_id") @db.Uuid
-  employeeId         String?       @map("employee_id") @db.Uuid
-  effectiveDate      DateTime?     @map("effective_date") @db.Date
-  quantity           Int?
-  employmentType     String?       @map("employment_type")
-  dismissalReasonId  String?       @map("dismissal_reason_id") @db.Uuid
-  note               String?
-  candidateGender    String?       @map("candidate_gender")
-  candidateFirstName String?       @map("candidate_first_name")
-  candidateLastName  String?       @map("candidate_last_name")
-  candidateMiddleName String?      @map("candidate_middle_name")
-  createdByUserId    String?       @map("created_by_user_id") @db.Uuid
-  createdByLabel     String?       @map("created_by_label")
-  reviewedBy         String?       @map("reviewed_by")
-  reviewNote         String?       @map("review_note")
-  reviewedAt         DateTime?     @map("reviewed_at")
-  payload            Json?
-  createdAt          DateTime      @default(now()) @map("created_at")
-  updatedAt          DateTime      @updatedAt @map("updated_at")
+  id                  String        @id @default(uuid()) @db.Uuid
+  tenantId            String        @map("tenant_id") @db.Uuid
+  kind                HrChangeKind
+  status              RequestStatus @default(draft)
+  number              String?
+  requestDate         DateTime      @map("request_date") @db.Date
+  title               String?
+  divisionId          String?       @map("division_id") @db.Uuid
+  positionId          String?       @map("position_id") @db.Uuid
+  staffPositionId     String?       @map("staff_position_id") @db.Uuid
+  employeeId          String?       @map("employee_id") @db.Uuid
+  effectiveDate       DateTime?     @map("effective_date") @db.Date
+  quantity            Int?
+  employmentType      String?       @map("employment_type")
+  dismissalReasonId   String?       @map("dismissal_reason_id") @db.Uuid
+  note                String?
+  candidateGender     String?       @map("candidate_gender")
+  candidateFirstName  String?       @map("candidate_first_name")
+  candidateLastName   String?       @map("candidate_last_name")
+  candidateMiddleName String?       @map("candidate_middle_name")
+  createdByUserId     String?       @map("created_by_user_id") @db.Uuid
+  createdByLabel      String?       @map("created_by_label")
+  reviewedBy          String?       @map("reviewed_by")
+  reviewNote          String?       @map("review_note")
+  reviewedAt          DateTime?     @map("reviewed_at")
+  payload             Json?
+  createdAt           DateTime      @default(now()) @map("created_at")
+  updatedAt           DateTime      @updatedAt @map("updated_at")
 
-  tenant          Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  division        Division?              @relation(fields: [divisionId], references: [id], onDelete: SetNull)
-  position        Position?              @relation(fields: [positionId], references: [id], onDelete: SetNull)
-  staffPosition   StaffPosition?         @relation(fields: [staffPositionId], references: [id], onDelete: SetNull)
-  employee        Employee?              @relation(fields: [employeeId], references: [id], onDelete: SetNull)
-  dismissalReason DismissalReason?       @relation(fields: [dismissalReasonId], references: [id], onDelete: SetNull)
+  tenant          Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  division        Division?             @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  position        Position?             @relation(fields: [positionId], references: [id], onDelete: SetNull)
+  staffPosition   StaffPosition?        @relation(fields: [staffPositionId], references: [id], onDelete: SetNull)
+  employee        Employee?             @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  dismissalReason DismissalReason?      @relation(fields: [dismissalReasonId], references: [id], onDelete: SetNull)
   lines           HrChangeRequestLine[]
 
   @@index([tenantId, status])
@@ -1290,8 +1299,8 @@ model AllowancePolicy {
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
-  tenant   Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  division Division?    @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  division Division?     @relation(fields: [divisionId], references: [id], onDelete: SetNull)
   schedule WorkSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
 
   @@index([tenantId, scope])
@@ -1320,20 +1329,20 @@ model PayrollPeriod {
 }
 
 model PayrollLine {
-  id           String            @id @default(uuid()) @db.Uuid
-  tenantId     String            @map("tenant_id") @db.Uuid
-  periodId     String            @map("period_id") @db.Uuid
-  employeeId   String            @map("employee_id") @db.Uuid
-  type         PayrollLineType   @default(base)
-  status       DocumentLifecycle @default(posted)
-  description  String?
-  amount       Decimal           @db.Decimal(14, 2)
-  workDays     Int?              @map("work_days")
-  lateMinutes  Int?              @map("late_minutes")
-  absenceDays  Int?              @map("absence_days")
-  postedAt     DateTime?         @map("posted_at")
-  createdAt    DateTime          @default(now()) @map("created_at")
-  updatedAt    DateTime          @updatedAt @map("updated_at")
+  id          String            @id @default(uuid()) @db.Uuid
+  tenantId    String            @map("tenant_id") @db.Uuid
+  periodId    String            @map("period_id") @db.Uuid
+  employeeId  String            @map("employee_id") @db.Uuid
+  type        PayrollLineType   @default(base)
+  status      DocumentLifecycle @default(posted)
+  description String?
+  amount      Decimal           @db.Decimal(14, 2)
+  workDays    Int?              @map("work_days")
+  lateMinutes Int?              @map("late_minutes")
+  absenceDays Int?              @map("absence_days")
+  postedAt    DateTime?         @map("posted_at")
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
 
   tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   period   PayrollPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
@@ -1356,10 +1365,10 @@ model PayrollAdvance {
   sourceSheetId String?       @map("source_sheet_id") @db.Uuid
   createdAt     DateTime      @default(now()) @map("created_at")
 
-  tenant      Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  period      PayrollPeriod? @relation(fields: [periodId], references: [id])
-  employee    Employee       @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  sourceSheet PayrollSheet?  @relation(fields: [sourceSheetId], references: [id], onDelete: SetNull)
+  tenant      Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  period      PayrollPeriod?  @relation(fields: [periodId], references: [id])
+  employee    Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  sourceSheet PayrollSheet?   @relation(fields: [sourceSheetId], references: [id], onDelete: SetNull)
   request     AdvanceRequest?
 
   @@index([tenantId])
@@ -1456,17 +1465,17 @@ model PayrollSheet {
   bankAccount   String?             @map("bank_account")
   currency      String              @default("UZS")
   note          String?
-  totalAmount   Decimal             @default(0) @db.Decimal(14, 2) @map("total_amount")
+  totalAmount   Decimal             @default(0) @map("total_amount") @db.Decimal(14, 2)
   rounding      String              @default("###.000000")
   enableLimit   Boolean             @default(false) @map("enable_limit")
   createdByName String?             @map("created_by_name")
   completedAt   DateTime?           @map("completed_at")
   createdAt     DateTime            @default(now()) @map("created_at")
 
-  tenant   Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  division Division?          @relation(fields: [divisionId], references: [id], onDelete: SetNull)
-  lines    PayrollSheetLine[]
-  audits   PayrollSheetAudit[]
+  tenant            Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  division          Division?           @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  lines             PayrollSheetLine[]
+  audits            PayrollSheetAudit[]
   generatedAdvances PayrollAdvance[]
 
   @@index([tenantId, kind])
@@ -1475,18 +1484,18 @@ model PayrollSheet {
 }
 
 model PayrollSheetLine {
-  id                 String  @id @default(uuid()) @db.Uuid
-  sheetId            String  @map("sheet_id") @db.Uuid
-  employeeId         String  @map("employee_id") @db.Uuid
-  debt               Decimal @default(0) @db.Decimal(14, 2)
-  limitAmount        Decimal @default(0) @db.Decimal(14, 2) @map("limit_amount")
-  accruedAdvance     Decimal @default(0) @db.Decimal(14, 2) @map("accrued_advance")
-  amount             Decimal @default(0) @db.Decimal(14, 2)
-  note               String?
-  bank               String?
-  bankCode           String? @map("bank_code")
-  settlementAccount  String? @map("settlement_account")
-  sortOrder          Int     @default(0) @map("sort_order")
+  id                String  @id @default(uuid()) @db.Uuid
+  sheetId           String  @map("sheet_id") @db.Uuid
+  employeeId        String  @map("employee_id") @db.Uuid
+  debt              Decimal @default(0) @db.Decimal(14, 2)
+  limitAmount       Decimal @default(0) @map("limit_amount") @db.Decimal(14, 2)
+  accruedAdvance    Decimal @default(0) @map("accrued_advance") @db.Decimal(14, 2)
+  amount            Decimal @default(0) @db.Decimal(14, 2)
+  note              String?
+  bank              String?
+  bankCode          String? @map("bank_code")
+  settlementAccount String? @map("settlement_account")
+  sortOrder         Int     @default(0) @map("sort_order")
 
   sheet    PayrollSheet @relation(fields: [sheetId], references: [id], onDelete: Cascade)
   employee Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
@@ -1513,16 +1522,16 @@ model PayrollSheetAudit {
 }
 
 model PayrollSheetSetting {
-  id                      String  @id @default(uuid()) @db.Uuid
-  tenantId                String  @unique @map("tenant_id") @db.Uuid
-  rounding                String  @default("####.000000")
-  countPaidAdvances       Boolean @default(true) @map("count_paid_advances")
-  generateNote            Boolean @default(true) @map("generate_note")
-  monthlyDayLimit         Decimal @default(0) @db.Decimal(14, 2) @map("monthly_day_limit")
-  percent                 Decimal @default(40) @db.Decimal(7, 2)
-  deductionPercent        Decimal @default(0) @db.Decimal(7, 2) @map("deduction_percent")
-  postedAccrualsOnly      Boolean @default(true) @map("posted_accruals_only")
-  postedDeductionsOnly    Boolean @default(true) @map("posted_deductions_only")
+  id                   String  @id @default(uuid()) @db.Uuid
+  tenantId             String  @unique @map("tenant_id") @db.Uuid
+  rounding             String  @default("####.000000")
+  countPaidAdvances    Boolean @default(true) @map("count_paid_advances")
+  generateNote         Boolean @default(true) @map("generate_note")
+  monthlyDayLimit      Decimal @default(0) @map("monthly_day_limit") @db.Decimal(14, 2)
+  percent              Decimal @default(40) @db.Decimal(7, 2)
+  deductionPercent     Decimal @default(0) @map("deduction_percent") @db.Decimal(7, 2)
+  postedAccrualsOnly   Boolean @default(true) @map("posted_accruals_only")
+  postedDeductionsOnly Boolean @default(true) @map("posted_deductions_only")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -1542,7 +1551,7 @@ model PayrollManualOp {
   number        String?
   docDate       DateTime            @map("doc_date")
   note          String?
-  totalAmount   Decimal             @default(0) @db.Decimal(14, 2) @map("total_amount")
+  totalAmount   Decimal             @default(0) @map("total_amount") @db.Decimal(14, 2)
   createdByName String?             @map("created_by_name")
   postedAt      DateTime?           @map("posted_at")
   createdAt     DateTime            @default(now()) @map("created_at")
@@ -1557,16 +1566,16 @@ model PayrollManualOp {
 }
 
 model PayrollManualLine {
-  id             String  @id @default(uuid()) @db.Uuid
-  opId           String  @map("op_id") @db.Uuid
-  debitAccount   String  @map("debit_account")
-  debitName      String? @map("debit_name")
-  creditAccount  String  @map("credit_account")
-  creditName     String? @map("credit_name")
-  quantity       Decimal @default(0) @db.Decimal(14, 4)
-  amount         Decimal @default(0) @db.Decimal(14, 2)
-  amountBase     Decimal @default(0) @db.Decimal(14, 2) @map("amount_base")
-  sortOrder      Int     @default(0) @map("sort_order")
+  id            String  @id @default(uuid()) @db.Uuid
+  opId          String  @map("op_id") @db.Uuid
+  debitAccount  String  @map("debit_account")
+  debitName     String? @map("debit_name")
+  creditAccount String  @map("credit_account")
+  creditName    String? @map("credit_name")
+  quantity      Decimal @default(0) @db.Decimal(14, 4)
+  amount        Decimal @default(0) @db.Decimal(14, 2)
+  amountBase    Decimal @default(0) @map("amount_base") @db.Decimal(14, 2)
+  sortOrder     Int     @default(0) @map("sort_order")
 
   op PayrollManualOp @relation(fields: [opId], references: [id], onDelete: Cascade)
 
@@ -1593,35 +1602,35 @@ model PayrollManualAudit {
 
 /// Worklyn «Все начисления» — document header
 model PayrollAccrualDoc {
-  id             String             @id @default(uuid()) @db.Uuid
-  tenantId       String             @map("tenant_id") @db.Uuid
-  kind           PayrollAccrualKind
-  status         DocumentLifecycle  @default(draft)
-  month          DateTime           @db.Date
-  docDate        DateTime           @map("doc_date") @db.Date
-  number         String?
-  title          String?
-  divisionId     String?            @map("division_id") @db.Uuid
-  currency       String             @default("UZS")
-  note           String?
-  mergeAccruals  Boolean            @default(false) @map("merge_accruals")
-  accruedTotal   Decimal            @default(0) @map("accrued_total") @db.Decimal(14, 2)
-  deductedTotal  Decimal            @default(0) @map("deducted_total") @db.Decimal(14, 2)
-  ndflTotal      Decimal            @default(0) @map("ndfl_total") @db.Decimal(14, 2)
-  inpsTotal      Decimal            @default(0) @map("inps_total") @db.Decimal(14, 2)
-  espTotal       Decimal            @default(0) @map("esp_total") @db.Decimal(14, 2)
-  attachments    Json?
-  postedAt       DateTime?          @map("posted_at")
-  postedBy       String?            @map("posted_by")
-  createdAt      DateTime           @default(now()) @map("created_at")
-  updatedAt      DateTime           @updatedAt @map("updated_at")
+  id            String             @id @default(uuid()) @db.Uuid
+  tenantId      String             @map("tenant_id") @db.Uuid
+  kind          PayrollAccrualKind
+  status        DocumentLifecycle  @default(draft)
+  month         DateTime           @db.Date
+  docDate       DateTime           @map("doc_date") @db.Date
+  number        String?
+  title         String?
+  divisionId    String?            @map("division_id") @db.Uuid
+  currency      String             @default("UZS")
+  note          String?
+  mergeAccruals Boolean            @default(false) @map("merge_accruals")
+  accruedTotal  Decimal            @default(0) @map("accrued_total") @db.Decimal(14, 2)
+  deductedTotal Decimal            @default(0) @map("deducted_total") @db.Decimal(14, 2)
+  ndflTotal     Decimal            @default(0) @map("ndfl_total") @db.Decimal(14, 2)
+  inpsTotal     Decimal            @default(0) @map("inps_total") @db.Decimal(14, 2)
+  espTotal      Decimal            @default(0) @map("esp_total") @db.Decimal(14, 2)
+  attachments   Json?
+  postedAt      DateTime?          @map("posted_at")
+  postedBy      String?            @map("posted_by")
+  createdAt     DateTime           @default(now()) @map("created_at")
+  updatedAt     DateTime           @updatedAt @map("updated_at")
 
-  tenant      Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  division    Division?                  @relation(fields: [divisionId], references: [id], onDelete: SetNull)
-  lines       PayrollAccrualLine[]
-  deductions  PayrollAccrualDeduction[]
-  entries     PayrollLedgerEntry[]
-  audits      PayrollAccrualAudit[]
+  tenant     Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  division   Division?                 @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  lines      PayrollAccrualLine[]
+  deductions PayrollAccrualDeduction[]
+  entries    PayrollLedgerEntry[]
+  audits     PayrollAccrualAudit[]
 
   @@index([tenantId, status])
   @@index([tenantId, month])
@@ -1699,15 +1708,15 @@ model PayrollLedgerEntry {
 }
 
 model PayrollAccrualAudit {
-  id         String   @id @default(uuid()) @db.Uuid
-  docId      String   @map("doc_id") @db.Uuid
-  occurredAt DateTime @default(now()) @map("occurred_at")
-  userName   String   @map("user_name")
+  id         String    @id @default(uuid()) @db.Uuid
+  docId      String    @map("doc_id") @db.Uuid
+  occurredAt DateTime  @default(now()) @map("occurred_at")
+  userName   String    @map("user_name")
   event      String
   month      DateTime? @db.Date
   number     String?
   title      String?
-  posted     Boolean  @default(false)
+  posted     Boolean   @default(false)
 
   doc PayrollAccrualDoc @relation(fields: [docId], references: [id], onDelete: Cascade)
 
@@ -1754,21 +1763,21 @@ model Dictionary {
 
 /// Worklyn «Динамические поля»
 model DynamicField {
-  id               String   @id @default(uuid()) @db.Uuid
-  tenantId         String   @map("tenant_id") @db.Uuid
-  code             String
-  name             String
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  code            String
+  name            String
   /// number | date | string | checkbox | select | select_multi | ref | ref_multi | file | photo | video
-  dataType         String   @map("data_type")
+  dataType        String   @map("data_type")
   /// Справочник-источник для ref / ref_multi (код или имя)
-  referenceSource  String?  @map("reference_source")
+  referenceSource String?  @map("reference_source")
   /// Привязка к объекту (код DynamicObject)
-  objectCode       String?  @map("object_code")
+  objectCode      String?  @map("object_code")
   /// Опции для select: string[] или { code, name }[]
-  options          Json?
-  isActive         Boolean  @default(true) @map("is_active")
-  createdAt        DateTime @default(now()) @map("created_at")
-  updatedAt        DateTime @updatedAt @map("updated_at")
+  options         Json?
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -1818,14 +1827,14 @@ model DictionaryItem {
 
 /// Worklyn «Исключения по документам при приеме»
 model HireDocumentException {
-  id         String   @id @default(uuid()) @db.Uuid
-  tenantId   String   @map("tenant_id") @db.Uuid
-  divisionId String   @map("division_id") @db.Uuid
-  positionId String   @map("position_id") @db.Uuid
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  divisionId      String   @map("division_id") @db.Uuid
+  positionId      String   @map("position_id") @db.Uuid
   /// DictionaryItem ids from doc_types
   documentTypeIds String[] @default([]) @map("document_type_ids") @db.Uuid
-  createdAt  DateTime @default(now()) @map("created_at")
-  updatedAt  DateTime @updatedAt @map("updated_at")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   division Division @relation(fields: [divisionId], references: [id], onDelete: Cascade)
@@ -1864,16 +1873,16 @@ model PersonDocument {
 }
 
 model ExternalIntegration {
-  id          String          @id @default(uuid()) @db.Uuid
-  tenantId    String          @map("tenant_id") @db.Uuid
-  type        IntegrationType @default(webhook)
-  name        String
-  config      Json?
-  webhookUrl  String?         @map("webhook_url")
-  isActive    Boolean         @default(true) @map("is_active")
-  lastSyncAt  DateTime?       @map("last_sync_at")
-  createdAt   DateTime        @default(now()) @map("created_at")
-  updatedAt   DateTime        @updatedAt @map("updated_at")
+  id         String          @id @default(uuid()) @db.Uuid
+  tenantId   String          @map("tenant_id") @db.Uuid
+  type       IntegrationType @default(webhook)
+  name       String
+  config     Json?
+  webhookUrl String?         @map("webhook_url")
+  isActive   Boolean         @default(true) @map("is_active")
+  lastSyncAt DateTime?       @map("last_sync_at")
+  createdAt  DateTime        @default(now()) @map("created_at")
+  updatedAt  DateTime        @updatedAt @map("updated_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -1911,9 +1920,9 @@ model ClearanceTemplate {
   createdAt                DateTime @default(now()) @map("created_at")
   updatedAt                DateTime @updatedAt @map("updated_at")
 
-  tenant    Tenant                       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  division  Division?                    @relation(fields: [divisionId], references: [id], onDelete: SetNull)
-  position  Position?                    @relation(fields: [positionId], references: [id], onDelete: SetNull)
+  tenant    Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  division  Division?                   @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  position  Position?                   @relation(fields: [positionId], references: [id], onDelete: SetNull)
   items     ClearanceTemplateItem[]
   employees ClearanceTemplateEmployee[]
   sheets    ClearanceSheet[]
@@ -2104,6 +2113,17 @@ enum VacancyStatus {
   open
   filled
   cancelled
+  paused
+}
+
+/// Recruitment funnel: отклик → собеседование → стажировка → принят; rejected / reserve leave the funnel.
+enum CandidateStage {
+  response
+  interview
+  internship
+  hired
+  rejected
+  reserve
 }
 
 enum ApprovalStatus {
@@ -2168,12 +2188,12 @@ model PositionTemplate {
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
-  tenant      Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  division    Division?      @relation(fields: [divisionId], references: [id], onDelete: SetNull)
-  position    Position?      @relation(fields: [positionId], references: [id], onDelete: SetNull)
-  grade       Grade?         @relation(fields: [gradeId], references: [id], onDelete: SetNull)
-  schedule    WorkSchedule?  @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
-  tariffGroup TariffGroup?   @relation(fields: [tariffGroupId], references: [id], onDelete: SetNull)
+  tenant      Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  division    Division?     @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  position    Position?     @relation(fields: [positionId], references: [id], onDelete: SetNull)
+  grade       Grade?        @relation(fields: [gradeId], references: [id], onDelete: SetNull)
+  schedule    WorkSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  tariffGroup TariffGroup?  @relation(fields: [tariffGroupId], references: [id], onDelete: SetNull)
 
   @@unique([tenantId, code])
   @@index([tenantId])
@@ -2192,18 +2212,18 @@ model Grade {
   isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at")
 
-  tenant         Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  employees      Employee[]
-  history        EmployeeGradeHistory[]
-  staffPositions StaffPosition[]
-  careerSteps    CareerPathStep[]
-  careerStepsFrom CareerPathStep[]      @relation("CareerStepFromGrade")
-  careerStepsTo   CareerPathStep[]      @relation("CareerStepToGrade")
-  tariffGroups   TariffGroup[]
-  promotionLinesFrom GradePromotionLine[] @relation("PromotionFromGrade")
-  promotionLinesTo   GradePromotionLine[] @relation("PromotionToGrade")
+  tenant                   Tenant                         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employees                Employee[]
+  history                  EmployeeGradeHistory[]
+  staffPositions           StaffPosition[]
+  careerSteps              CareerPathStep[]
+  careerStepsFrom          CareerPathStep[]               @relation("CareerStepFromGrade")
+  careerStepsTo            CareerPathStep[]               @relation("CareerStepToGrade")
+  tariffGroups             TariffGroup[]
+  promotionLinesFrom       GradePromotionLine[]           @relation("PromotionFromGrade")
+  promotionLinesTo         GradePromotionLine[]           @relation("PromotionToGrade")
   promotionRecommendations GradePromotionRecommendation[]
-  positionTemplates PositionTemplate[]
+  positionTemplates        PositionTemplate[]
 
   @@unique([tenantId, code])
   @@index([tenantId])
@@ -2212,13 +2232,13 @@ model Grade {
 
 /// Повышение разрядов (журнал / аудит одной записи)
 model EmployeeGradeHistory {
-  id         String   @id @default(uuid()) @db.Uuid
-  tenantId   String   @map("tenant_id") @db.Uuid
-  employeeId String   @map("employee_id") @db.Uuid
-  gradeId    String   @map("grade_id") @db.Uuid
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  employeeId  String   @map("employee_id") @db.Uuid
+  gradeId     String   @map("grade_id") @db.Uuid
   effectiveAt DateTime @map("effective_at") @db.Date
-  note       String?
-  createdAt  DateTime @default(now()) @map("created_at")
+  note        String?
+  createdAt   DateTime @default(now()) @map("created_at")
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
@@ -2287,16 +2307,16 @@ model GradePromotionLine {
 
 /// Рекомендуемый список сотрудников (ожидающие рекомендации)
 model GradePromotionRecommendation {
-  id         String    @id @default(uuid()) @db.Uuid
-  tenantId   String    @map("tenant_id") @db.Uuid
-  employeeId String    @map("employee_id") @db.Uuid
-  gradeId    String?   @map("grade_id") @db.Uuid
-  divisionId String?   @map("division_id") @db.Uuid
-  positionId String?   @map("position_id") @db.Uuid
+  id            String   @id @default(uuid()) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  employeeId    String   @map("employee_id") @db.Uuid
+  gradeId       String?  @map("grade_id") @db.Uuid
+  divisionId    String?  @map("division_id") @db.Uuid
+  positionId    String?  @map("position_id") @db.Uuid
   recommendedAt DateTime @default(now()) @map("recommended_at") @db.Date
-  status     String    @default("pending")
-  note       String?
-  createdAt  DateTime  @default(now()) @map("created_at")
+  status        String   @default("pending")
+  note          String?
+  createdAt     DateTime @default(now()) @map("created_at")
 
   tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   employee Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
@@ -2328,23 +2348,23 @@ model CareerPath {
 }
 
 model CareerPathStep {
-  id                 String  @id @default(uuid()) @db.Uuid
-  careerPathId       String  @map("career_path_id") @db.Uuid
-  positionId         String? @map("position_id") @db.Uuid
-  gradeId            String? @map("grade_id") @db.Uuid
-  fromGradeId        String? @map("from_grade_id") @db.Uuid
-  toGradeId          String? @map("to_grade_id") @db.Uuid
-  title              String  @default("")
-  sortOrder          Int     @default(0) @map("sort_order")
-  minMonths          Int?    @map("min_months")
+  id                  String  @id @default(uuid()) @db.Uuid
+  careerPathId        String  @map("career_path_id") @db.Uuid
+  positionId          String? @map("position_id") @db.Uuid
+  gradeId             String? @map("grade_id") @db.Uuid
+  fromGradeId         String? @map("from_grade_id") @db.Uuid
+  toGradeId           String? @map("to_grade_id") @db.Uuid
+  title               String  @default("")
+  sortOrder           Int     @default(0) @map("sort_order")
+  minMonths           Int?    @map("min_months")
   /// Попытки
-  attempts           Int?    @default(1)
+  attempts            Int?    @default(1)
   /// Период (месяцев)
-  periodMonths       Int?    @map("period_months")
+  periodMonths        Int?    @map("period_months")
   /// Штрафной период (месяцев)
-  penaltyPeriodMonths Int?   @map("penalty_period_months")
+  penaltyPeriodMonths Int?    @map("penalty_period_months")
   /// Подробные условия (JSON)
-  conditions         Json?
+  conditions          Json?
 
   careerPath CareerPath @relation(fields: [careerPathId], references: [id], onDelete: Cascade)
   position   Position?  @relation(fields: [positionId], references: [id])
@@ -2370,10 +2390,10 @@ model TariffGroup {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  tenant         Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  grade          Grade?               @relation(fields: [gradeId], references: [id])
-  approvals      TariffGroupApproval[]
-  staffPositions StaffPosition[]
+  tenant            Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  grade             Grade?                @relation(fields: [gradeId], references: [id])
+  approvals         TariffGroupApproval[]
+  staffPositions    StaffPosition[]
   positionTemplates PositionTemplate[]
 
   @@unique([tenantId, code])
@@ -2416,55 +2436,55 @@ model TariffGroupApproval {
 
 /// Штатные позиции (Позиции)
 model StaffPosition {
-  id                 String              @id @default(uuid()) @db.Uuid
-  tenantId           String              @map("tenant_id") @db.Uuid
-  divisionId         String?             @map("division_id") @db.Uuid
-  positionId         String?             @map("position_id") @db.Uuid
-  tariffGroupId      String?             @map("tariff_group_id") @db.Uuid
-  gradeId            String?             @map("grade_id") @db.Uuid
-  scheduleId         String?             @map("schedule_id") @db.Uuid
-  code               String
-  title              String
-  headcount          Int                 @default(1)
+  id                String              @id @default(uuid()) @db.Uuid
+  tenantId          String              @map("tenant_id") @db.Uuid
+  divisionId        String?             @map("division_id") @db.Uuid
+  positionId        String?             @map("position_id") @db.Uuid
+  tariffGroupId     String?             @map("tariff_group_id") @db.Uuid
+  gradeId           String?             @map("grade_id") @db.Uuid
+  scheduleId        String?             @map("schedule_id") @db.Uuid
+  code              String
+  title             String
+  headcount         Int                 @default(1)
   /// Дата открытия
-  openedAt           DateTime?           @map("opened_at") @db.Date
+  openedAt          DateTime?           @map("opened_at") @db.Date
   /// Дата закрытия
-  closedAt           DateTime?           @map("closed_at") @db.Date
+  closedAt          DateTime?           @map("closed_at") @db.Date
   /// Кол-во отпускных дней (в год)
-  vacationDays       Int?                @map("vacation_days")
+  vacationDays      Int?                @map("vacation_days")
   /// Роли (текст / поиск)
-  roles              String?
+  roles             String?
   /// Группа позиций (свободный текст / справочник)
-  groupName          String?             @map("group_name")
+  groupName         String?             @map("group_name")
   /// Доступ к подразделениям — массив id
-  accessDivisionIds  Json?               @map("access_division_ids")
+  accessDivisionIds Json?               @map("access_division_ids")
   /// Тип позиции: основной / не основной
-  isPrimary          Boolean             @default(true) @map("is_primary")
+  isPrimary         Boolean             @default(true) @map("is_primary")
   /// Договорная зарплата
-  contractualSalary  Boolean             @default(false) @map("contractual_salary")
+  contractualSalary Boolean             @default(false) @map("contractual_salary")
   /// Начисления [{ name, indicators }]
-  accruals           Json?
+  accruals          Json?
   /// Удержания [{ name, indicators }]
-  deductions         Json?
+  deductions        Json?
   /// Дополнительная информация
-  extraInfo          String?             @map("extra_info")
-  status             StaffPositionStatus @default(vacant)
-  isActive           Boolean             @default(true) @map("is_active")
-  createdAt          DateTime            @default(now()) @map("created_at")
-  updatedAt          DateTime            @updatedAt @map("updated_at")
+  extraInfo         String?             @map("extra_info")
+  status            StaffPositionStatus @default(vacant)
+  isActive          Boolean             @default(true) @map("is_active")
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
 
-  tenant      Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  division    Division?     @relation(fields: [divisionId], references: [id])
-  position    Position?     @relation(fields: [positionId], references: [id])
-  tariffGroup TariffGroup?  @relation(fields: [tariffGroupId], references: [id])
-  grade       Grade?        @relation(fields: [gradeId], references: [id])
-  schedule    WorkSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
-  employees   Employee[]
-  vacancies   Vacancy[]
-  candidates  Candidate[]
-  hrChangeRequests HrChangeRequest[]
-  hrChangeRequestLines HrChangeRequestLine[]
-  gradePromotionLines GradePromotionLine[]
+  tenant                   Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  division                 Division?                 @relation(fields: [divisionId], references: [id])
+  position                 Position?                 @relation(fields: [positionId], references: [id])
+  tariffGroup              TariffGroup?              @relation(fields: [tariffGroupId], references: [id])
+  grade                    Grade?                    @relation(fields: [gradeId], references: [id])
+  schedule                 WorkSchedule?             @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  employees                Employee[]
+  vacancies                Vacancy[]
+  candidates               Candidate[]
+  hrChangeRequests         HrChangeRequest[]
+  hrChangeRequestLines     HrChangeRequestLine[]
+  gradePromotionLines      GradePromotionLine[]
   positionScheduleDocLines PositionScheduleDocLine[]
 
   @@unique([tenantId, code])
@@ -2485,8 +2505,8 @@ model DismissalReason {
   isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at")
 
-  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  employees Employee[]
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employees        Employee[]
   hrChangeRequests HrChangeRequest[]
 
   @@unique([tenantId, code])
@@ -2527,17 +2547,17 @@ model GphContract {
 }
 
 model GphService {
-  id         String             @id @default(uuid()) @db.Uuid
-  tenantId   String             @map("tenant_id") @db.Uuid
-  contractId String?            @map("contract_id") @db.Uuid
+  id         String            @id @default(uuid()) @db.Uuid
+  tenantId   String            @map("tenant_id") @db.Uuid
+  contractId String?           @map("contract_id") @db.Uuid
   code       String
   name       String
-  unitPrice  Decimal            @default(0) @map("unit_price") @db.Decimal(14, 2)
-  unit       String             @default("шт")
-  month      DateTime?          @db.Date
-  status     DocumentLifecycle  @default(draft)
-  isActive   Boolean            @default(true) @map("is_active")
-  createdAt  DateTime           @default(now()) @map("created_at")
+  unitPrice  Decimal           @default(0) @map("unit_price") @db.Decimal(14, 2)
+  unit       String            @default("шт")
+  month      DateTime?         @db.Date
+  status     DocumentLifecycle @default(draft)
+  isActive   Boolean           @default(true) @map("is_active")
+  createdAt  DateTime          @default(now()) @map("created_at")
 
   tenant   Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   contract GphContract? @relation(fields: [contractId], references: [id], onDelete: SetNull)
@@ -2551,22 +2571,22 @@ model GphService {
 
 /// Реестр изменения имени
 model EmployeeNameChange {
-  id         String            @id @default(uuid()) @db.Uuid
-  tenantId   String            @map("tenant_id") @db.Uuid
-  employeeId String            @map("employee_id") @db.Uuid
-  status     DocumentLifecycle @default(draft)
-  oldLastName String  @map("old_last_name")
-  oldFirstName String @map("old_first_name")
-  oldMiddleName String? @map("old_middle_name")
-  newLastName String  @map("new_last_name")
-  newFirstName String @map("new_first_name")
-  newMiddleName String? @map("new_middle_name")
-  effectiveAt DateTime @map("effective_at") @db.Date
-  documentNumber String? @map("document_number")
-  note       String?
-  postedAt   DateTime? @map("posted_at")
-  postedBy   String?   @map("posted_by")
-  createdAt  DateTime  @default(now()) @map("created_at")
+  id             String            @id @default(uuid()) @db.Uuid
+  tenantId       String            @map("tenant_id") @db.Uuid
+  employeeId     String            @map("employee_id") @db.Uuid
+  status         DocumentLifecycle @default(draft)
+  oldLastName    String            @map("old_last_name")
+  oldFirstName   String            @map("old_first_name")
+  oldMiddleName  String?           @map("old_middle_name")
+  newLastName    String            @map("new_last_name")
+  newFirstName   String            @map("new_first_name")
+  newMiddleName  String?           @map("new_middle_name")
+  effectiveAt    DateTime          @map("effective_at") @db.Date
+  documentNumber String?           @map("document_number")
+  note           String?
+  postedAt       DateTime?         @map("posted_at")
+  postedBy       String?           @map("posted_by")
+  createdAt      DateTime          @default(now()) @map("created_at")
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
@@ -2578,18 +2598,18 @@ model EmployeeNameChange {
 
 /// Все изменения в оплате труда
 model WageChange {
-  id         String            @id @default(uuid()) @db.Uuid
-  tenantId   String            @map("tenant_id") @db.Uuid
-  employeeId String            @map("employee_id") @db.Uuid
-  status     DocumentLifecycle @default(draft)
-  oldAmount  Decimal? @map("old_amount") @db.Decimal(14, 2)
-  newAmount  Decimal  @map("new_amount") @db.Decimal(14, 2)
-  effectiveAt DateTime @map("effective_at") @db.Date
-  reason     String?
-  documentNumber String? @map("document_number")
-  postedAt   DateTime? @map("posted_at")
-  postedBy   String?   @map("posted_by")
-  createdAt  DateTime  @default(now()) @map("created_at")
+  id             String            @id @default(uuid()) @db.Uuid
+  tenantId       String            @map("tenant_id") @db.Uuid
+  employeeId     String            @map("employee_id") @db.Uuid
+  status         DocumentLifecycle @default(draft)
+  oldAmount      Decimal?          @map("old_amount") @db.Decimal(14, 2)
+  newAmount      Decimal           @map("new_amount") @db.Decimal(14, 2)
+  effectiveAt    DateTime          @map("effective_at") @db.Date
+  reason         String?
+  documentNumber String?           @map("document_number")
+  postedAt       DateTime?         @map("posted_at")
+  postedBy       String?           @map("posted_by")
+  createdAt      DateTime          @default(now()) @map("created_at")
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
@@ -2618,15 +2638,15 @@ model LocationType {
 
 /// Корректировки табеля (audit trail — single day status)
 model TimesheetAdjustment {
-  id         String   @id @default(uuid()) @db.Uuid
-  tenantId   String   @map("tenant_id") @db.Uuid
-  employeeId String   @map("employee_id") @db.Uuid
-  workDate   DateTime @map("work_date") @db.Date
+  id         String     @id @default(uuid()) @db.Uuid
+  tenantId   String     @map("tenant_id") @db.Uuid
+  employeeId String     @map("employee_id") @db.Uuid
+  workDate   DateTime   @map("work_date") @db.Date
   oldStatus  DayStatus? @map("old_status")
   newStatus  DayStatus  @map("new_status")
   reason     String
-  createdBy  String?  @map("created_by")
-  createdAt  DateTime @default(now()) @map("created_at")
+  createdBy  String?    @map("created_by")
+  createdAt  DateTime   @default(now()) @map("created_at")
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
@@ -2653,8 +2673,8 @@ model TimesheetCorrection {
   createdAt    DateTime          @default(now()) @map("created_at")
   updatedAt    DateTime          @updatedAt @map("updated_at")
 
-  tenant   Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  division Division?                  @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  tenant   Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  division Division?                 @relation(fields: [divisionId], references: [id], onDelete: SetNull)
   lines    TimesheetCorrectionLine[]
 
   @@index([tenantId, status])
@@ -2701,8 +2721,8 @@ model TimesheetSheet {
   createdAt  DateTime          @default(now()) @map("created_at")
   updatedAt  DateTime          @updatedAt @map("updated_at")
 
-  tenant   Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  division Division?           @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  tenant   Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  division Division?            @relation(fields: [divisionId], references: [id], onDelete: SetNull)
   lines    TimesheetSheetLine[]
 
   @@index([tenantId, status])
@@ -2748,12 +2768,12 @@ model ScheduleShift {
   name       String
   startTime  String   @map("start_time")
   endTime    String   @map("end_time")
-  weekday    Int?     // 0=Sun .. 6=Sat, null = any
+  weekday    Int? // 0=Sun .. 6=Sat, null = any
   isActive   Boolean  @default(true) @map("is_active")
   createdAt  DateTime @default(now()) @map("created_at")
 
-  tenant   Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  schedule WorkSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  tenant      Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  schedule    WorkSchedule              @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
   assignments ScheduleShiftAssignment[]
 
   @@unique([scheduleId, code])
@@ -2785,11 +2805,11 @@ model ScheduleShiftAssignment {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  tenant     Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  employee   Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  replacedBy Employee?       @relation("ShiftReplacedBy", fields: [replacedById], references: [id])
-  shift      ScheduleShift?  @relation(fields: [shiftId], references: [id], onDelete: SetNull)
-  schedule   WorkSchedule?   @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee   Employee       @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  replacedBy Employee?      @relation("ShiftReplacedBy", fields: [replacedById], references: [id])
+  shift      ScheduleShift? @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+  schedule   WorkSchedule?  @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
 
   @@unique([tenantId, employeeId, workDate, source, sourceRef])
   @@index([tenantId, workDate])
@@ -2800,14 +2820,14 @@ model ScheduleShiftAssignment {
 
 /// Назначение графика сотруднику (effect store; change-request / post side-effects)
 model EmployeeScheduleOverride {
-  id         String   @id @default(uuid()) @db.Uuid
-  tenantId   String   @map("tenant_id") @db.Uuid
-  employeeId String   @map("employee_id") @db.Uuid
-  scheduleId String   @map("schedule_id") @db.Uuid
-  startDate  DateTime @map("start_date") @db.Date
+  id         String    @id @default(uuid()) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  employeeId String    @map("employee_id") @db.Uuid
+  scheduleId String    @map("schedule_id") @db.Uuid
+  startDate  DateTime  @map("start_date") @db.Date
   endDate    DateTime? @map("end_date") @db.Date
   note       String?
-  createdAt  DateTime @default(now()) @map("created_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
 
   tenant   Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   employee Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
@@ -2840,8 +2860,8 @@ model IndividualSchedule {
   createdAt    DateTime          @default(now()) @map("created_at")
   updatedAt    DateTime          @updatedAt @map("updated_at")
 
-  tenant   Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  division Division?                 @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  tenant   Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  division Division?                @relation(fields: [divisionId], references: [id], onDelete: SetNull)
   lines    IndividualScheduleLine[]
 
   @@index([tenantId, status])
@@ -2998,47 +3018,47 @@ model PositionScheduleDocLine {
 /// Внутренняя командировка
 /// Worklyn «Внутренняя командировка» — request + trip lifecycle
 model InternalTrip {
-  id                   String        @id @default(uuid()) @db.Uuid
-  tenantId             String        @map("tenant_id") @db.Uuid
-  employeeId           String        @map("employee_id") @db.Uuid
-  locationId           String?       @map("location_id") @db.Uuid
-  recipientDivisionId  String?       @map("recipient_division_id") @db.Uuid
-  senderDivisionId     String?       @map("sender_division_id") @db.Uuid
-  positionId           String?       @map("position_id") @db.Uuid
-  workScheduleId       String?       @map("work_schedule_id") @db.Uuid
+  id                  String        @id @default(uuid()) @db.Uuid
+  tenantId            String        @map("tenant_id") @db.Uuid
+  employeeId          String        @map("employee_id") @db.Uuid
+  locationId          String?       @map("location_id") @db.Uuid
+  recipientDivisionId String?       @map("recipient_division_id") @db.Uuid
+  senderDivisionId    String?       @map("sender_division_id") @db.Uuid
+  positionId          String?       @map("position_id") @db.Uuid
+  workScheduleId      String?       @map("work_schedule_id") @db.Uuid
   /// personal | shared | inbox — Запросы мне / Мои / Общие
-  visibility           String        @default("personal")
-  createdByUserId      String?       @map("created_by_user_id") @db.Uuid
-  assigneeUserId       String?       @map("assignee_user_id") @db.Uuid
-  title                String
-  quantity             Int           @default(1)
-  requestDate          DateTime?     @map("request_date") @db.Date
-  startDate            DateTime      @map("start_date") @db.Date
-  endDate              DateTime      @map("end_date") @db.Date
-  earlyArrival         String        @default("00:00") @map("early_arrival")
-  lateDeparture        String        @default("00:00") @map("late_departure")
-  bySchedule           Boolean       @default(true) @map("by_schedule")
-  accrualName          String?       @map("accrual_name")
-  amount               Decimal?      @db.Decimal(14, 2)
+  visibility          String        @default("personal")
+  createdByUserId     String?       @map("created_by_user_id") @db.Uuid
+  assigneeUserId      String?       @map("assignee_user_id") @db.Uuid
+  title               String
+  quantity            Int           @default(1)
+  requestDate         DateTime?     @map("request_date") @db.Date
+  startDate           DateTime      @map("start_date") @db.Date
+  endDate             DateTime      @map("end_date") @db.Date
+  earlyArrival        String        @default("00:00") @map("early_arrival")
+  lateDeparture       String        @default("00:00") @map("late_departure")
+  bySchedule          Boolean       @default(true) @map("by_schedule")
+  accrualName         String?       @map("accrual_name")
+  amount              Decimal?      @db.Decimal(14, 2)
   /// Workflow (UI status column)
-  requestStatus        RequestStatus @default(pending) @map("request_status")
+  requestStatus       RequestStatus @default(pending) @map("request_status")
   /// Trip lifecycle after approval
-  status               TripStatus    @default(planned)
-  note                 String?
-  reviewNote           String?       @map("review_note")
-  reviewedBy           String?       @map("reviewed_by")
+  status              TripStatus    @default(planned)
+  note                String?
+  reviewNote          String?       @map("review_note")
+  reviewedBy          String?       @map("reviewed_by")
   /// organization, fundedBy, reason overrides, line items…
-  meta                 Json?
-  createdAt            DateTime      @default(now()) @map("created_at")
-  updatedAt            DateTime      @updatedAt @map("updated_at")
+  meta                Json?
+  createdAt           DateTime      @default(now()) @map("created_at")
+  updatedAt           DateTime      @updatedAt @map("updated_at")
 
-  tenant            Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  employee          Employee      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  location          Location?     @relation(fields: [locationId], references: [id])
-  recipientDivision Division?     @relation("TripRecipient", fields: [recipientDivisionId], references: [id])
-  senderDivision    Division?     @relation("TripSender", fields: [senderDivisionId], references: [id])
-  position          Position?     @relation(fields: [positionId], references: [id])
-  workSchedule      WorkSchedule? @relation(fields: [workScheduleId], references: [id])
+  tenant            Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee          Employee              @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  location          Location?             @relation(fields: [locationId], references: [id])
+  recipientDivision Division?             @relation("TripRecipient", fields: [recipientDivisionId], references: [id])
+  senderDivision    Division?             @relation("TripSender", fields: [senderDivisionId], references: [id])
+  position          Position?             @relation(fields: [positionId], references: [id])
+  workSchedule      WorkSchedule?         @relation(fields: [workScheduleId], references: [id])
   travelReports     TravelExpenseReport[]
 
   @@index([tenantId, status])
@@ -3109,22 +3129,22 @@ model TrackingDevice {
 
 /// Поручения
 model PaymentOrder {
-  id           String    @id @default(uuid()) @db.Uuid
-  tenantId     String    @map("tenant_id") @db.Uuid
-  employeeId   String?   @map("employee_id") @db.Uuid
-  periodId     String?   @map("period_id") @db.Uuid
-  number       String    @default("")
-  title        String    @default("")
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  employeeId  String?   @map("employee_id") @db.Uuid
+  periodId    String?   @map("period_id") @db.Uuid
+  number      String    @default("")
+  title       String    @default("")
   /// Начисление (название вида)
-  accrualName  String?   @map("accrual_name")
-  amount       Decimal   @db.Decimal(18, 6)
-  startDate    DateTime? @map("start_date") @db.Date
-  endDate      DateTime? @map("end_date") @db.Date
-  dueDate      DateTime? @map("due_date") @db.Date
+  accrualName String?   @map("accrual_name")
+  amount      Decimal   @db.Decimal(18, 6)
+  startDate   DateTime? @map("start_date") @db.Date
+  endDate     DateTime? @map("end_date") @db.Date
+  dueDate     DateTime? @map("due_date") @db.Date
   /// new | sent | paid  (open = new)
-  status       String    @default("new")
-  note         String?
-  createdAt    DateTime  @default(now()) @map("created_at")
+  status      String    @default("new")
+  note        String?
+  createdAt   DateTime  @default(now()) @map("created_at")
 
   tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   employee Employee? @relation(fields: [employeeId], references: [id], onDelete: SetNull)
@@ -3147,11 +3167,11 @@ model AccountPair {
   isActive      Boolean  @default(true) @map("is_active")
   createdAt     DateTime @default(now()) @map("created_at")
 
-  tenant         Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  settlements    Settlement[]
-  subcontos      AccountPairSubconto[]
-  selectedIn     SettlementSelectedPair[]
-  lines          SettlementLine[]
+  tenant      Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  settlements Settlement[]
+  subcontos   AccountPairSubconto[]
+  selectedIn  SettlementSelectedPair[]
+  lines       SettlementLine[]
 
   @@unique([tenantId, code])
   @@index([tenantId])
@@ -3216,8 +3236,8 @@ model SettlementLine {
   pairName      String  @map("pair_name")
   currency      String  @default("UZS")
   subconto      String  @default("")
-  firstAmount   Decimal @default(0) @db.Decimal(14, 2) @map("first_amount")
-  secondAmount  Decimal @default(0) @db.Decimal(14, 2) @map("second_amount")
+  firstAmount   Decimal @default(0) @map("first_amount") @db.Decimal(14, 2)
+  secondAmount  Decimal @default(0) @map("second_amount") @db.Decimal(14, 2)
   amount        Decimal @default(0) @db.Decimal(14, 2)
   sortOrder     Int     @default(0) @map("sort_order")
 
@@ -3247,14 +3267,14 @@ model SettlementAudit {
 
 /// Настройка процентов продаж (по должности)
 model SalesCommissionPolicy {
-  id               String   @id @default(uuid()) @db.Uuid
-  tenantId         String   @map("tenant_id") @db.Uuid
-  positionId       String?  @map("position_id") @db.Uuid
-  personalPercent  Decimal  @default(0) @map("personal_percent") @db.Decimal(8, 4)
-  divisionPercent  Decimal  @default(0) @map("division_percent") @db.Decimal(8, 4)
-  isActive         Boolean  @default(true) @map("is_active")
-  createdAt        DateTime @default(now()) @map("created_at")
-  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  positionId      String?  @map("position_id") @db.Uuid
+  personalPercent Decimal  @default(0) @map("personal_percent") @db.Decimal(8, 4)
+  divisionPercent Decimal  @default(0) @map("division_percent") @db.Decimal(8, 4)
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at")
 
   tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   position Position? @relation(fields: [positionId], references: [id], onDelete: Cascade)
@@ -3266,34 +3286,34 @@ model SalesCommissionPolicy {
 
 /// Начисления процентов от продаж (документ)
 model SalesCommissionAccrual {
-  id           String            @id @default(uuid()) @db.Uuid
-  tenantId     String            @map("tenant_id") @db.Uuid
-  number       String            @default("")
-  docDate      DateTime          @default(now()) @map("doc_date") @db.Date
-  periodFrom   DateTime          @default(now()) @map("period_from") @db.Date
-  periodTo     DateTime          @default(now()) @map("period_to") @db.Date
-  title        String?
+  id            String            @id @default(uuid()) @db.Uuid
+  tenantId      String            @map("tenant_id") @db.Uuid
+  number        String            @default("")
+  docDate       DateTime          @default(now()) @map("doc_date") @db.Date
+  periodFrom    DateTime          @default(now()) @map("period_from") @db.Date
+  periodTo      DateTime          @default(now()) @map("period_to") @db.Date
+  title         String?
   /// cash | bank
-  paymentType  String            @default("cash") @map("payment_type")
+  paymentType   String            @default("cash") @map("payment_type")
   /// personal | division — тип продаж
-  salesKind    String            @default("personal") @map("sales_kind")
-  divisionId   String?           @map("division_id") @db.Uuid
-  positionId   String?           @map("position_id") @db.Uuid
-  cashbox      String?
-  bankAccount  String?           @map("bank_account")
-  rounding     String            @default("####.000000")
-  note         String?
-  totalSales   Decimal           @default(0) @map("total_sales") @db.Decimal(14, 2)
-  totalAmount  Decimal           @default(0) @map("total_amount") @db.Decimal(14, 2)
-  status       DocumentLifecycle @default(draft)
-  postedAt     DateTime?         @map("posted_at")
-  createdByName String?          @map("created_by_name")
-  createdAt    DateTime          @default(now()) @map("created_at")
-  updatedAt    DateTime          @default(now()) @updatedAt @map("updated_at")
+  salesKind     String            @default("personal") @map("sales_kind")
+  divisionId    String?           @map("division_id") @db.Uuid
+  positionId    String?           @map("position_id") @db.Uuid
+  cashbox       String?
+  bankAccount   String?           @map("bank_account")
+  rounding      String            @default("####.000000")
+  note          String?
+  totalSales    Decimal           @default(0) @map("total_sales") @db.Decimal(14, 2)
+  totalAmount   Decimal           @default(0) @map("total_amount") @db.Decimal(14, 2)
+  status        DocumentLifecycle @default(draft)
+  postedAt      DateTime?         @map("posted_at")
+  createdByName String?           @map("created_by_name")
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @default(now()) @updatedAt @map("updated_at")
 
-  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  division Division? @relation(fields: [divisionId], references: [id], onDelete: SetNull)
-  position Position? @relation(fields: [positionId], references: [id], onDelete: SetNull)
+  tenant   Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  division Division?             @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  position Position?             @relation(fields: [positionId], references: [id], onDelete: SetNull)
   lines    SalesCommissionLine[]
 
   @@unique([tenantId, number])
@@ -3400,9 +3420,9 @@ model BonusAccrualDoc {
   createdAt       DateTime          @default(now()) @map("created_at")
   updatedAt       DateTime          @updatedAt @map("updated_at")
 
-  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  division Division? @relation(fields: [divisionId], references: [id], onDelete: SetNull)
-  factType FactType? @relation(fields: [factTypeId], references: [id], onDelete: SetNull)
+  tenant   Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  division Division?          @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  factType FactType?          @relation(fields: [factTypeId], references: [id], onDelete: SetNull)
   lines    BonusAccrualLine[]
 
   @@index([tenantId, kind])
@@ -3432,34 +3452,34 @@ model BonusAccrualLine {
 
 /// Worklyn «Начисления» — виды начислений (справочник зарплаты)
 model AccrualType {
-  id          String   @id @default(uuid()) @db.Uuid
-  tenantId    String   @map("tenant_id") @db.Uuid
+  id          String  @id @default(uuid()) @db.Uuid
+  tenantId    String  @map("tenant_id") @db.Uuid
   code        String
   name        String
-  shortName   String?  @map("short_name")
+  shortName   String? @map("short_name")
   description String?
   /// Порядковый номер
-  sortOrder   Int      @default(0) @map("sort_order")
-  isActive    Boolean  @default(true) @map("is_active")
+  sortOrder   Int     @default(0) @map("sort_order")
+  isActive    Boolean @default(true) @map("is_active")
 
   /// Назначение начисления (текст / справочник)
-  purpose     String?
+  purpose String?
 
   /// period | day | shift — тип расчета за период
-  periodCalc  String   @default("period") @map("period_calc")
+  periodCalc String  @default("period") @map("period_calc")
   /// formula | fixed — расчет и показатели
-  resultMode  String   @default("formula") @map("result_mode")
-  formula     String?
+  resultMode String  @default("formula") @map("result_mode")
+  formula    String?
 
   /// Налоги / взносы
-  taxNdfl     Boolean  @default(true) @map("tax_ndfl")
-  taxInps     Boolean  @default(false) @map("tax_inps")
-  taxOss      Boolean  @default(false) @map("tax_oss")
+  taxNdfl        Boolean @default(true) @map("tax_ndfl")
+  taxInps        Boolean @default(false) @map("tax_inps")
+  taxOss         Boolean @default(false) @map("tax_oss")
   /// employee | operation — бухгалтерский учет
-  accountingMode String @default("employee") @map("accounting_mode")
+  accountingMode String  @default("employee") @map("accounting_mode")
 
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -3470,31 +3490,31 @@ model AccrualType {
 
 /// Worklyn «Удержания» — виды удержаний (справочник зарплаты)
 model DeductionType {
-  id          String   @id @default(uuid()) @db.Uuid
-  tenantId    String   @map("tenant_id") @db.Uuid
+  id          String  @id @default(uuid()) @db.Uuid
+  tenantId    String  @map("tenant_id") @db.Uuid
   code        String
   name        String
-  shortName   String?  @map("short_name")
+  shortName   String? @map("short_name")
   description String?
-  sortOrder   Int      @default(0) @map("sort_order")
-  isActive    Boolean  @default(true) @map("is_active")
+  sortOrder   Int     @default(0) @map("sort_order")
+  isActive    Boolean @default(true) @map("is_active")
 
   /// Назначение (текст)
-  purpose     String?
+  purpose String?
 
   /// period | day | shift
-  periodCalc  String   @default("period") @map("period_calc")
+  periodCalc String  @default("period") @map("period_calc")
   /// formula | fixed
-  resultMode  String   @default("formula") @map("result_mode")
-  formula     String?
+  resultMode String  @default("formula") @map("result_mode")
+  formula    String?
 
   /// employee | operation — бухгалтерский учет
-  accountingMode String @default("employee") @map("accounting_mode")
+  accountingMode String  @default("employee") @map("accounting_mode")
   /// Счет (когда accountingMode = operation)
-  account     String?
+  account        String?
 
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -3520,9 +3540,9 @@ model FactType {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  parent   FactType? @relation("FactTypeHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
-  children FactType[] @relation("FactTypeHierarchy")
+  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  parent    FactType?         @relation("FactTypeHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children  FactType[]        @relation("FactTypeHierarchy")
   facts     Fact[]
   bonusDocs BonusAccrualDoc[]
 
@@ -3606,26 +3626,26 @@ model LoanPayment {
 
 /// Авансовый отчет по командировке
 model TravelExpenseReport {
-  id            String          @id @default(uuid()) @db.Uuid
-  tenantId      String          @map("tenant_id") @db.Uuid
-  employeeId    String          @map("employee_id") @db.Uuid
-  tripId        String?         @map("trip_id") @db.Uuid
-  number        String          @default("")
-  title         String          @default("")
-  docDate       DateTime        @default(now()) @map("doc_date") @db.Date
-  currency      String          @default("UZS")
-  advance       Decimal         @default(0) @db.Decimal(14, 2)
-  amount        Decimal         @default(0) @db.Decimal(14, 2)
-  calcForSalary Boolean         @default(false) @map("calc_for_salary")
-  status        ApprovalStatus  @default(draft)
-  spentAt       DateTime?       @map("spent_at") @db.Date
+  id            String         @id @default(uuid()) @db.Uuid
+  tenantId      String         @map("tenant_id") @db.Uuid
+  employeeId    String         @map("employee_id") @db.Uuid
+  tripId        String?        @map("trip_id") @db.Uuid
+  number        String         @default("")
+  title         String         @default("")
+  docDate       DateTime       @default(now()) @map("doc_date") @db.Date
+  currency      String         @default("UZS")
+  advance       Decimal        @default(0) @db.Decimal(14, 2)
+  amount        Decimal        @default(0) @db.Decimal(14, 2)
+  calcForSalary Boolean        @default(false) @map("calc_for_salary")
+  status        ApprovalStatus @default(draft)
+  spentAt       DateTime?      @map("spent_at") @db.Date
   note          String?
-  createdAt     DateTime        @default(now()) @map("created_at")
-  updatedAt     DateTime        @updatedAt @map("updated_at")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
 
-  tenant   Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  employee Employee             @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  trip     InternalTrip?        @relation(fields: [tripId], references: [id])
+  tenant   Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee Employee            @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  trip     InternalTrip?       @relation(fields: [tripId], references: [id])
   lines    TravelExpenseLine[]
 
   @@index([tenantId, status])
@@ -3650,58 +3670,148 @@ model TravelExpenseLine {
 }
 
 model Candidate {
-  id              String   @id @default(uuid()) @db.Uuid
-  tenantId        String   @map("tenant_id") @db.Uuid
-  staffPositionId String?  @map("staff_position_id") @db.Uuid
-  fullName        String   @map("full_name")
-  phone           String?
-  email           String?
-  status          String   @default("new")
-  note            String?
+  id               String         @id @default(uuid()) @db.Uuid
+  tenantId         String         @map("tenant_id") @db.Uuid
+  staffPositionId  String?        @map("staff_position_id") @db.Uuid
+  fullName         String         @map("full_name")
+  phone            String?
+  email            String?
+  status           String         @default("new")
+  note             String?
   /// Worklyn «Дата введения»
-  introducedAt    DateTime? @map("introduced_at") @db.Date
-  category        String?
-  education       String?
-  employmentSource String? @map("employment_source")
-  birthDate       DateTime? @map("birth_date") @db.Date
-  gender          String?
-  languages       String?
+  introducedAt     DateTime?      @map("introduced_at") @db.Date
+  category         String?
+  education        String?
+  employmentSource String?        @map("employment_source")
+  birthDate        DateTime?      @map("birth_date") @db.Date
+  gender           String?
+  languages        String?
   /// Display title in the report (TP, MERCHANDISER, …)
-  positionName    String?  @map("position_name")
+  positionName     String?        @map("position_name")
   /// Тип физического лица: A / B / C
-  personType      String?  @map("person_type")
-  createdAt       DateTime @default(now()) @map("created_at")
+  personType       String?        @map("person_type")
+  vacancyId        String?        @map("vacancy_id") @db.Uuid
+  stage            CandidateStage @default(response)
+  /// How the application arrived: web | telegram | manual | hr_request
+  channel          String         @default("manual")
+  recruiterId      String?        @map("recruiter_id") @db.Uuid
+  /// Questionnaire answers: [{ questionId, label, value }]
+  answers          Json?
+  telegramUserId   String?        @map("telegram_user_id")
+  telegramUsername String?        @map("telegram_username")
+  employeeId       String?        @map("employee_id") @db.Uuid
+  rejectReason     String?        @map("reject_reason")
+  interviewAt      DateTime?      @map("interview_at")
+  stageChangedAt   DateTime       @default(now()) @map("stage_changed_at")
+  hiredAt          DateTime?      @map("hired_at")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @default(now()) @updatedAt @map("updated_at")
 
-  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  staffPosition StaffPosition? @relation(fields: [staffPositionId], references: [id])
+  tenant        Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  staffPosition StaffPosition?        @relation(fields: [staffPositionId], references: [id])
+  vacancy       Vacancy?              @relation(fields: [vacancyId], references: [id], onDelete: SetNull)
+  recruiter     User?                 @relation("CandidateRecruiter", fields: [recruiterId], references: [id], onDelete: SetNull)
+  employee      Employee?             @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  stageEvents   CandidateStageEvent[]
 
   @@index([tenantId])
+  @@index([tenantId, stage])
+  @@index([vacancyId])
   @@map("candidates")
 }
 
 model Vacancy {
   id              String        @id @default(uuid()) @db.Uuid
   tenantId        String        @map("tenant_id") @db.Uuid
-  staffPositionId String        @map("staff_position_id") @db.Uuid
+  staffPositionId String?       @map("staff_position_id") @db.Uuid
   title           String
   status          VacancyStatus @default(open)
   openedAt        DateTime      @default(now()) @map("opened_at")
   closedAt        DateTime?     @map("closed_at")
   note            String?
+  divisionId      String?       @map("division_id") @db.Uuid
+  positionId      String?       @map("position_id") @db.Uuid
+  headcount       Int           @default(1)
+  recruiterId     String?       @map("recruiter_id") @db.Uuid
+  salaryFrom      Decimal?      @map("salary_from") @db.Decimal(14, 2)
+  salaryTo        Decimal?      @map("salary_to") @db.Decimal(14, 2)
+  description     String?
+  requirements    String?
+  /// Questionnaire: [{ id, label, type: text|textarea|choice|yesno|number, options?, required }]
+  questions       Json?
+  /// Secret slug for the public application link and the bot deep link
+  publicToken     String        @unique @default(dbgenerated("substr(md5(((random())::text || (clock_timestamp())::text)), 1, 16)")) @map("public_token")
   createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @default(now()) @updatedAt @map("updated_at")
 
-  tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  staffPosition StaffPosition @relation(fields: [staffPositionId], references: [id], onDelete: Cascade)
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  staffPosition StaffPosition? @relation(fields: [staffPositionId], references: [id], onDelete: SetNull)
+  division      Division?      @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  position      Position?      @relation(fields: [positionId], references: [id], onDelete: SetNull)
+  recruiter     User?          @relation("VacancyRecruiter", fields: [recruiterId], references: [id], onDelete: SetNull)
+  candidates    Candidate[]
 
   @@index([tenantId, status])
   @@map("vacancies")
 }
 
+model CandidateStageEvent {
+  id          String          @id @default(uuid()) @db.Uuid
+  tenantId    String          @map("tenant_id") @db.Uuid
+  candidateId String          @map("candidate_id") @db.Uuid
+  fromStage   CandidateStage? @map("from_stage")
+  toStage     CandidateStage  @map("to_stage")
+  userId      String?         @map("user_id") @db.Uuid
+  note        String?
+  createdAt   DateTime        @default(now()) @map("created_at")
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  candidate Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([candidateId, createdAt])
+  @@index([tenantId, createdAt])
+  @@map("candidate_stage_events")
+}
+
+/// Company-wide career link and the default questionnaire for new vacancies.
+model RecruitmentConfig {
+  tenantId         String   @id @map("tenant_id") @db.Uuid
+  careerToken      String   @unique @map("career_token")
+  defaultQuestions Json?    @map("default_questions")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("recruitment_configs")
+}
+
+/// A candidate filling the questionnaire in the Telegram bot, one row per Telegram user.
+model RecruitmentBotSession {
+  telegramUserId String   @id @map("telegram_user_id")
+  tenantId       String   @map("tenant_id") @db.Uuid
+  chatId         String   @map("chat_id")
+  username       String?
+  vacancyId      String?  @map("vacancy_id") @db.Uuid
+  /// name | phone | q:<index> | confirm
+  step           String
+  fullName       String?  @map("full_name")
+  phone          String?
+  answers        Json?
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("recruitment_bot_sessions")
+}
+
 model EmployeeRelative {
-  id         String   @id @default(uuid()) @db.Uuid
-  tenantId   String   @map("tenant_id") @db.Uuid
-  employeeId String   @map("employee_id") @db.Uuid
-  fullName   String   @map("full_name")
+  id         String    @id @default(uuid()) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  employeeId String    @map("employee_id") @db.Uuid
+  fullName   String    @map("full_name")
   relation   String
   birthDate  DateTime? @map("birth_date") @db.Date
   phone      String?
@@ -3710,10 +3820,10 @@ model EmployeeRelative {
   /// Рабочее место родственника
   workplace  String?
   /// Зависимость
-  dependent  Boolean  @default(false)
+  dependent  Boolean   @default(false)
   /// Скрытый родственник (фильтр «Показать скрытые»)
-  isHidden   Boolean  @default(false) @map("is_hidden")
-  createdAt  DateTime @default(now()) @map("created_at")
+  isHidden   Boolean   @default(false) @map("is_hidden")
+  createdAt  DateTime  @default(now()) @map("created_at")
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
@@ -3907,8 +4017,8 @@ model EmployeeBankAccount {
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
-  tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  employee Employee          @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  tenant   Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee Employee           @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   cards    EmployeeBankCard[]
 
   @@index([tenantId, employeeId])
@@ -3917,25 +4027,25 @@ model EmployeeBankAccount {
 
 /// Worklyn employee «Банковские карты»
 model EmployeeBankCard {
-  id              String    @id @default(uuid()) @db.Uuid
-  tenantId        String    @map("tenant_id") @db.Uuid
-  employeeId      String    @map("employee_id") @db.Uuid
-  accountId       String?   @map("account_id") @db.Uuid
-  cardNumber      String    @map("card_number")
+  id            String    @id @default(uuid()) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  employeeId    String    @map("employee_id") @db.Uuid
+  accountId     String?   @map("account_id") @db.Uuid
+  cardNumber    String    @map("card_number")
   /// Расчетный счет (текст или с привязанного счёта)
-  accountNumber   String    @default("") @map("account_number")
+  accountNumber String    @default("") @map("account_number")
   /// Код банка / МФО
-  bankCode        String    @default("") @map("bank_code")
-  expiresAt       DateTime? @map("expires_at") @db.Date
+  bankCode      String    @default("") @map("bank_code")
+  expiresAt     DateTime? @map("expires_at") @db.Date
   /// Состояние: active | blocked | expired
-  state           String    @default("active")
+  state         String    @default("active")
   /// Статус: active | inactive
-  status          String    @default("active")
-  createdAt       DateTime  @default(now()) @map("created_at")
-  updatedAt       DateTime  @updatedAt @map("updated_at")
+  status        String    @default("active")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
 
-  tenant   Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  employee Employee            @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  tenant   Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee Employee             @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   account  EmployeeBankAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
 
   @@index([tenantId, employeeId])
@@ -3943,16 +4053,16 @@ model EmployeeBankCard {
 }
 
 model EmployeeAccessGrant {
-  id         String   @id @default(uuid()) @db.Uuid
-  tenantId   String   @map("tenant_id") @db.Uuid
-  employeeId String   @map("employee_id") @db.Uuid
-  accessType String   @map("access_type")
+  id         String    @id @default(uuid()) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  employeeId String    @map("employee_id") @db.Uuid
+  accessType String    @map("access_type")
   resource   String
-  grantedAt  DateTime @default(now()) @map("granted_at")
+  grantedAt  DateTime  @default(now()) @map("granted_at")
   expiresAt  DateTime? @map("expires_at")
-  isActive   Boolean  @default(true) @map("is_active")
+  isActive   Boolean   @default(true) @map("is_active")
   note       String?
-  createdAt  DateTime @default(now()) @map("created_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
@@ -3981,9 +4091,9 @@ model TimeType {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
 
-  tenant       Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  parent       TimeType?  @relation("TimeTypeHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
-  children     TimeType[] @relation("TimeTypeHierarchy")
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  parent       TimeType?     @relation("TimeTypeHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children     TimeType[]    @relation("TimeTypeHierarchy")
   absenceTypes AbsenceType[]
 
   @@unique([tenantId, code])
@@ -3994,30 +4104,30 @@ model TimeType {
 
 /// Шаблоны отчётов / документов (Worklyn «Шаблоны отчетов»)
 model ReportTemplate {
-  id               String   @id @default(uuid()) @db.Uuid
-  tenantId         String   @map("tenant_id") @db.Uuid
-  code             String
-  name             String
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  code            String
+  name            String
   /// Внутренний/старый вид отчёта (t13, contract, …)
-  kind             String   @default("document")
+  kind            String   @default("document")
   /// Источник (документ-основание)
-  source           String?
-  sourceType       String?  @map("source_type")
-  fileName         String?  @map("file_name")
-  fileUrl          String?  @map("file_url")
+  source          String?
+  sourceType      String?  @map("source_type")
+  fileName        String?  @map("file_name")
+  fileUrl         String?  @map("file_url")
   /// Группа шаблонов
-  templateGroup    String?  @map("template_group")
+  templateGroup   String?  @map("template_group")
   /// excel | word
-  templateType     String   @default("excel") @map("template_type")
-  sortOrder        Int      @default(0) @map("sort_order")
-  useNameInReport Boolean @default(true) @map("use_name_in_report")
+  templateType    String   @default("excel") @map("template_type")
+  sortOrder       Int      @default(0) @map("sort_order")
+  useNameInReport Boolean  @default(true) @map("use_name_in_report")
   /// Отображаемое «Создал» (System / user)
-  createdBy        String?  @map("created_by")
+  createdBy       String?  @map("created_by")
   /// { variables: string[] }
-  definition       Json?
-  isActive         Boolean  @default(true) @map("is_active")
-  createdAt        DateTime @default(now()) @map("created_at")
-  updatedAt        DateTime @updatedAt @map("updated_at")
+  definition      Json?
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -4028,30 +4138,30 @@ model ReportTemplate {
 
 /// Telegram orqali xodim qo‘shilish so‘rovi (self-service onboarding)
 model EmployeeJoinRequest {
-  id               String   @id @default(uuid()) @db.Uuid
-  tenantId         String   @map("tenant_id") @db.Uuid
+  id               String    @id @default(uuid()) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
   /// Invite code from HR (short)
-  inviteCode       String   @map("invite_code")
-  status           String   @default("pending")
-  telegramUserId   String?  @map("telegram_user_id")
-  telegramUsername String?  @map("telegram_username")
-  firstName        String?  @map("first_name")
-  lastName         String?  @map("last_name")
-  middleName       String?  @map("middle_name")
+  inviteCode       String    @map("invite_code")
+  status           String    @default("pending")
+  telegramUserId   String?   @map("telegram_user_id")
+  telegramUsername String?   @map("telegram_username")
+  firstName        String?   @map("first_name")
+  lastName         String?   @map("last_name")
+  middleName       String?   @map("middle_name")
   phone            String?
   pinfl            String?
-  passportSeries   String?  @map("passport_series")
-  passportNumber   String?  @map("passport_number")
+  passportSeries   String?   @map("passport_series")
+  passportNumber   String?   @map("passport_number")
   birthDate        DateTime? @map("birth_date") @db.Date
   gender           String?
   /// Passport / face photo URL (storage)
-  photoUrl         String?  @map("photo_url")
+  photoUrl         String?   @map("photo_url")
   note             String?
-  employeeId       String?  @map("employee_id") @db.Uuid
-  reviewedBy       String?  @map("reviewed_by") @db.Uuid
+  employeeId       String?   @map("employee_id") @db.Uuid
+  reviewedBy       String?   @map("reviewed_by") @db.Uuid
   reviewedAt       DateTime? @map("reviewed_at")
-  createdAt        DateTime @default(now()) @map("created_at")
-  updatedAt        DateTime @updatedAt @map("updated_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -4060,4 +4170,3 @@ model EmployeeJoinRequest {
   @@index([telegramUserId])
   @@map("employee_join_requests")
 }
-

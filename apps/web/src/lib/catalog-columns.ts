@@ -228,15 +228,6 @@ export const RESOURCE_COLUMNS: Record<string, ColumnDef[]> = {
     { key: 'name', label: 'Наименование' },
     { key: 'isActive', label: 'Статус' },
   ],
-  'timesheet-adjustments': [
-    { key: 'documentDate', label: 'Дата' },
-    { key: 'number', label: 'Номер' },
-    { key: 'title', label: 'Название' },
-    { key: 'division.name', label: 'Подразделение' },
-    { key: 'periodFrom', label: 'Период с' },
-    { key: 'periodTo', label: 'Период по' },
-    { key: 'status', label: 'Проведен' },
-  ],
   incidents: [
     { key: 'number', label: 'Номер инцидента' },
     { key: 'occurredAt', label: 'Дата инцидента' },
@@ -305,15 +296,6 @@ export const RESOURCE_COLUMNS: Record<string, ColumnDef[]> = {
     { key: 'code', label: 'Код' },
     { key: '_count.steps', label: 'Кол-во должностей' },
     { key: 'isActive', label: 'Статус' },
-  ],
-  'staff-positions': [
-    { key: 'title', label: 'Наименование' },
-    { key: 'code', label: 'Код' },
-    { key: 'division.name', label: 'Подразделение' },
-    { key: 'position.name', label: 'Должность' },
-    { key: 'grade.name', label: 'Разряд' },
-    { key: 'headcount', label: 'Штат' },
-    { key: 'status', label: 'Статус' },
   ],
   'tariff-groups': [
     { key: 'name', label: 'Наименование' },

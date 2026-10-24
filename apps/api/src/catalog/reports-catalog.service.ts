@@ -13,6 +13,7 @@ import {
 } from '../attendance/schedule-settings';
 import { round2 } from './catalog-hours.util';
 import { fmtHm, minutesOfDay } from '../attendance/attendance-day';
+import { CHANNEL_LABELS, STAGE_LABELS } from '../recruitment/recruitment.constants';
 
 /**
  * F11: analytics reports / dashboards extracted from CatalogService.
@@ -2232,18 +2233,65 @@ ORDER BY pp.month;`,
     };
     const asOfYmd = `${asOf.getFullYear()}-${String(asOf.getMonth() + 1).padStart(2, '0')}-${String(asOf.getDate()).padStart(2, '0')}`;
 
-    const rows = positions.map((sp, i) => ({
-      n: i + 1,
-      positionId: sp.code,
-      divisionGroup: sp.division?.divisionGroup?.name || '',
-      division: sp.division?.name || '',
-      department: '',
-      positionGroup: sp.position?.positionGroup?.name || '',
-      position: sp.position?.name || '',
-      staffGroup: sp.groupName || '',
-      title: sp.title,
-      vacantFrom: ymd(sp.openedAt),
-    }));
+    const vacancyWhere: Prisma.VacancyWhereInput = {
+      tenantId,
+      status: { in: ['open', 'paused'] },
+      openedAt: { lte: asOfEnd },
+      OR: [{ closedAt: null }, { closedAt: { gt: asOf } }],
+      AND: [
+        {
+          OR: [
+            { staffPositionId: null },
+            { staffPositionId: { notIn: positions.map((p) => p.id) } },
+          ],
+        },
+      ],
+    };
+    if (staffGroups.length) vacancyWhere.staffPosition = { is: { groupName: { in: staffGroups } } };
+    if (divisionIds.length) vacancyWhere.divisionId = { in: divisionIds };
+    if (positionIds.length) vacancyWhere.positionId = { in: positionIds };
+    if (divisionGroupIds.length) {
+      vacancyWhere.division = { is: { divisionGroupId: { in: divisionGroupIds } } };
+    }
+    if (positionGroupIds.length) {
+      vacancyWhere.position = { is: { positionGroupId: { in: positionGroupIds } } };
+    }
+    const vacancies = await this.prisma.vacancy.findMany({
+      where: vacancyWhere,
+      include: {
+        division: { include: { divisionGroup: true } },
+        position: { include: { positionGroup: true } },
+        staffPosition: { select: { code: true, groupName: true } },
+      },
+      orderBy: { openedAt: 'asc' },
+    });
+
+    const rows = [
+      ...positions.map((sp) => ({
+        positionId: sp.code,
+        divisionGroup: sp.division?.divisionGroup?.name || '',
+        division: sp.division?.name || '',
+        department: '',
+        positionGroup: sp.position?.positionGroup?.name || '',
+        position: sp.position?.name || '',
+        staffGroup: sp.groupName || '',
+        title: sp.title,
+        vacantFrom: ymd(sp.openedAt),
+      })),
+      ...vacancies.map((v) => ({
+        positionId: v.staffPosition?.code || '',
+        divisionGroup: v.division?.divisionGroup?.name || '',
+        division: v.division?.name || '',
+        department: '',
+        positionGroup: v.position?.positionGroup?.name || '',
+        position: v.position?.name || '',
+        staffGroup: v.staffPosition?.groupName || '',
+        title: v.headcount > 1 ? `${v.title} (×${v.headcount})` : v.title,
+        vacantFrom: ymd(v.openedAt),
+      })),
+    ]
+      .sort((a, b) => a.vacantFrom.localeCompare(b.vacantFrom))
+      .map((r, i) => ({ n: i + 1, ...r }));
 
     return {
       title: 'Отчет по вакантным позициям',
@@ -2279,7 +2327,10 @@ ORDER BY pp.month;`,
 
     const rows = await this.prisma.candidate.findMany({
       where: { tenantId },
-      include: { staffPosition: { select: { id: true, title: true, code: true } } },
+      include: {
+        staffPosition: { select: { id: true, title: true, code: true } },
+        vacancy: { select: { title: true, positionId: true } },
+      },
       orderBy: [{ introducedAt: 'asc' }, { createdAt: 'asc' }, { fullName: 'asc' }],
     });
 
@@ -2313,12 +2364,19 @@ ORDER BY pp.month;`,
         if (genderRaw === 'female' && g !== 'female') return false;
       }
       if (positionIds.length) {
-        const title = (c.positionName || c.staffPosition?.title || '').toLowerCase();
+        const title = (c.positionName || c.vacancy?.title || c.staffPosition?.title || '').toLowerCase();
         const code = (c.staffPosition?.code || '').toLowerCase();
         const id = c.staffPositionId || '';
         const hit = positionIds.some((p) => {
           const q = p.toLowerCase();
-          return id === p || title === q || code === q || title.includes(q);
+          return (
+            id === p ||
+            c.vacancyId === p ||
+            c.vacancy?.positionId === p ||
+            title === q ||
+            code === q ||
+            title.includes(q)
+          );
         });
         if (!hit) return false;
       }
@@ -2345,8 +2403,10 @@ ORDER BY pp.month;`,
         birthDate: ymd(c.birthDate),
         gender: genderLabel,
         languages: c.languages || '',
-        position: c.positionName || c.staffPosition?.title || '',
+        position: c.positionName || c.vacancy?.title || c.staffPosition?.title || '',
         phone: c.phone || '',
+        stage: STAGE_LABELS[c.stage],
+        channel: CHANNEL_LABELS[c.channel] ?? c.channel,
       };
     });
 

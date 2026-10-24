@@ -70,54 +70,9 @@
   white-space: nowrap;
 }
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: 36px;
-  padding: 0 0.85rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--ink-muted);
-  font: inherit;
-  font-size: 0.85rem;
-  cursor: pointer;
-}
-
-.chip:hover {
-  color: var(--ink);
-  border-color: var(--ink-faint);
-}
-
-.chip:focus-visible,
 .card:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px var(--accent-focus);
-}
-
-.chipActive {
-  composes: chip;
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.chipActive:hover {
-  color: var(--accent);
-  border-color: var(--accent);
-}
-
-.chipCount {
-  font-size: 0.75rem;
-  opacity: 0.75;
 }
 
 .group {

@@ -11,6 +11,18 @@ export function ymdToday(when: Date = new Date(), timeZone = APP_TZ): string {
   }).format(when);
 }
 
+/** Asia/Tashkent has no DST, so its offset is fixed. */
+const APP_TZ_OFFSET = '+05:00';
+
+/** Start / end instants of a YYYY-MM-DD day in APP_TZ, as ISO strings for timestamp filters. */
+export function dayStartIso(ymd: string): string {
+  return `${ymd}T00:00:00${APP_TZ_OFFSET}`;
+}
+
+export function dayEndIso(ymd: string): string {
+  return `${ymd}T23:59:59.999${APP_TZ_OFFSET}`;
+}
+
 /** HH:MM in APP_TZ (never raw ISO UTC slice). */
 export function fmtHm(iso?: string | Date | null, timeZone = APP_TZ): string | null {
   if (iso == null || iso === '') return null;

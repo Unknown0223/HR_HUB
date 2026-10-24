@@ -2,7 +2,7 @@
 import { confirm } from '@/lib/dialogs';
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
-import { useParams, useSearchParams } from 'next/navigation';
+import { notFound, useParams, useSearchParams } from 'next/navigation';
 import { PageSubnav } from '@/components/PageSubnav';
 import {
   TablePrefsMenuButton,
@@ -341,7 +341,6 @@ function buildFilterFields(
   }
   const empResources = new Set([
     'hr-documents',
-    'staff-positions',
     'grade-history',
     'wage-changes',
     'clearance-sheets',
@@ -354,7 +353,6 @@ function buildFilterFields(
     'settlements',
     'travel-expenses',
     'schedule-overrides',
-    'timesheet-adjustments',
     'relatives',
     'access-grants',
   ]);
@@ -366,7 +364,7 @@ function buildFilterFields(
       options: lookups.employees.map((e) => ({ value: e.id, label: e.label })),
     });
   }
-  if (['staff-positions', 'hr-documents'].includes(resource)) {
+  if (resource === 'hr-documents') {
     if (lookups.divisions?.length) {
       fields.push({
         type: 'select',
@@ -384,7 +382,7 @@ function buildFilterFields(
       });
     }
   }
-  if (['staff-positions', 'grade-history'].includes(resource) && lookups.grades?.length) {
+  if (resource === 'grade-history' && lookups.grades?.length) {
     fields.push({
       type: 'select',
       key: 'gradeId',
@@ -494,10 +492,14 @@ function renderCellValue(
   return flat[col] || '—';
 }
 
+// The generic page would otherwise list any API resource by its URL segment.
+const REMOVED_RESOURCES = new Set(['staff-positions', 'timesheet-adjustments']);
+
 export default function CatalogResourcePage() {
   const params = useParams();
   const searchParams = useSearchParams();
   const resource = String(params.resource || '');
+  if (REMOVED_RESOURCES.has(resource)) notFound();
   const meta = RESOURCE_META[resource];
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
   const [lookups, setLookups] = useState<Lookups>({});

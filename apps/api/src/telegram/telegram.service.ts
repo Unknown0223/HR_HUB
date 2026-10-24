@@ -17,6 +17,10 @@ import {
   LOGIN_CALLBACK_PREFIX,
   TelegramLinksService,
 } from './telegram-links.service';
+import {
+  RECRUIT_CALLBACK_PREFIX,
+  RecruitmentBotService,
+} from '../recruitment/recruitment-bot.service';
 
 export type { TelegramBotConfig } from './telegram-bot.client';
 
@@ -35,6 +39,7 @@ type TgUpdate = {
     chat: { id: number; type?: string };
     from?: TgFrom;
     photo?: Array<{ file_id: string; file_unique_id?: string; file_size?: number }>;
+    contact?: { phone_number?: string; user_id?: number };
   };
   callback_query?: {
     id: string;
@@ -76,6 +81,7 @@ export class TelegramService {
     private readonly storage: StorageService,
     private readonly bot: TelegramBotClient,
     private readonly links: TelegramLinksService,
+    private readonly recruitBot: RecruitmentBotService,
   ) {}
 
   resolveConfig(tenantId?: string | null): Promise<TelegramBotConfig> {
@@ -378,6 +384,8 @@ export class TelegramService {
         if (res.edit && cb.message) {
           await this.bot.editMessage(String(cb.message.chat.id), cb.message.message_id, res.edit, res.tenantId);
         }
+      } else if (cb.data?.startsWith(RECRUIT_CALLBACK_PREFIX)) {
+        await this.recruitBot.handleCallback(cb);
       } else {
         await this.bot.answerCallback(cb.id, 'Noma’lum amal');
       }
@@ -401,8 +409,18 @@ export class TelegramService {
       return { ok: true };
     }
 
+    if (text === '/cancel' && (await this.recruitBot.cancel(msg))) {
+      return { ok: true };
+    }
+
     if (text.startsWith('/start')) {
       const code = text.split(/\s+/)[1]?.trim();
+      if (code && this.recruitBot.isRecruitStart(code)) {
+        this.drafts.delete(fromId);
+        await this.recruitBot.start(code, msg);
+        return { ok: true };
+      }
+      await this.recruitBot.drop(fromId);
       if (code?.startsWith(LINK_START_PREFIX)) {
         if (msg.chat.type && msg.chat.type !== 'private') {
           await this.sendMessage(chatId, 'Akkauntni faqat bot bilan shaxsiy chatda ulash mumkin.');
@@ -450,6 +468,9 @@ export class TelegramService {
     }
 
     const draft = this.drafts.get(fromId);
+    if (!draft && (await this.recruitBot.handleMessage(msg))) {
+      return { ok: true };
+    }
     if (!draft) {
       const linked = await this.prisma.telegramLink.count({ where: { telegramUserId: fromId } });
       await this.sendMessage(

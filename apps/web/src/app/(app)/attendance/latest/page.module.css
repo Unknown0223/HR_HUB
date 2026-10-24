@@ -7,7 +7,18 @@
 
 .toolbar {
   display: flex;
+  align-items: center;
   gap: 0.4rem;
+}
+
+.count {
+  margin-right: auto;
+  font-size: 0.88rem;
+  color: var(--tint-ink-muted, #5b6b82);
+}
+
+.count strong {
+  color: var(--tint-ink, #10264a);
 }
 
 .btnGhost,

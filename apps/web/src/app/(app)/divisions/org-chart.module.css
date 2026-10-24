@@ -148,30 +148,6 @@
   padding: 0.7rem 0.8rem 0.55rem;
 }
 
-.managerPhoto,
-.avatar {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  object-fit: cover;
-  flex-shrink: 0;
-  background: var(--tint-neutral, #d9e2ec);
-}
-
-.avatarFallback {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: #1768f5;
-  color: #fff;
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
 .managerMeta {
   min-width: 0;
 }
@@ -209,25 +185,8 @@
   padding: 0.55rem 0.65rem;
   background: var(--tint-info, #f5f8fb);
   border-radius: 8px;
-}
-
-.avatarStack {
-  display: flex;
-  align-items: center;
-}
-
-.avatarStack .avatar,
-.avatarStack .avatarFallback {
-  width: 28px;
-  height: 28px;
-  font-size: 0.6rem;
-  border: 2px solid var(--tint-line, #fff);
-  margin-left: -8px;
-}
-
-.avatarStack .avatar:first-child,
-.avatarStack .avatarFallback:first-child {
-  margin-left: 0;
+  color: #2563eb;
+  font-size: 0.8rem;
 }
 
 .empLink {
@@ -303,6 +262,188 @@
 .stubChip:hover {
   border-color: #2563eb;
   color: #2563eb;
+}
+
+/* Ladder (indented tree) mode */
+.ladder {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.ladderActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1rem;
+  margin-bottom: 0.6rem;
+}
+
+.ladderList {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 1.6rem;
+  position: relative;
+}
+
+.ladderRoot {
+  padding-left: 0;
+}
+
+.ladderItem {
+  position: relative;
+  padding-top: 0.45rem;
+}
+
+/* Vertical guide from the parent down through its children */
+.ladderList:not(.ladderRoot) > .ladderItem::before {
+  content: '';
+  position: absolute;
+  left: -0.95rem;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #b9c8da;
+}
+
+.ladderList:not(.ladderRoot) > .ladderItem:last-child::before {
+  bottom: auto;
+  height: calc(0.45rem + 1.35rem);
+}
+
+/* Horizontal step into each row */
+.ladderList:not(.ladderRoot) > .ladderItem::after {
+  content: '';
+  position: absolute;
+  left: -0.95rem;
+  top: calc(0.45rem + 1.35rem);
+  width: 0.95rem;
+  height: 2px;
+  background: #b9c8da;
+}
+
+.ladderRow {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 2.7rem;
+  padding: 0.45rem 0.8rem;
+  background: var(--surface);
+  border: 1px solid var(--tint-line, #d7e2ef);
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(30, 70, 120, 0.06);
+}
+
+.ladderRow:hover {
+  border-color: #9cbcf0;
+}
+
+.ladderToggle,
+.ladderLeaf {
+  width: 1.4rem;
+  height: 1.4rem;
+  flex-shrink: 0;
+  border-radius: 6px;
+}
+
+.ladderToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--tint-line, #c9d6e6);
+  background: var(--tint-info, #f4f8fd);
+  color: #1768f5;
+  font-size: 0.65rem;
+  cursor: pointer;
+}
+
+.ladderToggle:hover {
+  background: #1768f5;
+  border-color: #1768f5;
+  color: #fff;
+}
+
+.ladderLeaf {
+  position: relative;
+}
+
+.ladderLeaf::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #b9c8da;
+}
+
+.ladderCode {
+  flex-shrink: 0;
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.ladderMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.ladderName {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--tint-ink, #10264a);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ladderMgr {
+  font-size: 0.76rem;
+  color: var(--tint-ink-muted, #5b6b82);
+  margin-top: 0.1rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ladderMgrPos {
+  color: var(--ink-faint);
+}
+
+.ladderStats {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  flex-shrink: 0;
+}
+
+.ladderSub {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--tint-ink-muted, #5b6b82);
+}
+
+@media (max-width: 700px) {
+  .ladderList {
+    padding-left: 1rem;
+  }
+
+  .ladderRow {
+    flex-wrap: wrap;
+  }
+
+  .ladderStats {
+    width: 100%;
+    padding-left: 2.1rem;
+  }
 }
 
 /* Full map mode */
@@ -410,13 +551,6 @@
 .miniCard .manager {
   padding: 0.5rem 0.6rem 0.4rem;
   min-height: 0;
-}
-
-.miniCard .managerPhoto,
-.miniCard .avatarFallback {
-  width: 32px;
-  height: 32px;
-  font-size: 0.65rem;
 }
 
 .miniCard .managerName {

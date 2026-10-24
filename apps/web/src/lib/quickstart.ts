@@ -4,7 +4,6 @@ export type QuickstartKey =
   | 'division'
   | 'job'
   | 'rank'
-  | 'position'
   | 'schedule'
   | 'location'
   | 'employee'
@@ -47,12 +46,6 @@ export const QUICKSTART_STEPS: QuickstartStepDef[] = [
     tag: '#qs:st:rank',
     label: 'Разряд (создание)',
     href: '/catalog/grades',
-  },
-  {
-    key: 'position',
-    tag: '#qs:st:position',
-    label: 'Позиция (создание)',
-    href: '/catalog/staff-positions',
   },
   {
     key: 'schedule',

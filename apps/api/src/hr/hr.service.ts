@@ -31,6 +31,7 @@ import {
   UpsertHrChangeRequestDto,
 } from './hr.controller';
 import { parseDateParam } from '../common/date-range';
+import { DEFAULT_QUESTIONS, newToken, normalizeQuestions } from '../recruitment/recruitment.constants';
 export type HrDocFile = {
   id: string;
   name: string;
@@ -3757,33 +3758,34 @@ export class HrService {
     const docDate = row.effectiveDate ?? row.requestDate;
 
     if (row.kind === HrChangeKind.open_position) {
-      let staffPositionId = row.staffPositionId;
-      if (!staffPositionId && row.positionId) {
-        const sp = await this.prisma.staffPosition.create({
-          data: {
-            tenantId,
-            divisionId: row.divisionId || undefined,
-            positionId: row.positionId,
-            code: `SP-${Date.now().toString(36).toUpperCase()}`,
-            title: row.title || 'Новая позиция',
-            headcount: row.quantity || 1,
-            status: 'vacant',
-          },
-        });
-        staffPositionId = sp.id;
-      }
-      if (staffPositionId) {
-        await this.prisma.vacancy.create({
-          data: {
-            tenantId,
-            staffPositionId,
-            title: row.title || 'Вакансия',
-            status: 'open',
-            openedAt: docDate,
-            note: row.note || `From change request ${row.number || row.id}`,
-          },
-        });
-      }
+      const sp = row.staffPositionId
+        ? await this.prisma.staffPosition.findFirst({
+            where: { id: row.staffPositionId, tenantId },
+            select: { id: true, divisionId: true, positionId: true },
+          })
+        : null;
+      const divisionId = row.divisionId || sp?.divisionId || null;
+      const positionId = row.positionId || sp?.positionId || null;
+      const position = positionId
+        ? await this.prisma.position.findFirst({ where: { id: positionId, tenantId }, select: { name: true } })
+        : null;
+      const cfg = await this.prisma.recruitmentConfig.findUnique({ where: { tenantId } });
+      const questions = normalizeQuestions(cfg?.defaultQuestions);
+      await this.prisma.vacancy.create({
+        data: {
+          tenantId,
+          staffPositionId: sp?.id ?? null,
+          divisionId,
+          positionId,
+          headcount: Math.max(1, row.quantity || 1),
+          title: row.title || position?.name || 'Вакансия',
+          status: 'open',
+          openedAt: docDate,
+          publicToken: newToken(),
+          questions: (questions.length ? questions : DEFAULT_QUESTIONS) as unknown as Prisma.InputJsonValue,
+          note: row.note || `Из заявки ${row.number || row.id}`,
+        },
+      });
       return;
     }
 
@@ -3791,13 +3793,22 @@ export class HrService {
       const fullName = [row.candidateLastName, row.candidateFirstName, row.candidateMiddleName]
         .filter(Boolean)
         .join(' ');
+      const now = new Date();
       await this.prisma.candidate.create({
         data: {
           tenantId,
           staffPositionId: row.staffPositionId || undefined,
           fullName: fullName || 'Кандидат',
           status: 'approved',
-          note: row.note || `From hire request ${row.number || row.id}`,
+          stage: 'hired',
+          channel: 'hr_request',
+          employeeId: row.employeeId || undefined,
+          hiredAt: docDate ?? now,
+          stageChangedAt: now,
+          note: row.note || `Из заявки на приём ${row.number || row.id}`,
+          stageEvents: {
+            create: { tenantId, toStage: 'hired', note: `Заявка ${row.number || row.id}` },
+          },
         },
       });
       // Placeholder employee slot for draft hire document when possible

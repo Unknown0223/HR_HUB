@@ -127,6 +127,17 @@ export class NotificationsService {
     return (await this.deliver(tenantId, users, data, NotificationKind.info)).length;
   }
 
+  /** The vacancy's recruiter, or every HR / tenant admin when nobody is assigned. */
+  async notifyRecruiters(tenantId: string, recruiterId: string | null, data: NotifyData) {
+    const users = await this.prisma.user.findMany({
+      where: recruiterId
+        ? { tenantId, isActive: true, id: recruiterId }
+        : { tenantId, isActive: true, role: { in: [Role.tenant_admin, Role.hr] } },
+      select: { id: true, meta: true },
+    });
+    return (await this.deliver(tenantId, users, data, NotificationKind.info)).length;
+  }
+
   async notifyAllUsers(tenantId: string, data: NotifyData) {
     const users = await this.prisma.user.findMany({
       where: { tenantId, isActive: true },

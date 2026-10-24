@@ -46,12 +46,10 @@ function ReportCard({ report }: { report: ReportDefinition }) {
 
 export function ReportsHub({
   category,
-  onCategory,
   query,
   onQuery,
 }: {
   category: string;
-  onCategory: (next: string) => void;
   query: string;
   onQuery: (next: string) => void;
 }) {
@@ -89,13 +87,12 @@ export function ReportsHub({
     .filter((r): r is ReportDefinition => !!r)
     .slice(0, 6);
 
-  const counts = new Map<ReportCategoryId, number>();
-  for (const r of visible) counts.set(r.category, (counts.get(r.category) ?? 0) + 1);
+  const activeLabel = REPORT_CATEGORIES.find((c) => c.id === activeCategory)?.label;
 
   return (
     <div className={styles.wrap}>
       <header className={styles.header}>
-        <h1 className={styles.title}>Отчёты</h1>
+        <h1 className={styles.title}>{activeLabel ? `Отчёты · ${activeLabel}` : 'Отчёты'}</h1>
         <p className={styles.subtitle}>
           Все отчёты системы: кадры, посещаемость, зарплата, финансы и аналитика
         </p>
@@ -112,28 +109,6 @@ export function ReportsHub({
             onChange={(e) => onQuery(e.target.value)}
           />
         </label>
-        <div className={styles.chips} role="group" aria-label="Категории">
-          <button
-            type="button"
-            className={!activeCategory ? styles.chipActive : styles.chip}
-            aria-pressed={!activeCategory}
-            onClick={() => onCategory('')}
-          >
-            Все <span className={styles.chipCount}>{visible.length}</span>
-          </button>
-          {REPORT_CATEGORIES.filter((c) => counts.get(c.id)).map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className={activeCategory === c.id ? styles.chipActive : styles.chip}
-              aria-pressed={activeCategory === c.id}
-              onClick={() => onCategory(activeCategory === c.id ? '' : c.id)}
-            >
-              <i className={`fas ${c.faIcon}`} aria-hidden /> {c.label}{' '}
-              <span className={styles.chipCount}>{counts.get(c.id)}</span>
-            </button>
-          ))}
-        </div>
       </div>
 
       {!q && !activeCategory && recent.length > 0 ? (
