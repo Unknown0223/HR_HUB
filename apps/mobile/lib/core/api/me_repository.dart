@@ -227,12 +227,51 @@ class MeRepository {
     return data is List ? data : [];
   }
 
-  /// Free-form message to HR; it lands in the HR inbox as a request.
-  Future<Map<String, dynamic>> contactHr({
-    required String title,
-    required String note,
+  /// Own suggestions / complaints, newest activity first.
+  Future<List<dynamic>> myFeedback() async {
+    final data = await _api.getDynamic('/me/feedback');
+    return data is List ? data : [];
+  }
+
+  /// `{unread}` — HR replies the employee has not opened yet.
+  Future<Map<String, dynamic>> feedbackUnread() =>
+      _api.get('/me/feedback/unread');
+
+  Future<Map<String, dynamic>> createFeedback({
+    required String type,
+    required String body,
+    String? subject,
+    bool anonymous = false,
   }) => _api.post(
-    '/me/requests',
-    data: {'type': 'hr_change', 'title': title, 'note': note},
+    '/me/feedback?channel=app',
+    data: {
+      'type': type,
+      'body': body,
+      if (subject != null && subject.trim().isNotEmpty)
+        'subject': subject.trim(),
+      'anonymous': anonymous,
+    },
   );
+
+  /// Thread without HR internal notes: `{..., canRate, messages: [...]}`.
+  Future<Map<String, dynamic>> feedback(String id) =>
+      _api.get('/me/feedback/$id');
+
+  Future<Map<String, dynamic>> replyFeedback(String id, String body) =>
+      _api.post('/me/feedback/$id/messages?channel=app', data: {'body': body});
+
+  Future<Map<String, dynamic>> rateFeedback(String id, int rating) =>
+      _api.post('/me/feedback/$id/rating', data: {'rating': rating});
+
+  /// HR mailings addressed to this employee.
+  Future<List<dynamic>> myBroadcasts() async {
+    final data = await _api.getDynamic('/me/broadcasts');
+    return data is List ? data : [];
+  }
+
+  Future<void> markBroadcastsRead(List<String> ids) =>
+      _api.post('/me/broadcasts/read', data: {'ids': ids});
+
+  Future<Map<String, dynamic>> ackBroadcast(String id) =>
+      _api.post('/me/broadcasts/$id/ack');
 }

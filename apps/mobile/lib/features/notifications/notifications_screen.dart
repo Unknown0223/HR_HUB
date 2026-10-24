@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../core/api/me_repository.dart';
 import '../../core/api/screen_cache.dart';
@@ -86,6 +87,14 @@ class NotificationsScreen extends ConsumerWidget {
                             .read(meRepositoryProvider)
                             .markNotificationRead(m['id'].toString());
                         ref.invalidate(notificationsProvider);
+                      }
+                      if (!context.mounted) return;
+                      final entityId = m['entityId']?.toString() ?? '';
+                      switch (m['entity']) {
+                        case 'feedback_reply' when entityId.isNotEmpty:
+                          context.push('/feedback/$entityId');
+                        case 'broadcast':
+                          context.go('/news');
                       }
                     },
                     child: Row(

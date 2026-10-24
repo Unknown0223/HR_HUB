@@ -753,7 +753,7 @@ export class RecruitmentService {
       },
     });
     void this.notifications
-      .notifyRecruiters(tenantId, vacancy.recruiterId, {
+      .notifyAssigneeOrHr(tenantId, vacancy.recruiterId, {
         title: `Новый отклик: ${vacancy.title}`,
         body: `${input.fullName}, ${phone} (${CHANNEL_LABELS[input.channel]})`,
         entity: 'recruitment',

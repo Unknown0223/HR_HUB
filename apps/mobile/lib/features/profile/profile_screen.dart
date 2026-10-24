@@ -6,6 +6,7 @@ import '../../core/auth/auth_state.dart';
 import '../../core/i18n/app_lang.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/my_avatar.dart';
+import '../feedback/feedback_screens.dart';
 import '../../shared/widgets.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -81,6 +82,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       label: context.t('Xavfsizlik'),
                       subtitle: context.t('Parol, PIN-kod'),
                       onTap: () => context.push('/security'),
+                    ),
+                    _MenuRow(
+                      icon: Icons.forum_outlined,
+                      color: const Color(0xFF0EA5E9),
+                      label: context.t('Taklif va shikoyatlar'),
+                      subtitle: context.t('HR’ga yozing — anonim ham mumkin'),
+                      badge:
+                          ref.watch(feedbackUnreadProvider).valueOrNull ?? 0,
+                      onTap: () async {
+                        await context.push('/feedback');
+                        ref.invalidate(feedbackUnreadProvider);
+                      },
                     ),
                     _MenuRow(
                       icon: Icons.support_agent_rounded,
@@ -462,6 +475,7 @@ class _MenuRow extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.subtitle,
+    this.badge = 0,
     this.last = false,
   });
 
@@ -469,6 +483,7 @@ class _MenuRow extends StatelessWidget {
   final Color color;
   final String label;
   final String? subtitle;
+  final int badge;
   final VoidCallback onTap;
   final bool last;
 
@@ -514,6 +529,25 @@ class _MenuRow extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (badge > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.accent,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '$badge',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
                 const Icon(
                   Icons.chevron_right_rounded,
                   color: AppColors.inkFaint,

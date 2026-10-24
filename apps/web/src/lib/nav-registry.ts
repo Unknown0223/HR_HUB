@@ -469,12 +469,28 @@ export const NAV_SECTIONS: NavSection[] = [
     id: 'communications',
     label: 'Коммуникации',
     faIcon: 'fa-comments',
-    prefixes: ['/news'],
+    prefixes: ['/news', '/feedback', '/broadcasts'],
     groups: [
       {
         id: 'publications',
         title: 'Публикации',
-        items: [{ id: 'news', label: 'Новости', href: '/news', faIcon: 'fa-newspaper' }],
+        items: [
+          { id: 'news', label: 'Новости', href: '/news', faIcon: 'fa-newspaper' },
+          { id: 'broadcasts', label: 'Рассылка новостей и решений', href: '/broadcasts', faIcon: 'fa-bullhorn' },
+        ],
+      },
+      {
+        id: 'feedback',
+        title: 'Обратная связь',
+        items: [
+          {
+            id: 'feedback',
+            label: 'Предложения и жалобы',
+            href: '/feedback',
+            faIcon: 'fa-comment-dots',
+            aliases: ['/feedback?tab=stats'],
+          },
+        ],
       },
       {
         id: 'channels',

@@ -4,11 +4,12 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { StorageModule } from '../storage/storage.module';
 import { RecruitmentModule } from '../recruitment/recruitment.module';
+import { FeedbackModule } from '../feedback/feedback.module';
 import { TelegramController } from './telegram.controller';
 import { TelegramService } from './telegram.service';
 
 @Module({
-  imports: [ConfigModule, PrismaModule, NotificationsModule, StorageModule, RecruitmentModule],
+  imports: [ConfigModule, PrismaModule, NotificationsModule, StorageModule, RecruitmentModule, FeedbackModule],
   controllers: [TelegramController],
   providers: [TelegramService],
   exports: [TelegramService],

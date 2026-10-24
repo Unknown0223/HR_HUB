@@ -1,6 +1,7 @@
 import 'ru_attendance.dart';
 import 'ru_auth.dart';
 import 'ru_common.dart';
+import 'ru_feedback.dart';
 import 'ru_home.dart';
 import 'ru_profile.dart';
 import 'ru_requests.dart';
@@ -13,4 +14,5 @@ final Map<String, String> ruText = {
   ...ruRequests,
   ...ruProfile,
   ...ruAuth,
+  ...ruFeedback,
 };

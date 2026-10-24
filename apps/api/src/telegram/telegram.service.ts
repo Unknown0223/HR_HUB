@@ -21,6 +21,20 @@ import {
   RECRUIT_CALLBACK_PREFIX,
   RecruitmentBotService,
 } from '../recruitment/recruitment-bot.service';
+import {
+  BROADCAST_CALLBACK_PREFIX,
+  FEEDBACK_CALLBACK_PREFIX,
+  FEEDBACK_START_CODE,
+  FeedbackBotService,
+} from '../feedback/feedback-bot.service';
+
+/** Shown in the Telegram «Menu» button once the webhook is set up. */
+const BOT_COMMANDS = [
+  { command: 'murojaat', description: 'Taklif, shikoyat yoki savol yuborish' },
+  { command: 'murojaatlarim', description: 'Murojaatlarim va HR javoblari' },
+  { command: 'cancel', description: 'Joriy amalni bekor qilish' },
+  { command: 'stop', description: 'Akkauntni botdan uzish' },
+];
 
 export type { TelegramBotConfig } from './telegram-bot.client';
 
@@ -82,6 +96,7 @@ export class TelegramService {
     private readonly bot: TelegramBotClient,
     private readonly links: TelegramLinksService,
     private readonly recruitBot: RecruitmentBotService,
+    private readonly feedbackBot: FeedbackBotService,
   ) {}
 
   resolveConfig(tenantId?: string | null): Promise<TelegramBotConfig> {
@@ -341,6 +356,8 @@ export class TelegramService {
       );
     }
 
+    await this.bot.call(cfg.botToken, 'setMyCommands', { commands: BOT_COMMANDS });
+
     // Persist publicApiUrl on integration if present
     const row = await this.prisma.externalIntegration.findFirst({
       where: {
@@ -386,6 +403,8 @@ export class TelegramService {
         }
       } else if (cb.data?.startsWith(RECRUIT_CALLBACK_PREFIX)) {
         await this.recruitBot.handleCallback(cb);
+      } else if (cb.data?.startsWith(FEEDBACK_CALLBACK_PREFIX) || cb.data?.startsWith(BROADCAST_CALLBACK_PREFIX)) {
+        await this.feedbackBot.handleCallback(cb);
       } else {
         await this.bot.answerCallback(cb.id, 'Noma’lum amal');
       }
@@ -409,12 +428,26 @@ export class TelegramService {
       return { ok: true };
     }
 
-    if (text === '/cancel' && (await this.recruitBot.cancel(msg))) {
+    if (text === '/cancel' && ((await this.feedbackBot.cancel(msg)) || (await this.recruitBot.cancel(msg)))) {
+      return { ok: true };
+    }
+
+    if (this.feedbackBot.isCommand(text)) {
+      this.drafts.delete(fromId);
+      await this.recruitBot.drop(fromId);
+      await this.feedbackBot.handleCommand(text, msg);
       return { ok: true };
     }
 
     if (text.startsWith('/start')) {
       const code = text.split(/\s+/)[1]?.trim();
+      this.feedbackBot.drop(fromId);
+      if (code === FEEDBACK_START_CODE) {
+        this.drafts.delete(fromId);
+        await this.recruitBot.drop(fromId);
+        await this.feedbackBot.handleCommand('/murojaat', msg);
+        return { ok: true };
+      }
       if (code && this.recruitBot.isRecruitStart(code)) {
         this.drafts.delete(fromId);
         await this.recruitBot.start(code, msg);
@@ -468,6 +501,9 @@ export class TelegramService {
     }
 
     const draft = this.drafts.get(fromId);
+    if (!draft && (await this.feedbackBot.handleMessage(msg))) {
+      return { ok: true };
+    }
     if (!draft && (await this.recruitBot.handleMessage(msg))) {
       return { ok: true };
     }
@@ -476,7 +512,8 @@ export class TelegramService {
       await this.sendMessage(
         chatId,
         linked
-          ? 'Bu chat Worklyn akkauntingizga ulangan: bildirishnomalar va kirish/chiqish xabarlari shu yerga keladi. Uzish: /stop'
+          ? 'Bu chat Worklyn akkauntingizga ulangan: bildirishnomalar va kirish/chiqish xabarlari shu yerga keladi.\n\n' +
+              '📝 HR ga taklif, shikoyat yoki savol: /murojaat\n📂 Murojaatlarim: /murojaatlarim\nUzish: /stop'
           : 'Akkauntni ulash uchun Worklyn saytida yoki ilovasida «Telegram botga o‘tish» tugmasini bosing.',
       );
       return { ok: true };

@@ -11,6 +11,7 @@ import '../../features/auth/login_screen.dart';
 import '../../features/auth/permissions_screen.dart';
 import '../../features/auth/splash_screen.dart';
 import '../../features/calendar/calendar_screen.dart';
+import '../../features/feedback/feedback_screens.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/home/shell_screen.dart';
 import '../../features/lock/app_lock_screens.dart';
@@ -121,6 +122,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/requests', builder: (_, __) => const RequestsScreen()),
       GoRoute(path: '/advance', builder: (_, _) => const AdvanceScreen()),
       GoRoute(path: '/inbox', builder: (_, __) => const InboxScreen()),
+      GoRoute(path: '/feedback', builder: (_, _) => const FeedbackListScreen()),
+      GoRoute(
+        path: '/feedback/new',
+        builder: (_, _) => const FeedbackCreateScreen(),
+      ),
+      GoRoute(
+        path: '/feedback/:id',
+        builder: (_, state) =>
+            FeedbackThreadScreen(id: state.pathParameters['id']!),
+      ),
       GoRoute(path: '/team', builder: (_, _) => const TeamScreen()),
       GoRoute(path: '/team/kiosk', builder: (_, _) => const TeamKioskScreen()),
       GoRoute(

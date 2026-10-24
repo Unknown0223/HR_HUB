@@ -722,6 +722,17 @@ export const FORM_SIBLINGS: Record<string, SiblingGroup> = {
     title: 'Аналитика подбора',
     siblings: [],
   },
+  feedback: {
+    title: 'Предложения и жалобы',
+    siblings: [{ label: 'Рассылка новостей и решений', href: '/broadcasts' }],
+  },
+  broadcasts: {
+    title: 'Рассылка новостей и решений',
+    siblings: [
+      { label: 'Предложения и жалобы', href: '/feedback' },
+      { label: 'Новостная лента', href: '/news' },
+    ],
+  },
   'reports-candidates': {
     title: 'Отчет по кандидатам',
     siblings: [],

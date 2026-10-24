@@ -17,6 +17,8 @@ type NotifyData = {
   entity?: string;
   entityId?: string;
   href?: string;
+  /** false when the caller sends its own Telegram message (e.g. with buttons). */
+  telegram?: boolean;
 };
 
 type Recipient = { id: string; meta: Prisma.JsonValue };
@@ -55,7 +57,7 @@ export class NotificationsService {
       })),
     });
     // Arrival notices are covered by the per-punch Telegram message (sendPunchToTelegram).
-    if (data.entity !== 'attendance_arrival') {
+    if (data.entity !== 'attendance_arrival' && data.telegram !== false) {
       const text = data.body ? `🔔 ${data.title}\n\n${data.body}` : `🔔 ${data.title}`;
       void this.telegram.sendToUsers(recipients.map((u) => u.id), text, { tenantId });
     }
@@ -127,15 +129,25 @@ export class NotificationsService {
     return (await this.deliver(tenantId, users, data, NotificationKind.info)).length;
   }
 
-  /** The vacancy's recruiter, or every HR / tenant admin when nobody is assigned. */
-  async notifyRecruiters(tenantId: string, recruiterId: string | null, data: NotifyData) {
+  /** The assigned user (recruiter, request handler), or every HR / tenant admin when nobody is assigned. */
+  async notifyAssigneeOrHr(tenantId: string, assigneeId: string | null, data: NotifyData) {
     const users = await this.prisma.user.findMany({
-      where: recruiterId
-        ? { tenantId, isActive: true, id: recruiterId }
+      where: assigneeId
+        ? { tenantId, isActive: true, id: assigneeId }
         : { tenantId, isActive: true, role: { in: [Role.tenant_admin, Role.hr] } },
       select: { id: true, meta: true },
     });
     return (await this.deliver(tenantId, users, data, NotificationKind.info)).length;
+  }
+
+  /** Returns the ids that actually got the notice (muted categories are skipped). */
+  async notifyUsers(tenantId: string, userIds: string[], data: NotifyData) {
+    if (!userIds.length) return [];
+    const users = await this.prisma.user.findMany({
+      where: { tenantId, isActive: true, id: { in: [...new Set(userIds)] } },
+      select: { id: true, meta: true },
+    });
+    return (await this.deliver(tenantId, users, data, NotificationKind.info)).map((u) => u.id);
   }
 
   async notifyAllUsers(tenantId: string, data: NotifyData) {

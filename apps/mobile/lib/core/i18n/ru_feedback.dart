@@ -1,0 +1,53 @@
+const Map<String, String> ruFeedback = {
+  // Suggestions and complaints
+  'Taklif va shikoyatlar': 'Предложения и жалобы',
+  'HR’ga yozing — anonim ham mumkin': 'Напишите в HR — можно анонимно',
+  'Yangi murojaat': 'Новое обращение',
+  'Hali murojaat yubormagansiz': 'Вы ещё не отправляли обращений',
+  'Taklif, shikoyat yoki savolingizni HR bo‘limiga yozing. Javob shu yerda va Telegram’da keladi. Xohlasangiz, ismingizni yashirib (anonim) yuborishingiz mumkin.':
+      'Напишите в HR предложение, жалобу или вопрос. Ответ придёт сюда и в Telegram. При желании можно отправить анонимно — без вашего имени.',
+  'Taklif': 'Предложение',
+  'Shikoyat': 'Жалоба',
+  'Savol': 'Вопрос',
+  'Minnatdorchilik': 'Благодарность',
+  'Yuborildi': 'Отправлено',
+  'Ko‘rib chiqilmoqda': 'На рассмотрении',
+  'Hal qilindi': 'Решено',
+  'Rad etildi': 'Отклонено',
+  'HR': 'HR',
+  'Murojaat turi': 'Тип обращения',
+  'Mavzu': 'Тема',
+  'Qisqacha (ixtiyoriy), masalan: Oshxona': 'Кратко (необязательно), например: Столовая',
+  'Matn': 'Текст',
+  'Nima bo‘ldi, qayerda va nimani o‘zgartirish kerak — batafsil yozing':
+      'Опишите подробно: что произошло, где и что нужно изменить',
+  'Batafsilroq yozing — kamida {0} ta belgi': 'Опишите подробнее — минимум {0} символов',
+  'Murojaat №{0} yuborildi': 'Обращение №{0} отправлено',
+  'Anonim yuborish': 'Отправить анонимно',
+  'HR ismingizni ko‘rmaydi. Javob baribir sizga keladi.':
+      'HR не увидит ваше имя. Ответ всё равно придёт вам.',
+  'Matnda ism, tabel raqami yoki sizni aniq ko‘rsatadigan tafsilotlarni yozmang.':
+      'Не указывайте в тексте имя, табельный номер и детали, по которым вас можно узнать.',
+  'HR odatda 2 ish kuni ichida javob beradi.': 'Обычно HR отвечает в течение 2 рабочих дней.',
+  'Murojaat': 'Обращение',
+  'Murojaat №{0}': 'Обращение №{0}',
+  'anonim': 'анонимно',
+  'Murojaatingiz HR’ga yetkazildi. Javob kelganda bildirishnoma olasiz.':
+      'Обращение доставлено в HR. Когда придёт ответ, вы получите уведомление.',
+  'Yozsangiz, murojaat qayta ochiladi': 'Если напишете, обращение откроется снова',
+  'Xabar yozing…': 'Напишите сообщение…',
+  'Rahmat! Bahoyingiz qabul qilindi': 'Спасибо! Оценка принята',
+  'Murojaatingiz qanday ko‘rib chiqildi?': 'Как рассмотрели ваше обращение?',
+  'Holat: Yangi': 'Статус: новое',
+  'Holat: Ko‘rib chiqilmoqda': 'Статус: на рассмотрении',
+  'Holat: Hal qilindi': 'Статус: решено',
+  'Holat: Rad etildi': 'Статус: отклонено',
+  'Murojaat qayta ochildi': 'Обращение открыто снова',
+  // HR mailings
+  'HR xabarlari': 'Сообщения HR',
+  'Qaror': 'Решение',
+  'Yangilik': 'Новость',
+  'Tanishdim': 'Ознакомлен',
+  'Tanishdingiz': 'Вы ознакомились',
+  'Yana {0} ta xabar': 'Ещё {0} сообщений',
+};

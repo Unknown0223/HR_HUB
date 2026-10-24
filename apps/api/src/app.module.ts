@@ -33,6 +33,7 @@ import { TeamModule } from './team/team.module';
 import { AccessModule } from './access/access.module';
 import { AdvancesModule } from './advances/advances.module';
 import { RecruitmentModule } from './recruitment/recruitment.module';
+import { FeedbackModule } from './feedback/feedback.module';
 
 @Module({
   imports: [
@@ -69,6 +70,7 @@ import { RecruitmentModule } from './recruitment/recruitment.module';
     HireDocumentExceptionsModule,
     TelegramModule,
     RecruitmentModule,
+    FeedbackModule,
     TrackingModule,
     TeamModule,
     AccessModule,

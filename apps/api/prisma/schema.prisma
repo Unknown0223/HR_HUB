@@ -275,6 +275,9 @@ model Tenant {
   candidateStageEvents          CandidateStageEvent[]
   recruitmentConfig             RecruitmentConfig?
   recruitmentBotSessions        RecruitmentBotSession[]
+  feedback                      Feedback[]
+  feedbackMessages              FeedbackMessage[]
+  broadcasts                    Broadcast[]
   employeeRelatives             EmployeeRelative[]
   employeeCertificates          EmployeeCertificate[]
   employeeTenures               EmployeeTenure[]
@@ -327,6 +330,11 @@ model User {
   recruitingVacancies  Vacancy[]             @relation("VacancyRecruiter")
   recruitingCandidates Candidate[]           @relation("CandidateRecruiter")
   candidateStageEvents CandidateStageEvent[]
+  feedbackAuthored     Feedback[]            @relation("FeedbackAuthor")
+  feedbackAssigned     Feedback[]            @relation("FeedbackAssignee")
+  feedbackMessages     FeedbackMessage[]
+  broadcastsAuthored   Broadcast[]           @relation("BroadcastAuthor")
+  broadcastInbox       BroadcastRecipient[]
 
   @@index([tenantId])
   @@map("users")
@@ -655,6 +663,8 @@ model Employee {
   bankCards                     EmployeeBankCard[]
   managedDivisions              Division[]                     @relation("DivisionManager")
   hiredFromCandidates           Candidate[]
+  feedback                      Feedback[]
+  broadcastInbox                BroadcastRecipient[]
 
   @@unique([tenantId, tabNumber])
   @@index([tenantId])
@@ -3805,6 +3815,122 @@ model RecruitmentBotSession {
 
   @@index([tenantId])
   @@map("recruitment_bot_sessions")
+}
+
+enum FeedbackType {
+  suggestion
+  complaint
+  question
+  gratitude
+}
+
+enum FeedbackStatus {
+  new
+  in_progress
+  resolved
+  rejected
+}
+
+/// Employee suggestion / complaint / question. For anonymous ones the author is kept only to deliver
+/// replies and is never returned to HR.
+model Feedback {
+  id              String         @id @default(uuid()) @db.Uuid
+  tenantId        String         @map("tenant_id") @db.Uuid
+  number          Int
+  type            FeedbackType
+  status          FeedbackStatus @default(new)
+  subject         String?
+  body            String
+  anonymous       Boolean        @default(false)
+  /// app | web | telegram
+  channel         String         @default("app")
+  authorUserId    String?        @map("author_user_id") @db.Uuid
+  employeeId      String?        @map("employee_id") @db.Uuid
+  assigneeId      String?        @map("assignee_id") @db.Uuid
+  firstResponseAt DateTime?      @map("first_response_at")
+  resolvedAt      DateTime?      @map("resolved_at")
+  lastMessageAt   DateTime       @default(now()) @map("last_message_at")
+  authorSeenAt    DateTime?      @map("author_seen_at")
+  staffSeenAt     DateTime?      @map("staff_seen_at")
+  /// Author's 1–5 rating of how the request was handled
+  rating          Int?
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @default(now()) @updatedAt @map("updated_at")
+
+  tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  author   User?             @relation("FeedbackAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+  employee Employee?         @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  assignee User?             @relation("FeedbackAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  messages FeedbackMessage[]
+
+  @@unique([tenantId, number])
+  @@index([tenantId, status, lastMessageAt])
+  @@index([authorUserId, createdAt])
+  @@map("feedback")
+}
+
+model FeedbackMessage {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  feedbackId String   @map("feedback_id") @db.Uuid
+  /// author | staff | system
+  side       String
+  userId     String?  @map("user_id") @db.Uuid
+  body       String
+  /// Staff-only note, never shown to the author
+  internal   Boolean  @default(false)
+  /// app | web | telegram
+  channel    String   @default("web")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  feedback Feedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  user     User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([feedbackId, createdAt])
+  @@map("feedback_messages")
+}
+
+/// Company news / decision sent to everyone or to chosen positions and divisions.
+model Broadcast {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  /// news | decision
+  kind           String   @default("news")
+  title          String
+  body           String
+  /// { all: true } or { positionIds: [], divisionIds: [] }
+  audience       Json
+  telegram       Boolean  @default(true)
+  requireAck     Boolean  @default(false) @map("require_ack")
+  authorUserId   String?  @map("author_user_id") @db.Uuid
+  recipientCount Int      @default(0) @map("recipient_count")
+  telegramCount  Int      @default(0) @map("telegram_count")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  tenant     Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  author     User?                @relation("BroadcastAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+  recipients BroadcastRecipient[]
+
+  @@index([tenantId, createdAt])
+  @@map("broadcasts")
+}
+
+model BroadcastRecipient {
+  broadcastId  String    @map("broadcast_id") @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  employeeId   String?   @map("employee_id") @db.Uuid
+  telegramSent Boolean   @default(false) @map("telegram_sent")
+  readAt       DateTime? @map("read_at")
+  ackAt        DateTime? @map("ack_at")
+
+  broadcast Broadcast @relation(fields: [broadcastId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  employee  Employee? @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+
+  @@id([broadcastId, userId])
+  @@index([userId, readAt])
+  @@map("broadcast_recipients")
 }
 
 model EmployeeRelative {

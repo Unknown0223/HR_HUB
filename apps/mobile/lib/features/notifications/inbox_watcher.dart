@@ -27,10 +27,11 @@ enum NotifyCategory {
     'hr-document' ||
     'name-change' ||
     'wage-change' ||
-    'employee_join_request' => NotifyCategory.requests,
+    'employee_join_request' ||
+    'feedback_reply' => NotifyCategory.requests,
     'advance_request' => NotifyCategory.advance,
     'attendance_arrival' || 'attendance_mark' => NotifyCategory.attendance,
-    'news' => NotifyCategory.news,
+    'news' || 'broadcast' => NotifyCategory.news,
     _ => NotifyCategory.other,
   };
 }

@@ -30,6 +30,12 @@ export const NOTIFICATION_CATEGORIES = [
     hint: 'Публикации в разделе новостей',
     entities: ['news'],
   },
+  {
+    id: 'feedback',
+    label: 'Обращения сотрудников',
+    hint: 'Новые предложения и жалобы, ответы сотрудников (для HR)',
+    entities: ['feedback'],
+  },
 ] as const;
 
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number]['id'];
