@@ -3,7 +3,7 @@
   border: 1.5px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
-  color: var(--tint-ink, #3d5244);
+  color: var(--tint-ink, #33496d);
   font: inherit;
   font-size: 13px;
   font-weight: 650;
@@ -20,8 +20,8 @@
 
 .btnOutline:hover:not(:disabled) {
   background: var(--surface-muted);
-  border-color: rgba(47, 163, 80, 0.4);
-  color: #2fa350;
+  border-color: rgba(23, 104, 245, 0.4);
+  color: #1768f5;
 }
 
 .btnOutline:disabled {
@@ -112,7 +112,7 @@
 
 .sideNavOn {
   background: var(--tint-info, #eef6ff);
-  color: #2fa350;
+  color: #1768f5;
   font-weight: 600;
 }
 

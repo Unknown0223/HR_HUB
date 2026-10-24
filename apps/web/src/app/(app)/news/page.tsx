@@ -28,11 +28,11 @@ type Birthday = {
 };
 
 const AVATAR_GRADIENTS = [
-  'linear-gradient(135deg, #2fa350, #34a853)',
-  'linear-gradient(135deg, #2fa350, #2fa350)',
+  'linear-gradient(135deg, #1768f5, #3b82f6)',
+  'linear-gradient(135deg, #1768f5, #1768f5)',
   'linear-gradient(135deg, #8b5cf6, #d946ef)',
   'linear-gradient(135deg, #f59e0b, #ef4444)',
-  'linear-gradient(135deg, #6ccb86, #2fa350)',
+  'linear-gradient(135deg, #8ab9ff, #1768f5)',
   'linear-gradient(135deg, #f43f5e, #f59e0b)',
 ];
 

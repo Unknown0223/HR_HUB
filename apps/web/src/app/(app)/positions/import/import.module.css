@@ -13,9 +13,9 @@
 }
 
 .btnActive {
-  background: #2fa350;
+  background: #1768f5;
   color: #fff;
-  border-color: #2fa350;
+  border-color: #1768f5;
   text-transform: uppercase;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -27,9 +27,9 @@
 }
 
 .btnBlue {
-  background: #2fa350;
+  background: #1768f5;
   color: #fff;
-  border: 1px solid #2fa350;
+  border: 1px solid #1768f5;
   text-transform: uppercase;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -44,8 +44,8 @@
 }
 
 .btnBlue:hover:not(:disabled) {
-  background: #268a42;
-  border-color: #268a42;
+  background: #0f56d6;
+  border-color: #0f56d6;
 }
 
 .btnBlue:disabled,
@@ -98,7 +98,7 @@
 
 .drop:hover,
 .dropActive {
-  border-color: #2fa350;
+  border-color: #1768f5;
   background: rgba(27, 197, 189, 0.06);
   color: #0d8a84;
 }
@@ -329,7 +329,7 @@
 
 .cellInput:hover,
 .cellInput:focus {
-  border-color: #2fa350;
+  border-color: #1768f5;
   background: var(--surface);
   outline: none;
   box-shadow: 0 0 0 2px rgba(54, 153, 255, 0.15);

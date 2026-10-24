@@ -47,14 +47,14 @@
 }
 
 .tabBtnActive {
-  background: #2fa350;
-  border-color: #2fa350;
+  background: #1768f5;
+  border-color: #1768f5;
   color: #fff;
 }
 
 .tabBtnPrimary {
-  background: #2fa350;
-  border-color: #2fa350;
+  background: #1768f5;
+  border-color: #1768f5;
   color: #fff;
 }
 
@@ -350,7 +350,7 @@
 }
 
 .dateLink {
-  color: #2fa350 !important;
+  color: #1768f5 !important;
   font-weight: 600;
   text-align: left !important;
 }

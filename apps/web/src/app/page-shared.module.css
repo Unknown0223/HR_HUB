@@ -1,6 +1,6 @@
 /*
   Shared layout for Кадры list pages.
-  Arena visual language (cyan #2fa350, slate inks, Plus Jakarta, tableCard)
+  Arena visual language (cyan #1768f5, slate inks, Plus Jakarta, tableCard)
   is scoped on .wrap / .pageShell so AppShell globals stay intact.
 */
 
@@ -11,21 +11,21 @@
   --surface-muted: var(--bg);
   --surface-subtle: var(--surface-muted);
   --ink: var(--ink-strong);
-  --ink-secondary: #3d5244;
+  --ink-secondary: #33496d;
   --ink-subtle: var(--ink-faint);
-  --accent-soft: rgba(47, 163, 80, 0.08);
+  --accent-soft: rgba(23, 104, 245, 0.08);
   --accent-tint: var(--accent-soft);
-  --accent-focus: rgba(47, 163, 80, 0.2);
-  --accent-glow: rgba(47, 163, 80, 0.28);
+  --accent-focus: rgba(23, 104, 245, 0.2);
+  --accent-glow: rgba(23, 104, 245, 0.28);
   --border: var(--line);
-  --border-focus: #2fa350;
+  --border-focus: #1768f5;
   --line-soft: var(--line);
-  --link: #2fa350;
+  --link: #1768f5;
   --bg-soft: var(--surface-muted);
   --radius: 10px;
   --radius-lg: 14px;
   --shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-focus: 0 0 0 3px rgba(47, 163, 80, 0.2);
+  --shadow-focus: 0 0 0 3px rgba(23, 104, 245, 0.2);
   --font-sans: var(--font-nunito), 'Nunito', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-body: var(--font-sans);
   --font-size-sm: 0.8125rem;
@@ -113,8 +113,8 @@
   border-radius: 14px;
   color: #fff;
   flex-shrink: 0;
-  background: linear-gradient(135deg, #2fa350 0%, #268a42 100%);
-  box-shadow: 0 8px 20px -6px rgba(47, 163, 80, 0.45);
+  background: linear-gradient(135deg, #1768f5 0%, #0f56d6 100%);
+  box-shadow: 0 8px 20px -6px rgba(23, 104, 245, 0.45);
   font-size: 18px;
 }
 
@@ -122,15 +122,15 @@
   line-height: 1;
 }
 
-.pageIconBadgeHr { background: linear-gradient(135deg, #2fa350 0%, #2fa350 100%); }
-.pageIconBadgeDoc { background: linear-gradient(135deg, #34a853 0%, #2fa350 100%); }
-.pageIconBadgeTransfer { background: linear-gradient(135deg, #8b5cf6 0%, #2fa350 100%); }
-.pageIconBadgeAbsence { background: linear-gradient(135deg, #f59e0b 0%, #2fa350 100%); }
-.pageIconBadgeTimesheet { background: linear-gradient(135deg, #6ccb86 0%, #2fa350 100%); }
-.pageIconBadgeRequest { background: linear-gradient(135deg, #ec4899 0%, #2fa350 100%); }
-.pageIconBadgeClearance { background: linear-gradient(135deg, #14b8a6 0%, #2fa350 100%); }
-.pageIconBadgeWage { background: linear-gradient(135deg, #f97316 0%, #2fa350 100%); }
-.pageIconBadgeIncident { background: linear-gradient(135deg, #e5484d 0%, #2fa350 100%); }
+.pageIconBadgeHr { background: linear-gradient(135deg, #1768f5 0%, #1768f5 100%); }
+.pageIconBadgeDoc { background: linear-gradient(135deg, #3b82f6 0%, #1768f5 100%); }
+.pageIconBadgeTransfer { background: linear-gradient(135deg, #8b5cf6 0%, #1768f5 100%); }
+.pageIconBadgeAbsence { background: linear-gradient(135deg, #f59e0b 0%, #1768f5 100%); }
+.pageIconBadgeTimesheet { background: linear-gradient(135deg, #8ab9ff 0%, #1768f5 100%); }
+.pageIconBadgeRequest { background: linear-gradient(135deg, #ec4899 0%, #1768f5 100%); }
+.pageIconBadgeClearance { background: linear-gradient(135deg, #14b8a6 0%, #1768f5 100%); }
+.pageIconBadgeWage { background: linear-gradient(135deg, #f97316 0%, #1768f5 100%); }
+.pageIconBadgeIncident { background: linear-gradient(135deg, #e5484d 0%, #1768f5 100%); }
 
 .pageHeaderText {
   flex: 0 1 220px;
@@ -350,7 +350,7 @@
 
 .badge {
   background: var(--tint-info, #f0f9ff);
-  color: #268a42;
+  color: #0f56d6;
   border-color: #bae6fd;
 }
 
@@ -415,7 +415,7 @@
   appearance: none;
   border: none;
   border-radius: 12px;
-  background: linear-gradient(180deg, #2fa350 0%, #268a42 100%);
+  background: linear-gradient(180deg, #1768f5 0%, #0f56d6 100%);
   color: #fff;
   font: inherit;
   font-size: 13px;
@@ -435,7 +435,7 @@
 }
 
 .createBtn:hover:not(:disabled) {
-  background: linear-gradient(180deg, #2fa350 0%, #1f6f3a 100%);
+  background: linear-gradient(180deg, #1768f5 0%, #0b45ad 100%);
 }
 
 .createBtn:active:not(:disabled) {
@@ -449,7 +449,7 @@
 
 .createBtn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(47, 163, 80, 0.28);
+  box-shadow: 0 0 0 3px rgba(23, 104, 245, 0.28);
 }
 
 .countBadge {
@@ -485,7 +485,7 @@
 .iconBtn:hover:not(:disabled) {
   background: var(--surface-subtle);
   color: var(--accent);
-  border-color: rgba(47, 163, 80, 0.35);
+  border-color: rgba(23, 104, 245, 0.35);
 }
 
 .iconBtn:disabled {
@@ -593,7 +593,7 @@
   color: #fff;
   border-bottom-color: transparent;
   font-weight: 600;
-  box-shadow: 0 2px 8px -2px rgba(47, 163, 80, 0.55);
+  box-shadow: 0 2px 8px -2px rgba(23, 104, 245, 0.55);
 }
 
 .btn,
@@ -619,14 +619,14 @@
 }
 
 .btn {
-  background: linear-gradient(180deg, #2fa350 0%, #268a42 100%);
+  background: linear-gradient(180deg, #1768f5 0%, #0f56d6 100%);
   color: #fff;
   border-color: transparent;
   box-shadow: var(--shadow-btn, 0 1px 2px rgba(10, 22, 40, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.22));
 }
 
 .btn:hover {
-  background: linear-gradient(180deg, #2fa350 0%, #1f6f3a 100%);
+  background: linear-gradient(180deg, #1768f5 0%, #0b45ad 100%);
 }
 
 .btn:active {
@@ -634,7 +634,7 @@
 }
 
 .btnSuccess {
-  background: linear-gradient(180deg, #2fa350 0%, #268a42 100%);
+  background: linear-gradient(180deg, #0ca678 0%, #0a8f67 100%);
   color: #fff;
   border: 1px solid transparent;
   border-radius: 12px;
@@ -655,12 +655,12 @@
 }
 
 .btnSuccess:hover:not(:disabled) {
-  background: linear-gradient(180deg, #2fa350 0%, #1f6f3a 100%);
+  background: linear-gradient(180deg, #0ca678 0%, #087f5b 100%);
   border-color: transparent;
 }
 
 .btn:hover:not(:disabled) {
-  background: linear-gradient(180deg, #2fa350 0%, #1f6f3a 100%);
+  background: linear-gradient(180deg, #1768f5 0%, #0b45ad 100%);
   border-color: transparent;
 }
 
@@ -1240,7 +1240,7 @@
 
 .dataTable tbody tr.rowSelected:hover,
 .dataTable tbody tr.rowActive:hover {
-  background: rgba(47, 163, 80, 0.12);
+  background: rgba(23, 104, 245, 0.12);
 }
 
 .dataTable tbody tr:hover .rowHoverActions,
@@ -1299,7 +1299,7 @@
 }
 
 .rowActionBtn:hover {
-  border-color: rgba(47, 163, 80, 0.42);
+  border-color: rgba(23, 104, 245, 0.42);
   color: var(--accent);
   background: var(--accent-soft);
 }
@@ -1434,7 +1434,7 @@
 
 .rowExpandToggle:hover,
 .rowExpandToggle[aria-expanded='true'] {
-  border-color: rgba(47, 163, 80, 0.42);
+  border-color: rgba(23, 104, 245, 0.42);
   color: var(--accent);
   background: var(--accent-soft);
 }

@@ -51,7 +51,7 @@
 
 .statusMenu button:hover {
   background: var(--tint-info, #eef6ff);
-  color: #2fa350;
+  color: #1768f5;
 }
 
 .badge {
@@ -112,7 +112,7 @@
 }
 
 .hint a {
-  color: #2fa350;
+  color: #1768f5;
 }
 
 .dateField {
@@ -198,7 +198,7 @@
   background: transparent;
   font: inherit;
   font-size: 0.82rem;
-  color: #2fa350;
+  color: #1768f5;
   cursor: pointer;
   padding: 0;
 }

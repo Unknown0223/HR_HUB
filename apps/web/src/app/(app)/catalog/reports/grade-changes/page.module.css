@@ -64,7 +64,7 @@
   background: var(--surface-muted);
   font-weight: 700;
   text-align: center;
-  color: var(--tint-ink, #3d5244);
+  color: var(--tint-ink, #33496d);
   box-shadow: 0 1px 0 var(--line);
 }
 
@@ -81,7 +81,7 @@
 
 .left {
   text-align: left;
-  color: var(--tint-ink, #3d5244);
+  color: var(--tint-ink, #33496d);
 }
 
 .date {

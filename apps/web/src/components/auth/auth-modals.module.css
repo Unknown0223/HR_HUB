@@ -26,10 +26,10 @@
   font-weight: 800;
   letter-spacing: 0.08em;
   line-height: 1.1;
-  color: #2fa350;
+  color: #1768f5;
   padding: 0.35rem 1.25rem;
   border-radius: 14px;
-  background: var(--tint-success, rgba(47, 163, 80, 0.08));
+  background: var(--tint-success, rgba(23, 104, 245, 0.08));
   font-variant-numeric: tabular-nums;
 }
 
@@ -46,7 +46,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #2fa350;
+  background: #1768f5;
   animation: pulse 1.2s ease-in-out infinite;
 }
 

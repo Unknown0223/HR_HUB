@@ -38,7 +38,7 @@
   font-weight: 700;
   text-align: center;
   line-height: 1.25;
-  color: var(--tint-ink, #3d5244);
+  color: var(--tint-ink, #33496d);
   box-shadow: 0 1px 0 var(--line);
 }
 
@@ -81,7 +81,7 @@
 .posCell {
   text-align: left;
   min-width: 160px;
-  color: var(--tint-ink, #3d5244);
+  color: var(--tint-ink, #33496d);
 }
 
 .totalRow td {

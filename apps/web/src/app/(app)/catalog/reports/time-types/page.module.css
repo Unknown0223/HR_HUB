@@ -15,7 +15,7 @@
   background: none;
   padding: 0;
   margin: 0 0 0.65rem;
-  color: #2fa350;
+  color: #1768f5;
   font: inherit;
   font-size: 0.82rem;
   cursor: pointer;
@@ -31,7 +31,7 @@
   background: none;
   padding: 0;
   margin: 0;
-  color: #2fa350;
+  color: #1768f5;
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -42,7 +42,7 @@
 }
 
 .dateLink {
-  color: #2fa350;
+  color: #1768f5;
   text-decoration: none;
 }
 
@@ -130,7 +130,7 @@
 
 .limitInput:focus {
   outline: none;
-  border-color: #2fa350;
+  border-color: #1768f5;
   box-shadow: 0 0 0 2px rgba(54, 153, 255, 0.12);
 }
 
@@ -218,8 +218,8 @@
 }
 
 .check input:checked + .box {
-  background: #2fa350;
-  border-color: #2fa350;
+  background: #1768f5;
+  border-color: #1768f5;
 }
 
 .check input:checked + .box::after {

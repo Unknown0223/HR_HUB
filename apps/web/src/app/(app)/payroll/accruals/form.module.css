@@ -27,7 +27,7 @@
 .btnSave {
   appearance: none;
   border: none;
-  background: #2fa350;
+  background: #1768f5;
   color: #fff;
   font: inherit;
   font-size: 0.72rem;
@@ -270,8 +270,8 @@
 }
 
 .tabOn {
-  color: #2fa350;
-  box-shadow: inset 0 -2px 0 #2fa350;
+  color: #1768f5;
+  box-shadow: inset 0 -2px 0 #1768f5;
 }
 
 .lineBar {
@@ -478,7 +478,7 @@
 .badge {
   display: inline-block;
   margin: 0 1rem 0.75rem;
-  background: #2fa350;
+  background: #1768f5;
   color: #fff;
   font-size: 0.72rem;
   font-weight: 700;
@@ -508,8 +508,8 @@
 
 .sideNav button[data-on='1'] {
   background: var(--tint-info, #eef6ff);
-  border-left-color: #2fa350;
-  color: #2fa350;
+  border-left-color: #1768f5;
+  color: #1768f5;
   font-weight: 650;
 }
 
@@ -535,7 +535,7 @@
 }
 
 .cardLinks a {
-  color: #2fa350;
+  color: #1768f5;
   text-decoration: none;
 }
 

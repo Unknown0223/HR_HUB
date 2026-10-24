@@ -82,7 +82,7 @@
 
 .field input:focus {
   outline: none;
-  border-color: #2fa350;
+  border-color: #1768f5;
   box-shadow: 0 0 0 2px rgba(54, 153, 255, 0.12);
 }
 

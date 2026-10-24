@@ -308,7 +308,7 @@
 
 .menuGear:hover {
   background: var(--surface-muted);
-  color: #2fa350;
+  color: #1768f5;
 }
 
 .nameRow {
@@ -435,7 +435,7 @@
 .roleLine {
   margin: 0.3rem 0 0.55rem;
   text-align: center;
-  color: #2fa350;
+  color: #1768f5;
   font-size: 0.78rem;
   font-weight: 500;
   line-height: 1.35;
@@ -840,12 +840,12 @@
 
 .btn {
   border: none;
-  background: #2fa350;
+  background: #1768f5;
   color: #fff;
 }
 
 .btn:hover {
-  background: #268a42;
+  background: #0f56d6;
 }
 
 .btn:disabled {
@@ -1001,7 +1001,7 @@ button.calCell {
 }
 
 .calCellToday {
-  box-shadow: inset 0 0 0 1px #2fa350;
+  box-shadow: inset 0 0 0 1px #1768f5;
 }
 
 .calDayNum {
@@ -1014,7 +1014,7 @@ button.calCell {
 }
 
 .calDayNumToday {
-  color: #2fa350;
+  color: #1768f5;
   font-weight: 700;
 }
 
@@ -1432,7 +1432,7 @@ button.calCell {
   padding: 0.2rem 0.55rem;
   border-radius: 4px;
   background: var(--tint-info, #e1f0ff);
-  color: #2fa350;
+  color: #1768f5;
   font-size: 0.68rem;
   font-weight: 600;
 }
@@ -1653,7 +1653,7 @@ button.calCell {
 }
 
 .historyDotEdit {
-  background: #2fa350;
+  background: #1768f5;
 }
 
 .statsBox {
@@ -1933,8 +1933,8 @@ button.calCell {
 }
 
 .dayMarksChipActive {
-  background: #2fa350;
-  border-color: #2fa350;
+  background: #1768f5;
+  border-color: #1768f5;
   color: #fff;
 }
 
@@ -2031,7 +2031,7 @@ button.calCell {
 
 .dayKindWork {
   background: var(--tint-info, #e8f3ff);
-  color: #2fa350;
+  color: #1768f5;
 }
 
 .dayKindOff {
@@ -2067,8 +2067,8 @@ button.calCell {
 }
 
 .dayModalTabActive {
-  color: #2fa350;
-  border-bottom-color: #2fa350;
+  color: #1768f5;
+  border-bottom-color: #1768f5;
 }
 
 .dayWarn {
@@ -2153,7 +2153,7 @@ button.calCell {
 .modalField textarea:focus,
 .modalField select:focus {
   outline: none;
-  border-color: #2fa350;
+  border-color: #1768f5;
 }
 
 .modalField textarea {
@@ -2202,7 +2202,7 @@ button.calCell {
 }
 
 .toggleOn {
-  background: #2fa350;
+  background: #1768f5;
 }
 
 .toggle::after {
@@ -2272,7 +2272,7 @@ button.calCell {
 }
 
 .fileDropPanelActive {
-  border-color: #2fa350;
+  border-color: #1768f5;
   background: var(--tint-info, #eef6ff);
 }
 
@@ -2305,7 +2305,7 @@ button.calCell {
 .btnCreate {
   appearance: none;
   border: none;
-  background: #2fa350;
+  background: #1768f5;
   color: #fff;
   font: inherit;
   font-size: 0.82rem;
@@ -2352,8 +2352,8 @@ button.calCell {
 
 .invIconBtn:hover,
 .invIconBtnActive {
-  border-color: #2fa350;
-  color: #2fa350;
+  border-color: #1768f5;
+  color: #1768f5;
   background: var(--tint-info, #eef6ff);
 }
 
@@ -2472,7 +2472,7 @@ button.calCell {
 }
 
 .fpFieldBtn:hover {
-  border-color: #2fa350;
+  border-color: #1768f5;
 }
 
 .fpEditIcon {
@@ -2527,18 +2527,18 @@ button.calCell {
 }
 
 .fpFinger:hover {
-  border-color: #2fa350;
+  border-color: #1768f5;
 }
 
 .fpFingerActive {
-  border-color: #2fa350;
+  border-color: #1768f5;
   box-shadow: 0 0 0 2px rgba(54, 153, 255, 0.15);
 }
 
 .fpFingerDone {
   background: var(--tint-ok, #e8fff3);
-  color: #2fa350;
-  border-color: #2fa350;
+  color: #0ca678;
+  border-color: #0ca678;
 }
 
 .fpFingerIcon {
@@ -2594,8 +2594,8 @@ button.calCell {
 }
 
 .fpStepActive {
-  background: #2fa350;
-  border-color: #2fa350;
+  background: #1768f5;
+  border-color: #1768f5;
   color: #fff;
 }
 
@@ -2608,7 +2608,7 @@ button.calCell {
 }
 
 .fpDriverLink {
-  color: #2fa350;
+  color: #1768f5;
   font-size: 0.84rem;
   font-weight: 600;
   text-decoration: none;
@@ -2809,7 +2809,7 @@ button.calCell {
 
 .usCheck input {
   margin-top: 0.15rem;
-  accent-color: #2fa350;
+  accent-color: #1768f5;
 }
 
 .errorText {
@@ -2819,7 +2819,7 @@ button.calCell {
 }
 
 .okText {
-  color: #2fa350;
+  color: #0ca678;
   font-size: 0.84rem;
   margin: 0.35rem 0 0;
 }
@@ -2879,10 +2879,10 @@ button.calCell {
   align-items: center;
   gap: 0.35rem;
   padding: 0.45rem 0.85rem;
-  border: 1px solid #2fa350;
+  border: 1px solid #1768f5;
   border-radius: 6px;
   background: var(--surface);
-  color: #2fa350;
+  color: #1768f5;
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
@@ -2936,7 +2936,7 @@ button.calCell {
 
 .docTypeOption:hover {
   background: var(--tint-info, #eef6ff);
-  color: #2fa350;
+  color: #1768f5;
 }
 
 .docModalFields {
@@ -2949,7 +2949,7 @@ button.calCell {
   appearance: none;
   border: none;
   background: transparent;
-  color: #2fa350;
+  color: #1768f5;
   font: inherit;
   font-size: 0.84rem;
   font-weight: 600;
@@ -3021,9 +3021,9 @@ button.calCell {
 
 .btnAdd {
   appearance: none;
-  border: 1px solid #2fa350;
+  border: 1px solid #1768f5;
   background: var(--surface);
-  color: #2fa350;
+  color: #1768f5;
   border-radius: 6px;
   font: inherit;
   font-size: 0.8rem;
@@ -3098,7 +3098,7 @@ button.calCell {
 }
 
 .tableLink {
-  color: #2fa350;
+  color: #1768f5;
   text-decoration: none;
   font-weight: 500;
   background: none;
@@ -3110,7 +3110,7 @@ button.calCell {
 
 .tableLink:hover {
   text-decoration: underline;
-  color: #268a42;
+  color: #0f56d6;
 }
 
 .badgeAuto {
@@ -4031,9 +4031,9 @@ button.calCell {
 
 .marksAddBtn {
   appearance: none;
-  border: 1px solid #2fa350;
+  border: 1px solid #1768f5;
   background: var(--surface);
-  color: #2fa350;
+  color: #1768f5;
   border-radius: 4px;
   font: inherit;
   font-size: 0.8125rem;
@@ -4064,7 +4064,7 @@ button.calCell {
 }
 
 .markDotIn {
-  background: #2fa350;
+  background: #1768f5;
 }
 
 .markDotOut {
@@ -4109,7 +4109,7 @@ button.calCell {
 .markSaveBtn {
   appearance: none;
   border: none;
-  background: #2fa350;
+  background: #1768f5;
   color: #fff;
   font: inherit;
   font-size: 0.78rem;
@@ -4122,7 +4122,7 @@ button.calCell {
 }
 
 .markSaveBtn:hover {
-  background: #268a42;
+  background: #0f56d6;
 }
 
 .markSaveBtn:disabled {
@@ -4192,7 +4192,7 @@ button.calCell {
 
 .markInput:focus,
 .markTextarea:focus {
-  border-color: #2fa350;
+  border-color: #1768f5;
   box-shadow: 0 0 0 3px rgba(54, 153, 255, 0.12);
 }
 
@@ -4299,7 +4299,7 @@ button.calCell {
 }
 
 .markRadio input:checked + .markRadioDot {
-  border-color: #2fa350;
+  border-color: #1768f5;
 }
 
 .markRadio input:checked + .markRadioDot::after {
@@ -4307,7 +4307,7 @@ button.calCell {
   position: absolute;
   inset: 3px;
   border-radius: 50%;
-  background: #2fa350;
+  background: #1768f5;
 }
 
 .markDrop {
@@ -4327,7 +4327,7 @@ button.calCell {
 }
 
 .markDrop:hover {
-  border-color: #2fa350;
+  border-color: #1768f5;
   color: var(--tint-ink-muted, #7e8299);
   background: var(--tint-neutral, #f8fbff);
 }
@@ -4367,7 +4367,7 @@ button.calCell {
 }
 
 .markSwitchOn {
-  background: #2fa350;
+  background: #1768f5;
 }
 
 .markSwitchKnob {

@@ -4,10 +4,10 @@
   --surface-subtle: var(--surface-muted);
   --ink-950: var(--ink-strong);
   --ink-900: var(--ink);
-  --ink-700: #3d5244;
+  --ink-700: #33496d;
   --ink-500: var(--ink-muted);
   --ink-400: var(--ink-faint);
-  --st-online: #2fa350;
+  --st-online: #0ca678;
   --st-online-bg: #e8f7f0;
   --st-offline: #e5484d;
   --st-offline-bg: #fdecef;
@@ -39,8 +39,8 @@
   height: 44px;
   border-radius: 12px;
   color: #fff;
-  background: linear-gradient(135deg, #7c3aed 0%, #2fa350 100%);
-  box-shadow: 0 8px 20px -6px rgba(47, 163, 80, 0.45);
+  background: linear-gradient(135deg, #7c3aed 0%, #1768f5 100%);
+  box-shadow: 0 8px 20px -6px rgba(23, 104, 245, 0.45);
   flex-shrink: 0;
 }
 
@@ -74,7 +74,7 @@
 .btnPrimary {
   appearance: none;
   border: none;
-  background: linear-gradient(180deg, #2fa350, #268a42);
+  background: linear-gradient(180deg, #1768f5, #0f56d6);
   color: #fff;
   font-weight: 700;
   font-size: 13px;
@@ -82,7 +82,7 @@
   height: 40px;
   border-radius: 12px;
   cursor: pointer;
-  box-shadow: 0 4px 14px -4px rgba(47, 163, 80, 0.55);
+  box-shadow: 0 4px 14px -4px rgba(23, 104, 245, 0.55);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -228,7 +228,7 @@
 }
 .navItem:hover { background: var(--surface-subtle); }
 .navItemActive {
-  background: rgba(47, 163, 80, 0.1);
+  background: rgba(23, 104, 245, 0.1);
   color: var(--accent);
   font-weight: 700;
 }
@@ -389,8 +389,8 @@
   outline: none;
 }
 .search:focus {
-  border-color: rgba(47, 163, 80, 0.5);
-  box-shadow: 0 0 0 3px rgba(47, 163, 80, 0.2);
+  border-color: rgba(23, 104, 245, 0.5);
+  box-shadow: 0 0 0 3px rgba(23, 104, 245, 0.2);
 }
 
 /* ─── Table ─── */

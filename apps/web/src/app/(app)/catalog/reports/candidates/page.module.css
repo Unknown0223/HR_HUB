@@ -38,7 +38,7 @@
 }
 
 .radio input {
-  accent-color: #2fa350;
+  accent-color: #1768f5;
 }
 
 .pickWrap {
@@ -60,7 +60,7 @@
 
 .pickInput:focus {
   outline: none;
-  border-color: #2fa350;
+  border-color: #1768f5;
   box-shadow: 0 0 0 2px rgba(54, 153, 255, 0.12);
 }
 
@@ -114,7 +114,7 @@
 .pickOpt:hover,
 .pickOptOn {
   background: var(--tint-info, #eef6ff);
-  color: #2fa350;
+  color: #1768f5;
 }
 
 .pickEmpty {
@@ -127,7 +127,7 @@
   appearance: none;
   border: none;
   background: transparent;
-  color: #2fa350;
+  color: #1768f5;
   font: inherit;
   font-size: 0.78rem;
   cursor: pointer;
@@ -193,7 +193,7 @@
   background: var(--surface-muted);
   font-weight: 700;
   text-align: center;
-  color: var(--tint-ink, #3d5244);
+  color: var(--tint-ink, #33496d);
   box-shadow: 0 1px 0 var(--line);
 }
 

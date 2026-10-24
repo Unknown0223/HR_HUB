@@ -40,7 +40,7 @@
 }
 
 .folderBtn:hover {
-  border-color: #2fa350;
+  border-color: #1768f5;
 }
 
 .folderBtnEmpty {
@@ -61,7 +61,7 @@
 .uploadBtn {
   appearance: none;
   border: none;
-  background: #2fa350;
+  background: #1768f5;
   color: #fff;
   font: inherit;
   font-size: 0.72rem;
@@ -130,8 +130,8 @@
 
 .tabOn {
   color: #fff;
-  background: #2fa350;
-  box-shadow: 0 2px 8px -2px rgba(47, 163, 80, 0.55);
+  background: #1768f5;
+  box-shadow: 0 2px 8px -2px rgba(23, 104, 245, 0.55);
 }
 
 .toolbar {

@@ -29,7 +29,7 @@
 }
 
 .btnPrimary {
-  background: #2fa350;
+  background: #1768f5;
   color: #fff;
 }
 
@@ -91,7 +91,7 @@
 
 .badgeIn {
   background: var(--tint-info, #d7f1ff);
-  color: #268a42;
+  color: #0f56d6;
 }
 
 .badgeOut {

@@ -1,2548 +1,1148 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import { mediaSrc } from '@/lib/media';
-import {
-  initialsAvatarSrc,
-  PhotoThumb,
-  usePhotoLightbox,
-} from '@/components/PhotoLightbox';
-import {
-  ATTENDANCE_DEFAULT_COLUMNS,
-  ATTENDANCE_DEFAULT_SEARCH,
-  ATTENDANCE_LEGACY_DEFAULT_COLUMNS,
-  ATTENDANCE_SEARCH_FIELDS,
-  EMPLOYEE_FIELDS,
-  EMPLOYEE_FIELD_LABELS,
-  columnFields,
-  type EmployeeFieldKey,
-  type SortDir,
-  type SortRule,
-} from '@/lib/employee-fields';
-import { applySortRules, cellValue, formatMinutes } from '@/lib/dashboard-fields';
-import type { AttRowLike } from '@/lib/dashboard-row';
+import { useI18n, type Lang } from '@/lib/i18n';
 import css from './page.module.css';
 
-/* ================= Real API contracts ================= */
+/* ================= API contract (GET /api/dashboard/overview) ================= */
 
-type AttRow = AttRowLike;
+type SeriesPoint = { present: number; absent: number };
+type MetricBlock = { value: number; prev: number; history: number[] };
+type EmployeeStatus = 'active' | 'leave' | 'new';
 
-type Birthday = {
-  employeeId: string;
-  fullName: string;
-  tabNumber: string;
-  birthDate: string;
-  day: number;
-  month: number;
-  daysUntil: number;
-  position?: string;
-  photoUrl?: string | null;
-};
-
-type Stats = {
+type Overview = {
   date: string;
+  kpi: {
   headcount: number;
-  dismissed: number;
-  gph: number;
-  divisions: number;
-  attendance: {
-    on_time: number;
-    late: number;
-    absent: number;
-    not_started: number;
-    leave: number;
-    day_off: number;
+    headcountPrev: number;
     present: number;
-    marksToday: number;
-    pctOnTime: number;
-    pctLate: number;
-    pctAbsent: number;
-    pctNotStarted?: number;
+    presentPrev: number;
+    away: number;
+    awayPrev: number;
+    payroll: number;
+    payrollPrev: number;
   };
-  lists: {
-    onTime: AttRow[];
-    lateOrEarly: AttRow[];
-    absent?: AttRow[];
-    notStarted?: AttRow[];
-    dayOff?: AttRow[];
-    leave?: AttRow[];
+  attendance: {
+    month: Array<SeriesPoint & { day: number }>;
+    prev: Array<SeriesPoint & { day: number }>;
+    year: Array<SeriesPoint & { month: number }>;
   };
-  birthdays?: Birthday[];
-  devices: { online: number; total: number };
-  workflow: {
-    pendingRequests: number;
-    pendingAbsences: number;
-    openProblems: number;
+  divisions: Array<{ id: string; name: string | null; count: number }>;
+  recentEmployees: Array<{
+    id: string;
+    fullName: string;
+    position: string | null;
+    division: string | null;
+    hiredAt: string | null;
+    photoUrl: string | null;
+    status: EmployeeStatus;
+  }>;
+  metrics: {
+    avgSalary: MetricBlock;
+    staffing: { value: number | null; planned: number; occupied: number };
+    late: MetricBlock;
+    leaveDays: MetricBlock;
   };
-};
-
-type Opt = { id: string; name: string };
-
-type ViewMode = 'chart' | 'list';
-type QuickFilterId = 'all' | 'on_time' | 'late' | 'absent' | 'not_started';
-type ChipId =
-  | 'on_time'
-  | 'late'
-  | 'early_leave'
-  | 'absent'
-  | 'not_started'
-  | 'day_off'
-  | 'excused';
-
-type FilterState = {
+  calendar: Array<{
+    id: string;
   date: string;
-  divisionIds: string[];
-  positionIds: string[];
-  scheduleIds: string[];
-  gradeIds: string[];
-  locationIds: string[];
-};
-
-/** Persisted sidebar templates (real app shape). */
-type FilterTemplate = {
+    kind: 'birthday' | 'holiday' | 'absence';
+    title: string;
+    subtitle: string | null;
+    employeeId: string | null;
+  }>;
+  activity: Array<{
   id: string;
+    at: string;
+    kind: 'mark_in' | 'mark_out' | 'mark' | 'absence' | 'hire';
   name: string;
-  filters: {
-    period: string;
-    divisionIds: string[];
-    positionIds: string[];
-    scheduleIds: string[];
-    gradeIds: string[];
-    locationIds: string[];
-  };
-  createdAt: string;
+    detail: string | null;
+    photoUrl: string | null;
+    employeeId: string | null;
+  }>;
 };
 
-type ExtraKey =
-  | 'login'
-  | 'telegram'
-  | 'fingerprints'
-  | 'code'
-  | 'distance'
-  | 'accessLevel'
-  | 'workStatus'
-  | 'arrivalLocation'
-  | 'tabNumber'
-  | 'email'
-  | 'firstName'
-  | 'lastName'
-  | 'middleName'
-  | 'phone'
-  | 'inn'
-  | 'inps'
-  | 'pinfl'
-  | 'position'
-  | 'division'
-  | 'grade'
-  | 'region'
-  | 'schedule'
-  | 'manager'
-  | 'hiredAt'
-  | 'birthDate'
-  | 'gender'
-  | 'addressResidence'
-  | 'addressPostal'
-  | 'bankAccount'
-  | 'employmentType'
-  | 'site'
-  | 'fax';
+type T = (ru: string, vars?: Record<string, string | number>) => string;
 
-type GridState = {
-  fio: string;
-  statuses: string[];
-  params: Partial<Record<ExtraKey, string>>;
-  added: ExtraKey[];
+/* ================= Formatting ================= */
+
+const MONTHS: Record<Lang, string[]> = {
+  ru: ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'],
+  uz: ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'],
+};
+const MONTHS_GEN: Record<Lang, string[]> = {
+  ru: ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'],
+  uz: MONTHS.uz,
+};
+const MONTHS_SHORT: Record<Lang, string[]> = {
+  ru: ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'],
+  uz: ['Yan', 'Fev', 'Mar', 'Apr', 'May', 'Iyn', 'Iyl', 'Avg', 'Sen', 'Okt', 'Noy', 'Dek'],
 };
 
-/** Persisted grid templates (real app shape). */
-type GridTplStored = {
-  id: string;
-  name: string;
-  nameQ: string;
-  statuses: string[];
-  extras: string[];
-  extraValues: Record<string, string>;
-};
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-const FILTER_TPL_KEY = 'hrhub.dashboard.filter_templates.v1';
-const GRID_TPL_KEY = 'hrhub.dashboard.grid-filter-templates';
-const TABLE_COLS_KEY = 'hrhub.dashboard.table_columns.v1';
-const TABLE_SEARCH_KEY = 'hrhub.dashboard.table_search.v1';
-const TABLE_SORT_KEY = 'hrhub.dashboard.table_sort.v1';
-
-const EMPTY_GRID: GridState = { fio: '', statuses: [], params: {}, added: [] };
-
-const DEFAULT_SORT: SortRule[] = [{ key: 'fullName', dir: 'asc' }];
-
-const BUCKET_LEGEND: { id: Exclude<QuickFilterId, 'all'>; label: string }[] = [
-  { id: 'on_time', label: 'Вовремя' },
-  { id: 'late', label: 'Опоздали' },
-  { id: 'absent', label: 'Не пришли' },
-  { id: 'not_started', label: 'Рабочий день не начался' },
-];
-
-const STATUS_LABELS: Record<string, string> = {
-  on_time: 'Вовремя',
-  late: 'Опоздал',
-  early_leave: 'Раньше ушел',
-  absent: 'Не пришел',
-  not_started: 'Рабочий день не начался',
-  day_off: 'Выходной',
-  excused: 'Отсутствие по причине',
-  leave: 'Отсутствие по причине',
-  holiday: 'Праздник',
-  extra_off: 'Доп. выходной',
-  non_working: 'Нерабочий день',
-  no_pass: 'Нет подписки',
-  no_schedule: 'График не задан',
-  absent_request: 'Не пришел с запросом',
-};
-
-const STATUS_CHECKLIST = [
-  { id: 'not_started', label: 'Рабочий день не начался' },
-  { id: 'leave', label: 'Отсутствие по причине' },
-  { id: 'late', label: 'Опоздание' },
-  { id: 'on_time', label: 'Вовремя' },
-  { id: 'absent', label: 'Отсутствие' },
-  { id: 'day_off', label: 'Выходной' },
-  { id: 'holiday', label: 'Праздник' },
-  { id: 'extra_off', label: 'Доп. выходной' },
-  { id: 'non_working', label: 'Нерабочий день' },
-  { id: 'no_pass', label: 'Нет подписки' },
-  { id: 'no_schedule', label: 'График не задан' },
-  { id: 'absent_request', label: 'Не пришел с запросом' },
-];
-
-const EXTRA_PARAMS: {
-  key: ExtraKey;
-  label: string;
-  type: 'text' | 'number' | 'select' | 'location';
-  options?: { v: string; l: string }[];
-}[] = [
-  { key: 'login', label: EMPLOYEE_FIELD_LABELS.login, type: 'text' },
-  { key: 'telegram', label: EMPLOYEE_FIELD_LABELS.telegram, type: 'text' },
-  { key: 'fingerprints', label: EMPLOYEE_FIELD_LABELS.fingerprints, type: 'select', options: [{ v: 'yes', l: 'Есть' }, { v: 'no', l: 'Нет' }] },
-  { key: 'code', label: EMPLOYEE_FIELD_LABELS.code, type: 'text' },
-  { key: 'distance', label: EMPLOYEE_FIELD_LABELS.distanceKm, type: 'number' },
-  { key: 'accessLevel', label: EMPLOYEE_FIELD_LABELS.accessLevel, type: 'text' },
-  { key: 'workStatus', label: EMPLOYEE_FIELD_LABELS.workStatus, type: 'text' },
-  { key: 'arrivalLocation', label: EMPLOYEE_FIELD_LABELS.arrivalLocation, type: 'location' },
-  { key: 'tabNumber', label: EMPLOYEE_FIELD_LABELS.tabNumber, type: 'text' },
-  { key: 'email', label: EMPLOYEE_FIELD_LABELS.email, type: 'text' },
-  { key: 'firstName', label: EMPLOYEE_FIELD_LABELS.firstName, type: 'text' },
-  { key: 'lastName', label: EMPLOYEE_FIELD_LABELS.lastName, type: 'text' },
-  { key: 'middleName', label: EMPLOYEE_FIELD_LABELS.middleName, type: 'text' },
-  { key: 'phone', label: EMPLOYEE_FIELD_LABELS.phone, type: 'text' },
-  { key: 'inn', label: EMPLOYEE_FIELD_LABELS.inn, type: 'text' },
-  { key: 'inps', label: EMPLOYEE_FIELD_LABELS.inps, type: 'text' },
-  { key: 'pinfl', label: EMPLOYEE_FIELD_LABELS.pinfl, type: 'text' },
-  { key: 'position', label: EMPLOYEE_FIELD_LABELS.position, type: 'text' },
-  { key: 'division', label: EMPLOYEE_FIELD_LABELS.division, type: 'text' },
-  { key: 'grade', label: EMPLOYEE_FIELD_LABELS.grade, type: 'text' },
-  { key: 'region', label: EMPLOYEE_FIELD_LABELS.region, type: 'text' },
-  { key: 'schedule', label: EMPLOYEE_FIELD_LABELS.schedule, type: 'text' },
-  { key: 'manager', label: EMPLOYEE_FIELD_LABELS.manager, type: 'text' },
-  { key: 'hiredAt', label: EMPLOYEE_FIELD_LABELS.hiredAt, type: 'text' },
-  { key: 'birthDate', label: EMPLOYEE_FIELD_LABELS.birthDate, type: 'text' },
-  { key: 'gender', label: EMPLOYEE_FIELD_LABELS.gender, type: 'text' },
-  { key: 'addressResidence', label: EMPLOYEE_FIELD_LABELS.addressResidence, type: 'text' },
-  { key: 'addressPostal', label: EMPLOYEE_FIELD_LABELS.addressPostal, type: 'text' },
-  { key: 'bankAccount', label: EMPLOYEE_FIELD_LABELS.bankAccount, type: 'text' },
-  { key: 'employmentType', label: EMPLOYEE_FIELD_LABELS.employmentType, type: 'text' },
-  { key: 'site', label: EMPLOYEE_FIELD_LABELS.site, type: 'text' },
-  { key: 'fax', label: EMPLOYEE_FIELD_LABELS.fax, type: 'text' },
-];
-
-const chipClass: Record<ChipId, string> = {
-  on_time: css.chipOnTime,
-  late: css.chipLate,
-  early_leave: css.chipEarlyLeave,
-  absent: css.chipAbsent,
-  not_started: css.chipNotStarted,
-  day_off: css.chipDayOff,
-  excused: css.chipExcused,
-};
-
-/* ================= Helpers ================= */
-
-function loadJSON<T>(key: string, fallback: T): T {
-  if (typeof window === 'undefined') return fallback;
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
-  }
+function formatNumber(n: number, digits = 0) {
+  return new Intl.NumberFormat('ru-RU', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(n);
 }
 
-function saveJSON(key: string, value: unknown) {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    /* storage unavailable */
-  }
+/** Percent change; null when there is nothing to compare with. */
+function trendPct(cur: number, prev: number): number | null {
+  if (!prev) return null;
+  return ((cur - prev) / prev) * 100;
 }
 
-function loadColumns(): EmployeeFieldKey[] {
-  const raw = loadJSON<string[]>(TABLE_COLS_KEY, [...ATTENDANCE_DEFAULT_COLUMNS]);
-  if (
-    Array.isArray(raw) &&
-    raw.length === ATTENDANCE_LEGACY_DEFAULT_COLUMNS.length &&
-    raw.every((k, i) => k === ATTENDANCE_LEGACY_DEFAULT_COLUMNS[i])
-  ) {
-    return [...ATTENDANCE_DEFAULT_COLUMNS];
-  }
-  const allowed = new Set(EMPLOYEE_FIELDS.map((f) => f.key));
-  const cols = (Array.isArray(raw) ? raw : []).filter((k): k is EmployeeFieldKey =>
-    allowed.has(k as EmployeeFieldKey),
+function dayLabel(ymd: string, todayYmd: string, lang: Lang, t: T) {
+  const diff = Math.round(
+    (Date.parse(`${ymd}T00:00:00Z`) - Date.parse(`${todayYmd}T00:00:00Z`)) / 86_400_000,
   );
-  return cols.length ? cols : [...ATTENDANCE_DEFAULT_COLUMNS];
+  if (diff === 0) return t('Сегодня');
+  if (diff === 1) return t('Завтра');
+  const [, mm, dd] = ymd.split('-').map(Number);
+  return `${dd} ${MONTHS_SHORT[lang][mm - 1].toLowerCase()}`;
 }
 
-function loadSearchKeys(): EmployeeFieldKey[] {
-  const raw = loadJSON<string[]>(TABLE_SEARCH_KEY, [...ATTENDANCE_DEFAULT_SEARCH]);
-  const allowed = new Set(ATTENDANCE_SEARCH_FIELDS);
-  const keys = (Array.isArray(raw) ? raw : []).filter((k): k is EmployeeFieldKey =>
-    allowed.has(k as EmployeeFieldKey),
-  );
-  return keys.length ? keys : [...ATTENDANCE_DEFAULT_SEARCH];
-}
-
-function loadSortRules(): SortRule[] {
-  const raw = loadJSON<SortRule[]>(TABLE_SORT_KEY, DEFAULT_SORT);
-  if (!Array.isArray(raw) || !raw.length) return DEFAULT_SORT.map((r) => ({ ...r }));
-  const allowed = new Set(EMPLOYEE_FIELDS.map((f) => f.key));
-  return raw
-    .filter((r) => r && allowed.has(r.key) && (r.dir === 'asc' || r.dir === 'desc' || r.dir === 'none'))
-    .map((r) => ({ key: r.key, dir: r.dir }));
-}
-
-function todayLocalISO() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function pluralize(n: number, one: string, few: string, many: string) {
-  const abs = Math.abs(n) % 100;
-  const last = abs % 10;
-  if (abs > 10 && abs < 20) return many;
-  if (last > 1 && last < 5) return few;
-  if (last === 1) return one;
-  return many;
-}
-
-function formatRuDate(iso: string, opts?: Intl.DateTimeFormatOptions) {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Intl.DateTimeFormat(
-    'ru-RU',
-    opts ?? { day: 'numeric', month: 'long', year: 'numeric', weekday: 'short' },
-  ).format(new Date(Date.UTC(y, m - 1, d)));
-}
-
-function initialsOf(fullName: string) {
-  return fullName
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join('')
-    .toUpperCase();
-}
-
-function hueFromId(id: string) {
-  let h = 0;
-  for (let i = 0; i < id.length; i += 1) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-  return `hsl(${h % 360} 42% 42%)`;
-}
-
-function openInitialsPreview(
-  open: (slides: { src: string; caption?: string }[], index?: number) => void,
-  fullName: string,
-  employeeId: string,
-) {
-  const initials = initialsOf(fullName);
-  const color = hueFromId(employeeId);
-  open([{ src: initialsAvatarSrc(initials, color), caption: fullName }], 0);
-}
-
-function rowChips(r: AttRow): ChipId[] {
-  const chips: ChipId[] = [];
-  if (r.status === 'on_time' && !r.note) chips.push('on_time');
-  else if (r.status === 'late' || (r.status === 'on_time' && r.note)) {
-    if (r.note?.includes('Ertaroq')) chips.push('early_leave');
-    else chips.push('late');
-  } else if (r.status === 'absent') chips.push('absent');
-  else if (r.status === 'not_started') chips.push('not_started');
-  else if (r.status === 'day_off') chips.push('day_off');
-  else if (r.status === 'leave') chips.push('excused');
-  else if (r.status === 'on_time') chips.push('on_time');
-  else if (r.status === 'late') chips.push('late');
-  return chips.length ? chips : [];
-}
-
-function rowBucket(r: AttRow): Exclude<QuickFilterId, 'all'> | 'other' {
-  if (r.status === 'on_time' && !r.note) return 'on_time';
-  if (r.status === 'late' || (r.status === 'on_time' && r.note)) return 'late';
-  if (r.status === 'absent') return 'absent';
-  if (r.status === 'not_started') return 'not_started';
-  return 'other';
-}
-
-function filterStatusId(r: AttRow) {
-  if (r.status === 'on_time' && r.note) return 'late';
-  return r.status;
-}
-
-function extraField(r: AttRow, id: ExtraKey) {
-  switch (id) {
-    case 'distance':
-      return r.distanceKm != null ? String(r.distanceKm) : '';
-    case 'fingerprints':
-      return r.fingerprints ? 'yes' : 'no';
-    case 'workStatus':
-      return r.workStatus || '';
-    case 'login':
-      return r.login || '';
-    case 'telegram':
-      return r.telegram || '';
-    case 'code':
-      return r.code || '';
-    case 'accessLevel':
-      return r.accessLevel || '';
-    case 'arrivalLocation':
-      return r.arrivalLocation || '';
-    case 'tabNumber':
-      return r.tabNumber || '';
-    case 'email':
-      return r.email || '';
-    case 'firstName':
-      return r.firstName || '';
-    case 'lastName':
-      return r.lastName || '';
-    case 'middleName':
-      return r.middleName || '';
-    case 'phone':
-      return r.phone || '';
-    case 'inn':
-      return r.inn || '';
-    case 'inps':
-      return r.inps || '';
-    case 'pinfl':
-      return r.pinfl || '';
-    case 'position':
-      return r.position || '';
-    case 'division':
-      return r.division || '';
-    case 'grade':
-      return r.grade || '';
-    case 'region':
-      return r.region || '';
-    case 'schedule':
-      return r.schedule || '';
-    case 'manager':
-      return r.manager || '';
-    case 'hiredAt':
-      return r.hiredAt || '';
-    case 'birthDate':
-      return r.birthDate || '';
-    case 'gender':
-      return r.gender || '';
-    case 'addressResidence':
-      return r.addressResidence || '';
-    case 'addressPostal':
-      return r.addressPostal || '';
-    case 'bankAccount':
-      return r.bankAccount || '';
-    case 'employmentType':
-      return r.employmentType || '';
-    case 'site':
-      return r.site || '';
-    case 'fax':
-      return r.fax || '';
-    default:
-      return '';
-  }
-}
-
-function isGridActive(g: GridState) {
-  return (
-    g.fio.trim().length > 0 ||
-    g.statuses.length > 0 ||
-    Object.values(g.params).some((v) => String(v ?? '').trim().length > 0)
-  );
-}
-
-function matchesGrid(r: AttRow, g: GridState) {
-  if (g.fio.trim() && !r.fullName.toLowerCase().includes(g.fio.trim().toLowerCase())) return false;
-  if (g.statuses.length && !g.statuses.includes(filterStatusId(r))) return false;
-  for (const [key, raw] of Object.entries(g.params)) {
-    const v = String(raw ?? '').trim().toLowerCase();
-    if (!v) continue;
-    const k = key as ExtraKey;
-    if (k === 'fingerprints') {
-      const has = Boolean(r.fingerprints);
-      if (v === 'yes' && !has) return false;
-      if (v === 'no' && has) return false;
-      continue;
-    }
-    if (k === 'distance') {
-      const max = Number(v);
-      if (!Number.isFinite(max)) continue;
-      if (r.distanceKm == null || r.distanceKm > max) return false;
-      continue;
-    }
-    const field = extraField(r, k).toLowerCase();
-    if (!field.includes(v)) return false;
-  }
-  return true;
-}
-
-function formatBirthday(b: Birthday) {
-  if (b.daysUntil === 0) return 'сегодня';
-  const d = new Date(Date.UTC(2000, b.month - 1, b.day));
-  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
-}
-
-function gridToStored(name: string, g: GridState): GridTplStored {
-  return {
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    name,
-    nameQ: g.fio,
-    statuses: [...g.statuses],
-    extras: [...g.added],
-    extraValues: { ...g.params } as Record<string, string>,
-  };
-}
-
-function storedToGrid(tpl: GridTplStored): GridState {
-  return {
-    fio: tpl.nameQ || '',
-    statuses: Array.isArray(tpl.statuses) ? [...tpl.statuses] : [],
-    added: (tpl.extras || []).filter((k): k is ExtraKey =>
-      EXTRA_PARAMS.some((p) => p.key === k),
-    ),
-    params: { ...(tpl.extraValues || {}) } as Partial<Record<ExtraKey, string>>,
-  };
-}
-
-function filterToStored(name: string, f: FilterState): FilterTemplate {
-  return {
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    name,
-    filters: {
-      period: f.date,
-      divisionIds: [...f.divisionIds],
-      positionIds: [...f.positionIds],
-      scheduleIds: [...f.scheduleIds],
-      gradeIds: [...f.gradeIds],
-      locationIds: [...f.locationIds],
-    },
-    createdAt: new Date().toISOString(),
-  };
-}
-
-function storedToFilter(tpl: FilterTemplate): FilterState {
-  const f = tpl.filters;
-  return {
-    date: f.period || todayLocalISO(),
-    divisionIds: f.divisionIds ?? [],
-    positionIds: f.positionIds ?? [],
-    scheduleIds: f.scheduleIds ?? [],
-    gradeIds: f.gradeIds ?? [],
-    locationIds: f.locationIds ?? [],
-  };
-}
-
-/* ================= Icons ================= */
-
-const I = {
-  chart: (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M21.21 15.89A10 10 0 1 1 8 2.83" />
-      <path d="M22 12A10 10 0 0 0 12 2v10z" />
-    </svg>
-  ),
-  list: (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <line x1="8" x2="21" y1="6" y2="6" />
-      <line x1="8" x2="21" y1="12" y2="12" />
-      <line x1="8" x2="21" y1="18" y2="18" />
-      <line x1="3" x2="3.01" y1="6" y2="6" />
-      <line x1="3" x2="3.01" y1="12" y2="12" />
-      <line x1="3" x2="3.01" y1="18" y2="18" />
-    </svg>
-  ),
-  users: (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-      <circle cx="9" cy="7" r="4" />
-      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-    </svg>
-  ),
-  search: (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="11" cy="11" r="8" />
-      <path d="m21 21-4.3-4.3" />
-    </svg>
-  ),
-  sliders: (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <line x1="4" x2="4" y1="21" y2="14" />
-      <line x1="4" x2="4" y1="10" y2="3" />
-      <line x1="12" x2="12" y1="21" y2="12" />
-      <line x1="12" x2="12" y1="8" y2="3" />
-      <line x1="20" x2="20" y1="21" y2="16" />
-      <line x1="20" x2="20" y1="12" y2="3" />
-      <line x1="2" x2="6" y1="14" y2="14" />
-      <line x1="10" x2="14" y1="8" y2="8" />
-      <line x1="18" x2="22" y1="16" y2="16" />
-    </svg>
-  ),
-  pin: (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 17v5" />
-      <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1z" />
-    </svg>
-  ),
-  refresh: (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
-      <path d="M21 3v5h-5" />
-      <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
-      <path d="M8 16H3v5" />
-    </svg>
-  ),
-  dots: (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="1" />
-      <circle cx="12" cy="5" r="1" />
-      <circle cx="12" cy="19" r="1" />
-    </svg>
-  ),
-  chevron: (
-    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="m6 9 6 6 6-6" />
-    </svg>
-  ),
-  chevronL: (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="m15 18-6-6 6-6" />
-    </svg>
-  ),
-  chevronR: (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="m9 18 6-6-6-6" />
-    </svg>
-  ),
-  check: (
-    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M20 6 9 17l-5-5" />
-    </svg>
-  ),
-  x: (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M18 6 6 18" />
-      <path d="m6 6 12 12" />
-    </svg>
-  ),
-  cake: (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8" />
-      <path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1" />
-      <path d="M2 21h20" />
-      <path d="M7 8v3" />
-      <path d="M12 8v3" />
-      <path d="M17 8v3" />
-      <path d="M7 4h.01" />
-      <path d="M12 4h.01" />
-      <path d="M17 4h.01" />
-    </svg>
-  ),
-  inbox: (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M22 12h-6l-2 3h-4l-2-3H2" />
-      <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
-    </svg>
-  ),
-  download: (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-      <polyline points="7 10 12 15 17 10" />
-      <line x1="12" x2="12" y1="15" y2="3" />
-    </svg>
-  ),
-};
-
-/* ================= Donut ================= */
-
-function DonutChart({
-  working,
-  counts,
-}: {
-  working: number;
-  counts: { on_time: number; late: number; absent: number; not_started: number };
-}) {
-  const R = 84;
-  const SWc = 2 * Math.PI * R;
-  const segClass: Record<string, string> = {
-    on_time: css.segOnTime,
-    late: css.segLate,
-    absent: css.segAbsent,
-    not_started: css.segNotStarted,
-  };
-  let acc = 0;
-  const segments = BUCKET_LEGEND.map((b) => {
-    const ratio = working > 0 ? counts[b.id] / working : 0;
-    const len = ratio * SWc;
-    const seg = {
-      key: b.id,
-      dash: `${Math.max(len - 2, 0)} ${SWc - Math.max(len - 2, 0)}`,
-      offset: -acc * SWc,
-      cls: segClass[b.id],
-    };
-    acc += ratio;
-    return seg;
+function timeAgo(iso: string, todayYmd: string, lang: Lang, t: T) {
+  const d = new Date(iso);
+  const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent' }).format(d);
+  const hm = d.toLocaleTimeString('ru-RU', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'Asia/Tashkent',
   });
-
-  return (
-    <div
-      className={css.donutWrap}
-      role="img"
-      aria-label={`Всего по графику: ${working} ${pluralize(working, 'сотрудник', 'сотрудника', 'сотрудников')}`}
-    >
-      <svg className={css.donutSvg} width="216" height="216" viewBox="0 0 216 216">
-        <circle className={css.donutTrack} cx="108" cy="108" r={R} />
-        {segments.map((s) => (
-          <circle
-            key={s.key}
-            className={`${css.donutSeg} ${s.cls}`}
-            cx="108"
-            cy="108"
-            r={R}
-            strokeDasharray={s.dash}
-            strokeDashoffset={s.offset}
-          />
-        ))}
-      </svg>
-      <div className={css.donutCenter}>
-        <span className={css.donutTotal}>{working}</span>
-        <span className={css.donutUnit}>
-          {pluralize(working, 'сотрудник', 'сотрудника', 'сотрудников')}
-        </span>
-        <span className={css.donutCaption}>по графику</span>
-      </div>
-    </div>
+  if (ymd === todayYmd) return hm;
+  const diff = Math.round(
+    (Date.parse(`${todayYmd}T00:00:00Z`) - Date.parse(`${ymd}T00:00:00Z`)) / 86_400_000,
   );
+  if (diff === 1) return `${t('Вчера')}, ${hm}`;
+  const [, mm, dd] = ymd.split('-').map(Number);
+  return `${dd} ${MONTHS_SHORT[lang][mm - 1].toLowerCase()}`;
 }
 
-/* ================= Calendar ================= */
-
-const RU_MONTHS = [
-  'январь', 'февраль', 'март', 'апрель', 'май', 'июнь',
-  'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь',
-];
-const RU_WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-
-function Calendar({ value, onChange }: { value: string; onChange: (iso: string) => void }) {
-  const [vy, vm] = value.split('-').map(Number);
-  const [view, setView] = useState<{ y: number; m: number }>({ y: vy, m: vm });
-
+function useElementSize<E extends HTMLElement>() {
+  const ref = useRef<E | null>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
   useEffect(() => {
-    const [y2, m2] = value.split('-').map(Number);
-    setView({ y: y2, m: m2 });
-  }, [value]);
-
-  const today = todayLocalISO();
-  const [ty, tm] = today.split('-').map(Number);
-
-  const first = new Date(Date.UTC(view.y, view.m - 1, 1));
-  const lead = (first.getUTCDay() + 6) % 7;
-  const daysInMonth = new Date(Date.UTC(view.y, view.m, 0)).getUTCDate();
-
-  const cells: { iso: string; day: number; out: boolean }[] = [];
-  const prevMonthDays = new Date(Date.UTC(view.y, view.m - 1, 0)).getUTCDate();
-  for (let i = lead - 1; i >= 0; i -= 1) {
-    const dNum = prevMonthDays - i;
-    const pm = view.m === 1 ? 12 : view.m - 1;
-    const py = view.m === 1 ? view.y - 1 : view.y;
-    cells.push({
-      iso: `${py}-${String(pm).padStart(2, '0')}-${String(dNum).padStart(2, '0')}`,
-      day: dNum,
-      out: true,
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setSize((s) =>
+        Math.round(s.width) === Math.round(width) && Math.round(s.height) === Math.round(height)
+          ? s
+          : { width, height },
+      );
     });
-  }
-  for (let d = 1; d <= daysInMonth; d += 1) {
-    cells.push({
-      iso: `${view.y}-${String(view.m).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
-      day: d,
-      out: false,
-    });
-  }
-  while (cells.length % 7 !== 0) {
-    const dNum = cells.length - lead - daysInMonth + 1;
-    const nm = view.m === 12 ? 1 : view.m + 1;
-    const ny = view.m === 12 ? view.y + 1 : view.y;
-    cells.push({
-      iso: `${ny}-${String(nm).padStart(2, '0')}-${String(dNum).padStart(2, '0')}`,
-      day: dNum,
-      out: true,
-    });
-  }
-
-  return (
-    <div className={css.calendar} role="group" aria-label="Период">
-      <div className={css.calHead}>
-        <span className={css.calMonth}>
-          {RU_MONTHS[view.m - 1]} {view.y}
-        </span>
-        <div className={css.calNav}>
-          <button
-            type="button"
-            className={css.calNavBtn}
-            aria-label="Предыдущий месяц"
-            onClick={() => setView((v) => (v.m === 1 ? { y: v.y - 1, m: 12 } : { y: v.y, m: v.m - 1 }))}
-          >
-            {I.chevronL}
-          </button>
-          <button
-            type="button"
-            className={css.calNavBtn}
-            aria-label="Следующий месяц"
-            onClick={() => setView((v) => (v.m === 12 ? { y: v.y + 1, m: 1 } : { y: v.y, m: v.m + 1 }))}
-          >
-            {I.chevronR}
-          </button>
-        </div>
-      </div>
-      <div className={css.calQuick}>
-        <button type="button" className={css.calQuickBtn} onClick={() => onChange(today)}>
-          Очистить
-        </button>
-        <button type="button" className={css.calQuickBtn} onClick={() => onChange(today)}>
-          Сегодня
-        </button>
-      </div>
-      <div className={css.calGrid}>
-        {RU_WD.map((d) => (
-          <span key={d} className={css.calWd}>
-            {d}
-          </span>
-        ))}
-        {cells.map((c) => {
-          const isToday = c.iso === today && !c.out && view.y === ty && view.m === tm;
-          const isTodayCell = c.iso === today;
-          const selected = c.iso === value;
-          return (
-            <button
-              key={c.iso}
-              type="button"
-              disabled={c.out}
-              className={`${css.calDay} ${c.out ? css.calDayOut : ''} ${isToday || isTodayCell ? css.calDayToday : ''} ${
-                selected ? css.calDaySelected : ''
-              }`}
-              onClick={() => onChange(c.iso)}
-              aria-pressed={selected}
-            >
-              {c.day}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-/* ================= Multiselect ================= */
-
-function MultiSelect({
-  idKey,
-  label,
-  options,
-  selected,
-  onChange,
-  openId,
-  setOpenId,
-}: {
-  idKey: string;
-  label: string;
-  options: Opt[];
-  selected: string[];
-  onChange: (ids: string[]) => void;
-  openId: string | null;
-  setOpenId: (id: string | null) => void;
-}) {
-  const [q, setQ] = useState('');
-  const open = openId === idKey;
-  const filtered = options.filter((o) => o.name.toLowerCase().includes(q.trim().toLowerCase()));
-
-  const toggle = (id: string) => {
-    onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
-  };
-
-  return (
-    <div className={css.msWrap} data-multiselect>
-      <span className={css.tplLabel}>{label}</span>
-      <button
-        type="button"
-        className={`${css.msTrigger} ${open ? css.msTriggerOpen : ''}`}
-        onClick={() => setOpenId(open ? null : idKey)}
-        aria-expanded={open}
-      >
-        <span className={css.msTriggerLabel}>{label}</span>
-        <span className={css.msRight}>
-          {selected.length > 0 && <span className={css.msCount}>Выбрано: {selected.length}</span>}
-          {I.chevron}
-        </span>
-      </button>
-      {open && (
-        <div className={css.msPanel}>
-          <div className={css.msSearch}>
-            <input
-              autoFocus
-              className={css.msSearchInput}
-              placeholder="Поиск..."
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              aria-label={`Поиск: ${label}`}
-            />
-          </div>
-          <div className={css.msList}>
-            {filtered.length === 0 ? (
-              <div className={css.msEmpty}>Нет вариантов</div>
-            ) : (
-              filtered.map((o) => {
-                const on = selected.includes(o.id);
-                return (
-                  <button
-                    key={o.id}
-                    type="button"
-                    className={`${css.msItem} ${on ? css.msItemSelected : ''}`}
-                    onClick={() => toggle(o.id)}
-                  >
-                    <span className={`${css.msCheckbox} ${on ? css.msCheckboxOn : ''}`}>
-                      {on && I.check}
-                    </span>
-                    {o.name}
-                  </button>
-                );
-              })
-            )}
-          </div>
-          <div className={css.msFoot}>Выбрано: {selected.length}</div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function StatusChips({ chips }: { chips: ChipId[] }) {
-  if (!chips.length) return <span className={css.timeEmpty}>—</span>;
-  return (
-    <div className={css.chips}>
-      {chips.map((s) => (
-        <span key={s} className={`${css.chip} ${chipClass[s]}`} data-status={s}>
-          {STATUS_LABELS[s] ?? s}
-        </span>
-      ))}
-    </div>
-  );
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, size] as const;
 }
 
 /* ================= Page ================= */
 
 export default function DashboardPage() {
-  const photos = usePhotoLightbox();
-  const today = todayLocalISO();
-  const DEFAULT_FILTERS: FilterState = useMemo(
-    () => ({
-      date: today,
-      divisionIds: [],
-      positionIds: [],
-      scheduleIds: [],
-      gradeIds: [],
-      locationIds: [],
-    }),
-    [today],
-  );
-
-  const [applied, setApplied] = useState<FilterState>(DEFAULT_FILTERS);
-  const [pending, setPending] = useState<FilterState>(DEFAULT_FILTERS);
-
-  const [options, setOptions] = useState<{
-    divisions: Opt[];
-    positions: Opt[];
-    schedules: Opt[];
-    grades: Opt[];
-    locations: Opt[];
-  }>({ divisions: [], positions: [], schedules: [], grades: [], locations: [] });
-
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { t } = useI18n();
+  const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const [viewMode, setViewMode] = useState<ViewMode>('chart');
-  const [quickFilter, setQuickFilter] = useState<QuickFilterId>('all');
-  const [search, setSearch] = useState('');
-  const [pinned, setPinned] = useState(false);
-  const [pageSize, setPageSize] = useState(50);
-  const [page, setPage] = useState(1);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [sortOpen, setSortOpen] = useState(false);
-  const [tableSettingsOpen, setTableSettingsOpen] = useState(false);
-  const [openDrop, setOpenDrop] = useState<string | null>(null);
-  const [tableColumns, setTableColumns] = useState<EmployeeFieldKey[]>([
-    ...ATTENDANCE_DEFAULT_COLUMNS,
-  ]);
-  const [searchFields, setSearchFields] = useState<EmployeeFieldKey[]>([
-    ...ATTENDANCE_DEFAULT_SEARCH,
-  ]);
-  const [sortRules, setSortRules] = useState<SortRule[]>(() =>
-    DEFAULT_SORT.map((r) => ({ ...r })),
-  );
-  const [draftColumns, setDraftColumns] = useState<EmployeeFieldKey[]>([]);
-  const [draftSearch, setDraftSearch] = useState<EmployeeFieldKey[]>([]);
-  const [draftSort, setDraftSort] = useState<SortRule[]>([]);
-  const [confirmDefault, setConfirmDefault] = useState(false);
-
-  const [templates, setTemplates] = useState<FilterTemplate[]>([]);
-  const [tplSelected, setTplSelected] = useState('');
-
-  const [gridState, setGridState] = useState<GridState>(EMPTY_GRID);
-  const [gridApplied, setGridApplied] = useState<GridState>(EMPTY_GRID);
-  const [gridTemplates, setGridTemplates] = useState<GridTplStored[]>([]);
-  const [gridTplSelected, setGridTplSelected] = useState('');
-  const [paramsPickerOpen, setParamsPickerOpen] = useState(false);
-
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  const wantDistance =
-    tableColumns.includes('distanceKm') ||
-    sortRules.some((r) => r.key === 'distanceKm' && r.dir !== 'none') ||
-    String(gridApplied.params.distance ?? '').trim() !== '';
-  const wantDistanceRef = useRef(wantDistance);
-  wantDistanceRef.current = wantDistance;
-  const distanceRequested = useRef(false);
-
-  const fetchStats = useCallback(async (f: FilterState) => {
-    setLoading(true);
-    setError(null);
+  const load = useCallback(async () => {
     try {
-      const p = new URLSearchParams();
-      p.set('date', f.date);
-      distanceRequested.current = wantDistanceRef.current;
-      if (wantDistanceRef.current) p.set('include', 'distance');
-      if (f.divisionIds.length) p.set('divisionIds', f.divisionIds.join(','));
-      if (f.positionIds.length) p.set('positionIds', f.positionIds.join(','));
-      if (f.scheduleIds.length) p.set('scheduleIds', f.scheduleIds.join(','));
-      if (f.gradeIds.length) p.set('gradeIds', f.gradeIds.join(','));
-      if (f.locationIds.length) p.set('locationIds', f.locationIds.join(','));
-      const data = await apiFetch<Stats>(`/api/dashboard/stats?${p.toString()}`);
-      setStats(data);
+      setData(await apiFetch<Overview>('/api/dashboard/overview'));
+      setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Ошибка загрузки данных');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const fetchOptions = useCallback(async () => {
-    try {
-      const asOpt = (rows: Array<{ id: string; name?: string; label?: string; code?: string }> | null | undefined) =>
-        (rows ?? []).map((r) => ({
-          id: r.id,
-          name: (r.name || r.label || r.code || '').trim() || r.id,
-        }));
-      const [divs, poss, schs, grds, locs] = await Promise.all([
-        apiFetch<Array<{ id: string; name?: string; label?: string }>>('/api/organization/divisions'),
-        apiFetch<Array<{ id: string; name?: string; label?: string }>>('/api/organization/positions'),
-        apiFetch<Array<{ id: string; name?: string; label?: string }>>('/api/attendance/schedules'),
-        apiFetch<Array<{ id: string; name?: string; label?: string; code?: string }>>('/api/catalog/grades'),
-        apiFetch<Array<{ id: string; name?: string; label?: string }>>('/api/attendance/locations'),
-      ]);
-      setOptions({
-        divisions: asOpt(divs),
-        positions: asOpt(poss),
-        schedules: asOpt(schs),
-        grades: asOpt(grds),
-        locations: asOpt(locs),
-      });
-    } catch {
-      /* keep previous */
+      setError(e instanceof Error ? e.message : String(e));
     }
   }, []);
 
   useEffect(() => {
-    const rawTpl = loadJSON<FilterTemplate[]>(FILTER_TPL_KEY, []);
-    setTemplates(Array.isArray(rawTpl) ? rawTpl.filter((t) => t?.name && t?.filters) : []);
-    const rawGrid = loadJSON<GridTplStored[]>(GRID_TPL_KEY, []);
-    setGridTemplates(Array.isArray(rawGrid) ? rawGrid : []);
-    setTableColumns(loadColumns());
-    setSearchFields(loadSearchKeys());
-    setSortRules(loadSortRules());
-  }, []);
-
-  // Initial: options + stats in parallel; later: stats only when filters applied
-  const initialParallelDone = useRef(false);
-  useEffect(() => {
-    if (!initialParallelDone.current) {
-      initialParallelDone.current = true;
-      void Promise.all([fetchOptions(), fetchStats(applied)]);
-      return;
-    }
-    void fetchStats(applied);
-  }, [applied, fetchStats, fetchOptions]);
-
-  useEffect(() => {
-    if (wantDistance && initialParallelDone.current && !distanceRequested.current) {
-      void fetchStats(applied);
-    }
-    // Refetch only when the distance column/filter is switched on.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wantDistance]);
-
-  useEffect(() => {
-    function onDown(e: MouseEvent) {
-      const t = e.target as HTMLElement;
-      if (menuRef.current && !menuRef.current.contains(t)) setMenuOpen(false);
-      if (openDrop && !t.closest('[data-multiselect]')) setOpenDrop(null);
-    }
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [openDrop]);
-
-  useEffect(() => {
-    document.body.style.overflow =
-      modalOpen || sortOpen || tableSettingsOpen || confirmDefault ? 'hidden' : '';
-    function onKey(e: KeyboardEvent) {
-      if (e.key !== 'Escape') return;
-      if (confirmDefault) setConfirmDefault(false);
-      else if (sortOpen) setSortOpen(false);
-      else if (tableSettingsOpen) setTableSettingsOpen(false);
-      else if (modalOpen) setModalOpen(false);
-    }
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
-    };
-  }, [modalOpen, sortOpen, tableSettingsOpen, confirmDefault]);
-
-  const statusLabelFn = useCallback((status: string) => STATUS_LABELS[status] || status, []);
-
-  const a = stats?.attendance;
-  const counts = {
-    on_time: a?.on_time ?? 0,
-    late: a?.late ?? 0,
-    absent: a?.absent ?? 0,
-    not_started: a?.not_started ?? 0,
-  };
-  const working =
-    counts.on_time + counts.late + counts.absent + counts.not_started || stats?.headcount || 0;
-  const totalHead = stats?.headcount ?? working;
-
-  const allRows = useMemo(() => {
-    const onTime = stats?.lists?.onTime ?? [];
-    const late = stats?.lists?.lateOrEarly ?? [];
-    const absent = stats?.lists?.absent ?? [];
-    const notStarted = stats?.lists?.notStarted ?? [];
-    const dayOff = stats?.lists?.dayOff ?? [];
-    const leave = stats?.lists?.leave ?? [];
-    return [...onTime, ...late, ...absent, ...notStarted, ...dayOff, ...leave];
-  }, [stats]);
-
-  const filtered = useMemo(() => {
-    let arr = allRows;
-    if (quickFilter !== 'all') arr = arr.filter((r) => rowBucket(r) === quickFilter);
-    const q = search.trim().toLowerCase();
-    if (q) {
-      const qDigits = q.replace(/\D/g, '');
-      arr = arr.filter((r) => {
-        const keys = searchFields.length ? searchFields : (['fullName'] as EmployeeFieldKey[]);
-        return keys.some((k) => {
-          const value = cellValue(r, k, statusLabelFn).toLowerCase();
-          if (value.includes(q)) return true;
-          return k === 'phone' && qDigits.length >= 3 && value.replace(/\D/g, '').includes(qDigits);
-        });
-      });
-    }
-    if (isGridActive(gridApplied)) arr = arr.filter((r) => matchesGrid(r, gridApplied));
-    return applySortRules(arr, sortRules, statusLabelFn) as AttRow[];
-  }, [allRows, quickFilter, search, gridApplied, sortRules, searchFields, statusLabelFn]);
-
-  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const pageSafe = Math.min(page, pageCount);
-  const pageRows = filtered.slice((pageSafe - 1) * pageSize, pageSafe * pageSize);
-  const rangeFrom = filtered.length === 0 ? 0 : (pageSafe - 1) * pageSize + 1;
-  const rangeTo = Math.min(filtered.length, pageSafe * pageSize);
-
-  const pagerNumbers = useMemo(() => {
-    const maxBtns = 5;
-    let start = Math.max(1, pageSafe - Math.floor(maxBtns / 2));
-    const end = Math.min(pageCount, start + maxBtns - 1);
-    start = Math.max(1, end - maxBtns + 1);
-    const nums: number[] = [];
-    for (let i = start; i <= end; i += 1) nums.push(i);
-    return nums;
-  }, [pageSafe, pageCount]);
-
-  const birthdays = stats?.birthdays ?? [];
-  const photoSlides = useMemo(
-    () =>
-      filtered
-        .map((r) => ({ src: mediaSrc(r.photoUrl) || '', caption: r.fullName }))
-        .filter((s) => s.src),
-    [filtered],
-  );
-  const birthdaySlides = useMemo(
-    () =>
-      birthdays
-        .map((b) => ({ src: mediaSrc(b.photoUrl) || '', caption: b.fullName }))
-        .filter((s) => s.src),
-    [birthdays],
-  );
-
-  const setQuick = (id: QuickFilterId) => {
-    setQuickFilter((cur) => (cur === id ? 'all' : id));
-    setPage(1);
-  };
-
-  const applySidebar = () => {
-    setApplied({ ...pending });
-    setPage(1);
-  };
-
-  const resetTableFilters = () => {
-    setQuickFilter('all');
-    setSearch('');
-    setGridApplied(EMPTY_GRID);
-    setGridState(EMPTY_GRID);
-    setGridTplSelected('');
-    setPage(1);
-  };
-
-  const gridIsActive = isGridActive(gridApplied);
-
-  const exportCsv = () => {
-    const cols = tableColumns.length ? tableColumns : ATTENDANCE_DEFAULT_COLUMNS;
-    const head = cols.map((k) => EMPLOYEE_FIELD_LABELS[k]);
-    const lines = filtered.map((r) =>
-      cols
-        .map((k) => cellValue(r, k, statusLabelFn) || '—')
-        .map((cell) => `"${String(cell).replace(/"/g, '""')}"`)
-        .join(';'),
-    );
-    const csv = `\uFEFF${[head.join(';'), ...lines].join('\r\n')}`;
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const aEl = document.createElement('a');
-    aEl.href = url;
-    aEl.download = `hrhub_attendance_${applied.date}.csv`;
-    document.body.appendChild(aEl);
-    aEl.click();
-    aEl.remove();
-    URL.revokeObjectURL(url);
-  };
-
-  const openSortModal = () => {
-    const base = columnFields().map((f) => {
-      const existing = sortRules.find((r) => r.key === f.key);
-      return { key: f.key, dir: (existing?.dir ?? 'none') as SortDir };
-    });
-    // Keep active rules first in their order
-    const active = sortRules.filter((r) => r.dir !== 'none');
-    const rest = base.filter((r) => !active.some((a) => a.key === r.key));
-    setDraftSort([...active, ...rest]);
-    setSortOpen(true);
-  };
-
-  const openTableSettings = () => {
-    setDraftColumns([...tableColumns]);
-    setDraftSearch([...searchFields]);
-    setTableSettingsOpen(true);
-  };
-
-  const applySort = () => {
-    const next = draftSort.filter((r) => r.dir !== 'none');
-    const rules = next.length ? next : DEFAULT_SORT.map((r) => ({ ...r }));
-    setSortRules(rules);
-    saveJSON(TABLE_SORT_KEY, rules);
-    setSortOpen(false);
-  };
-
-  const applyTableSettings = () => {
-    const cols = draftColumns.length ? draftColumns : [...ATTENDANCE_DEFAULT_COLUMNS];
-    const search = draftSearch.length ? draftSearch : [...ATTENDANCE_DEFAULT_SEARCH];
-    setTableColumns(cols);
-    setSearchFields(search);
-    saveJSON(TABLE_COLS_KEY, cols);
-    saveJSON(TABLE_SEARCH_KEY, search);
-    setTableSettingsOpen(false);
-  };
-
-  const resetTableDefaults = () => {
-    const cols = [...ATTENDANCE_DEFAULT_COLUMNS];
-    const search = [...ATTENDANCE_DEFAULT_SEARCH];
-    const sort = DEFAULT_SORT.map((r) => ({ ...r }));
-    setTableColumns(cols);
-    setSearchFields(search);
-    setSortRules(sort);
-    setDraftColumns(cols);
-    setDraftSearch(search);
-    saveJSON(TABLE_COLS_KEY, cols);
-    saveJSON(TABLE_SEARCH_KEY, search);
-    saveJSON(TABLE_SORT_KEY, sort);
-    setConfirmDefault(false);
-  };
-
-  const visibleColumns = tableColumns.length ? tableColumns : ATTENDANCE_DEFAULT_COLUMNS;
-  const unusedColumns = columnFields().filter((f) => !draftColumns.includes(f.key));
-
-  const saveSidebarTemplate = (mode: 'new' | 'overwrite') => {
-    if (mode === 'overwrite' && tplSelected) {
-      const idx = templates.findIndex((t) => t.name === tplSelected);
-      if (idx >= 0) {
-        const next = templates.slice();
-        next[idx] = { ...next[idx], filters: filterToStored(tplSelected, pending).filters };
-        setTemplates(next);
-        saveJSON(FILTER_TPL_KEY, next);
-      }
-      return;
-    }
-    const name = window.prompt('Название шаблона', 'Мой фильтр');
-    if (!name || !name.trim()) return;
-    const item = filterToStored(name.trim(), pending);
-    const next = [item, ...templates.filter((t) => t.name.toLowerCase() !== item.name.toLowerCase())];
-    setTemplates(next);
-    saveJSON(FILTER_TPL_KEY, next);
-    setTplSelected(item.name);
-  };
-
-  const saveGridTemplate = () => {
-    const name = window.prompt('Название шаблона фильтра', 'Мой фильтр');
-    if (!name || !name.trim()) return;
-    const item = gridToStored(name.trim(), gridState);
-    const next = [item, ...gridTemplates.filter((t) => t.name.toLowerCase() !== item.name.toLowerCase())];
-    setGridTemplates(next);
-    saveJSON(GRID_TPL_KEY, next);
-    setGridTplSelected(item.name);
-  };
-
-  const dateLabel = formatRuDate(applied.date);
+    void load();
+    const id = window.setInterval(() => void load(), 60_000);
+    return () => window.clearInterval(id);
+  }, [load]);
 
   return (
-    <div className={css.page}>
-      <div className={css.pageHead}>
-        <div>
-          <h1 className={css.h1}>Статистика посещений сотрудников</h1>
-          <p className={css.dateLine}>
-            <span className={css.dateLineStrong}>{dateLabel}</span>
-            <span className={css.dateDot}>·</span>
-            статистика посещений
-          </p>
+    <div className={css.root}>
+      {error && !data && (
+        <div className={css.error} role="alert">
+          <i className="fas fa-exclamation-triangle" aria-hidden />
+          <span>{t('Не удалось загрузить данные')}: {error}</span>
+          <button type="button" onClick={() => void load()}>
+            {t('Повторить')}
+          </button>
         </div>
-        <div className={css.pageHeadRight}>
-          <div className={css.sectionLegend} aria-hidden="true">
-            <span className={`${css.legendChip} ${css.legendChip1}`}>
-              <span className={css.legendChipNum}>1</span>
-              Диаграмма
-            </span>
-            <span className={`${css.legendChip} ${css.legendChip2}`}>
-              <span className={css.legendChipNum}>2</span>
-              Таблица
-            </span>
-            <span className={`${css.legendChip} ${css.legendChip3}`}>
-              <span className={css.legendChipNum}>3</span>
-              Фильтры
-            </span>
-          </div>
-          <div className={css.viewSwitch} role="tablist" aria-label="Режим отображения">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'chart'}
-              className={`${css.viewBtn} ${viewMode === 'chart' ? css.viewBtnActive : ''}`}
-              onClick={() => setViewMode('chart')}
-            >
-              {I.chart}
-              Диаграмма
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'list'}
-              className={`${css.viewBtn} ${viewMode === 'list' ? css.viewBtnActive : ''}`}
-              onClick={() => setViewMode('list')}
-            >
-              {I.list}
-              Список
-            </button>
-          </div>
+      )}
+      <div className={css.main}>
+        <KpiRow data={data} />
+        <div className={`${css.row} ${css.rowCharts}`}>
+          <AttendanceChart data={data} />
+          <DivisionChart data={data} />
+        </div>
+        <div className={`${css.row} ${css.rowTables}`}>
+          <RecentEmployees data={data} />
+          <WorkforceMetrics data={data} />
         </div>
       </div>
+      <aside className={css.side}>
+        <QuickActions />
+        <CalendarPanel data={data} />
+        <RecentActivity data={data} />
+      </aside>
+    </div>
+  );
+}
 
-      <div className={css.layout}>
-        <div className={css.mainCol}>
-          <div className={css.viewArea} key={viewMode}>
-            {viewMode === 'chart' ? (
-              <section className={`${css.card} ${css.chartCard}`} aria-label="Статистика посещаемости">
-                <div className={css.sectionHead}>
-                  <div className={css.sectionHeadLeft}>
-                    <span className={`${css.sectionIcon} ${css.sectionIconChart}`}>{I.chart}</span>
-                    <div>
-                      <h2 className={css.sectionTitle}>
-                        Посещаемость за день
-                        <span className={`${css.sectionBadge} ${css.sectionBadge1}`}>01</span>
-                      </h2>
-                      <p className={css.sectionSub}>Распределение статусов по выбранной выборке</p>
-                    </div>
-                  </div>
-                  <div className={css.livePill}>
-                    <span className={css.liveDot} aria-hidden="true" />
-                    данные Face ID
-                  </div>
-                </div>
-                <div className={css.chartBody}>
-                  <DonutChart working={working} counts={counts} />
-                  <ul className={css.legend}>
-                    {BUCKET_LEGEND.map((b) => {
-                      const n = counts[b.id];
-                      const pct = working > 0 ? Math.round((n / working) * 100) : 0;
-                      const dotCls =
-                        b.id === 'on_time'
-                          ? css.dotOnTime
-                          : b.id === 'late'
-                            ? css.dotLate
-                            : b.id === 'absent'
-                              ? css.dotAbsent
-                              : css.dotNotStarted;
-                      const barCls =
-                        b.id === 'on_time'
-                          ? css.barOnTime
-                          : b.id === 'late'
-                            ? css.barLate
-                            : b.id === 'absent'
-                              ? css.barAbsent
-                              : css.barNotStarted;
-                      return (
-                        <li key={b.id}>
-                          <button
-                            type="button"
-                            className={`${css.legendItem} ${quickFilter === b.id ? css.legendItemActive : ''}`}
-                            onClick={() => setQuick(b.id)}
-                            aria-pressed={quickFilter === b.id}
-                          >
-                            <div className={css.legendRow}>
-                              <span className={`${css.legendDot} ${dotCls}`} aria-hidden="true" />
-                              <span className={css.legendLabel}>{b.label}</span>
-                              <span className={css.legendCount}>{n}</span>
-                              <span className={css.legendPct}>{pct}%</span>
-                            </div>
-                            <div className={css.legendBarTrack}>
-                              <span className={`${css.legendBar} ${barCls}`} style={{ width: `${pct}%` }} />
-                            </div>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-                <p className={css.chartHint}>
-                  Нажмите на категорию, чтобы отфильтровать таблицу ниже. Повторное нажатие сбрасывает
-                  фильтр.
-                </p>
-              </section>
-            ) : (
-              <div className={css.badgeRow} aria-label="Фильтры по статусу">
-                <button
-                  type="button"
-                  className={`${css.badge} ${quickFilter === 'all' ? css.badgeAllActive : ''}`}
-                  onClick={() => {
-                    setQuickFilter('all');
-                    setPage(1);
-                  }}
-                  aria-pressed={quickFilter === 'all'}
-                >
-                  <span>Все</span>
-                  <span className={css.badgeCount}>{totalHead}</span>
-                </button>
-                {(
-                  [
-                    { id: 'on_time' as const, label: 'Вовремя', cls: css.badgeOnTimeActive, n: counts.on_time },
-                    { id: 'late' as const, label: 'Опоздал', cls: css.badgeLateActive, n: counts.late },
-                    { id: 'absent' as const, label: 'Не пришел', cls: css.badgeAbsentActive, n: counts.absent },
-                    {
-                      id: 'not_started' as const,
-                      label: 'Рабочий день не начался',
-                      cls: css.badgeNotStartedActive,
-                      n: counts.not_started,
-                    },
-                  ] as const
-                ).map((b) => (
-                  <button
-                    key={b.id}
-                    type="button"
-                    className={`${css.badge} ${quickFilter === b.id ? b.cls : ''}`}
-                    onClick={() => setQuick(b.id)}
-                    aria-pressed={quickFilter === b.id}
-                  >
-                    <span>{b.label}</span>
-                    <span className={css.badgeCount}>{b.n}</span>
-                  </button>
-                ))}
-              </div>
-            )}
+/* ================= Shared bits ================= */
+
+function CardHeader({ icon, title, action }: { icon?: string; title: string; action?: ReactNode }) {
+  return (
+    <div className={css.cardHead}>
+      <div className={css.cardHeadTitle}>
+        {icon && <i className={`fas ${icon} ${css.cardIcon}`} aria-hidden />}
+        <h2 className={css.cardTitle}>{title}</h2>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+function PillLink({ href, children, label }: { href: string; children: ReactNode; label?: string }) {
+  return (
+    <Link href={href} className={css.pill} aria-label={label}>
+      {children}
+      <span className={css.pillArrow}>
+        <i className="fas fa-arrow-right" aria-hidden />
+      </span>
+    </Link>
+  );
+}
+
+function Trend({ value, invert = false, signed = true }: { value: number | null; invert?: boolean; signed?: boolean }) {
+  if (value == null || !Number.isFinite(value)) return <span className={css.trendNone}>—</span>;
+  const up = value >= 0;
+  const good = up !== invert;
+  const num = formatNumber(Math.abs(value), Math.abs(value) < 10 ? 1 : 0);
+  return (
+    <span className={good ? css.trendOk : css.trendBad}>
+      <span aria-hidden>{up ? '↑' : '↓'}</span> {signed ? `${up ? '+' : '-'}${num}%` : `${num}%`}
+    </span>
+  );
+}
+
+function hueFromText(text: string) {
+  let h = 0;
+  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) % 360;
+  return h;
+}
+
+function Avatar({ src, name, size }: { src: string | null; name: string; size: number }) {
+  const [failed, setFailed] = useState(false);
+  const url = src && !failed ? mediaSrc(src) : null;
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join('');
+  if (url) {
+  return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={url}
+        alt=""
+        width={size}
+        height={size}
+        className={css.avatar}
+        style={{ width: size, height: size }}
+        onError={() => setFailed(true)}
+      />
+    );
+  }
+  return (
+    <span
+      className={css.avatarInitials}
+      style={{
+        width: size,
+        height: size,
+        fontSize: Math.round(size * 0.38),
+        background: `hsl(${hueFromText(name)} 62% 48%)`,
+      }}
+      aria-hidden
+    >
+      {initials || '?'}
+    </span>
+  );
+}
+
+/* ================= KPI ================= */
+
+function KpiRow({ data }: { data: Overview | null }) {
+  const { t } = useI18n();
+  const k = data?.kpi;
+  const millions = (n: number) => `${formatNumber(n / 1e6, 1)} ${t('млн')}`;
+  return (
+    <div className={css.kpiRow}>
+      <KpiCard
+        icon="fa-users"
+        tone="blue"
+        label={t('Всего сотрудников')}
+        value={k ? formatNumber(k.headcount) : '—'}
+        trend={k ? trendPct(k.headcount, k.headcountPrev) : null}
+        compare={k ? `${t('Прошлый месяц')}: ${formatNumber(k.headcountPrev)}` : ''}
+      />
+      <KpiCard
+        icon="fa-clock"
+        tone="blue"
+        label={t('Сегодня на работе')}
+        value={
+          k ? (
+            <>
+              {formatNumber(k.present)}
+              <span className={css.kpiValueSub}> / {formatNumber(k.headcount)}</span>
+            </>
+          ) : (
+            '—'
+          )
+        }
+        trend={k && k.headcount ? (k.present / k.headcount) * 100 : null}
+        signed={false}
+        compare={k ? `${t('Вчера')}: ${formatNumber(k.presentPrev)}` : ''}
+      />
+      <KpiCard
+        icon="fa-calendar-check"
+        tone="mint"
+        label={t('Отпуска и отсутствия')}
+        value={k ? formatNumber(k.away) : '—'}
+        trend={k ? trendPct(k.away, k.awayPrev) : null}
+        invert
+        compare={k ? `${t('Месяц назад')}: ${formatNumber(k.awayPrev)}` : ''}
+      />
+      <KpiCard
+        icon="fa-wallet"
+        tone="blue"
+        label={t('Фонд оплаты труда')}
+        value={
+          k ? (
+            <>
+              <span className={css.kpiMoney}>{formatNumber(k.payroll)}</span>
+              <span className={css.kpiCurrency}>{t('сум')}</span>
+            </>
+          ) : (
+            '—'
+          )
+        }
+        trend={k ? trendPct(k.payroll, k.payrollPrev) : null}
+        compare={k ? `${t('Прошлый месяц')}: ${millions(k.payrollPrev)}` : ''}
+        compareTitle={k ? `${t('Прошлый месяц')}: ${formatNumber(k.payrollPrev)} ${t('сум')}` : undefined}
+      />
+    </div>
+  );
+}
+
+function KpiCard({
+  icon,
+  tone,
+  label,
+  value,
+  trend,
+  signed = true,
+  invert = false,
+  compare,
+  compareTitle,
+}: {
+  icon: string;
+  tone: 'blue' | 'mint';
+  label: string;
+  value: ReactNode;
+  trend: number | null;
+  signed?: boolean;
+  invert?: boolean;
+  compare: string;
+  compareTitle?: string;
+}) {
+  return (
+    <article className={`${css.card} ${css.kpi}`}>
+      <span className={`${css.iconTile} ${tone === 'mint' ? css.toneMint : css.toneBlue}`}>
+        <i className={`fas ${icon}`} aria-hidden />
+        </span>
+      <div className={css.kpiBody}>
+        <div className={css.kpiLabel}>{label}</div>
+        <div className={css.kpiValue}>{value}</div>
+        <div className={css.kpiTrend}>
+          <Trend value={trend} invert={invert} signed={signed} />
+      </div>
+        <div className={css.kpiCompare} title={compareTitle ?? compare}>
+          {compare || '\u00a0'}
+    </div>
+      </div>
+    </article>
+  );
+}
+
+/* ================= Attendance area chart ================= */
+
+type Period = 'month' | 'prev' | 'year';
+
+const C_PRESENT = '#1768FF';
+const C_ABSENT = '#27C6B5';
+
+function niceMax(v: number) {
+  if (v <= 5) return 5;
+  const step = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const k of [1, 2, 2.5, 5, 10]) {
+    if (k * step >= v) return k * step;
+  }
+  return 10 * step;
+}
+
+/** Monotone cubic curve (same shape as recharts `type="monotone"`): never overshoots the data. */
+function monotonePath(pts: Array<[number, number]>) {
+  const n = pts.length;
+  if (!n) return '';
+  if (n === 1) return `M${pts[0][0]},${pts[0][1]}`;
+  const slopes = pts.slice(1).map((p, i) => (p[1] - pts[i][1]) / (p[0] - pts[i][0] || 1));
+  const tangents = pts.map((_, i) => {
+    if (i === 0) return slopes[0];
+    if (i === n - 1) return slopes[n - 2];
+    const a = slopes[i - 1];
+    const b = slopes[i];
+    return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+  });
+  let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const [x0, y0] = pts[i];
+    const [x1, y1] = pts[i + 1];
+    const dx = (x1 - x0) / 3;
+    d +=
+      ` C${(x0 + dx).toFixed(1)},${(y0 + tangents[i] * dx).toFixed(1)}` +
+      ` ${(x1 - dx).toFixed(1)},${(y1 - tangents[i + 1] * dx).toFixed(1)}` +
+      ` ${x1.toFixed(1)},${y1.toFixed(1)}`;
+  }
+  return d;
+}
+
+type ChartPoint = SeriesPoint & { slot: number; label: string; heading: string };
+
+function AttendanceChart({ data }: { data: Overview | null }) {
+  const { t, lang } = useI18n();
+  const [period, setPeriod] = useState<Period>('month');
+  const [boxRef, box] = useElementSize<HTMLDivElement>();
+  const [hover, setHover] = useState<number | null>(null);
+  const gid = `att${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+
+  /** Every slot of the period (days or months) plus the ones that actually have marks. */
+  const { slots, points } = useMemo(() => {
+    if (!data) return { slots: [] as string[], points: [] as ChartPoint[] };
+    const [y, m, d] = data.date.split('-').map(Number);
+    if (period === 'year') {
+      const all = Array.from({ length: 12 }, (_, i) => MONTHS_SHORT[lang][i]);
+      const pts = data.attendance.year
+        .filter((p) => p.month <= m && p.present + p.absent > 0)
+        .map((p) => ({
+          ...p,
+          slot: p.month - 1,
+          label: all[p.month - 1],
+          heading: `${capitalize(MONTHS[lang][p.month - 1])} ${y} · ${t('в среднем за день')}`,
+        }));
+      return { slots: all, points: pts };
+    }
+    const src = period === 'month' ? data.attendance.month : data.attendance.prev;
+    const monthIdx = period === 'month' ? m - 1 : (m + 10) % 12;
+    const pts = src
+      .filter((p) => (period !== 'month' || p.day <= d) && p.present + p.absent > 0)
+      .map((p) => ({
+        ...p,
+        slot: p.day - 1,
+        label: String(p.day),
+        heading: `${p.day} ${MONTHS_GEN[lang][monthIdx]}`,
+      }));
+    return { slots: src.map((p) => String(p.day)), points: pts };
+  }, [data, period, lang, t]);
+
+  useEffect(() => setHover(null), [period]);
+
+  const W = box.width;
+  const H = box.height;
+  const padL = 34;
+  const padR = 8;
+  const padT = 10;
+  const padB = 24;
+  const innerW = Math.max(0, W - padL - padR);
+  const innerH = Math.max(0, H - padT - padB);
+  const max = niceMax(Math.max(1, ...points.map((p) => Math.max(p.present, p.absent))));
+  const ticks = Array.from({ length: 6 }, (_, i) => (max / 5) * i);
+  const xAt = (slot: number) =>
+    padL + 6 + (slots.length > 1 ? (slot / (slots.length - 1)) * (innerW - 12) : innerW / 2);
+  const yAt = (v: number) => padT + innerH - (v / max) * innerH;
+
+  const presentPts = points.map((p) => [xAt(p.slot), yAt(p.present)] as [number, number]);
+  const absentPts = points.map((p) => [xAt(p.slot), yAt(p.absent)] as [number, number]);
+  const presentLine = monotonePath(presentPts);
+  const absentLine = monotonePath(absentPts);
+  const baseY = padT + innerH;
+  const presentArea =
+    presentPts.length > 1
+      ? `${presentLine} L${presentPts[presentPts.length - 1][0]},${baseY} L${presentPts[0][0]},${baseY} Z`
+      : '';
+
+  const xTicks = useMemo(() => {
+    if (period === 'year') return slots.map((_, i) => i);
+    const days = [1, 5, 10, 15, 20, 25, slots.length];
+    return [...new Set(days.filter((d) => d <= slots.length).map((d) => d - 1))];
+  }, [period, slots]);
+
+  const onMove = (e: MouseEvent<SVGSVGElement>) => {
+    if (!points.length) return;
+    const x = e.clientX - e.currentTarget.getBoundingClientRect().left;
+    let best = 0;
+    for (let i = 1; i < points.length; i++) {
+      if (Math.abs(xAt(points[i].slot) - x) < Math.abs(xAt(points[best].slot) - x)) best = i;
+    }
+    setHover(best);
+  };
+
+  const hp = hover != null ? points[hover] ?? null : null;
+  const hx = hp ? xAt(hp.slot) : 0;
+  const tipLeft = hp ? (hx + 160 > W ? Math.max(0, hx - 152) : hx + 12) : 0;
+
+  return (
+    <article className={`${css.card} ${css.attCard}`}>
+      <CardHeader
+        icon="fa-calendar-alt"
+        title={t('Статистика посещаемости')}
+        action={
+          <label className={css.select}>
+            <span className={css.srOnly}>{t('Период')}</span>
+            <select value={period} onChange={(e) => setPeriod(e.target.value as Period)}>
+              <option value="month">{t('Текущий месяц')}</option>
+              <option value="prev">{t('Прошлый месяц')}</option>
+              <option value="year">{t('Текущий год')}</option>
+            </select>
+            <i className="fas fa-chevron-down" aria-hidden />
+          </label>
+        }
+      />
+      <div className={css.legend}>
+        <LegendDot color={C_PRESENT} label={t('Пришли')} />
+        <LegendDot color={C_ABSENT} label={t('Отсутствуют')} />
           </div>
+      <div ref={boxRef} className={css.chartBox}>
+        {W > 0 && H > 0 && (
+          <svg
+            width={W}
+            height={H}
+            className={css.chartSvg}
+            onMouseMove={onMove}
+            onMouseLeave={() => setHover(null)}
+            role="img"
+            aria-label={t('Статистика посещаемости')}
+          >
+            <defs>
+              <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={C_PRESENT} stopOpacity={0.24} />
+                <stop offset="100%" stopColor={C_PRESENT} stopOpacity={0.01} />
+              </linearGradient>
+            </defs>
+            {ticks.map((v) => (
+              <g key={v}>
+                <line x1={padL} x2={W - padR} y1={yAt(v)} y2={yAt(v)} className={css.gridLine} />
+                <text x={padL - 6} y={yAt(v)} className={css.axisText} textAnchor="end" dominantBaseline="middle">
+                  {formatNumber(v)}
+                </text>
+              </g>
+            ))}
+            {xTicks.map((i) => (
+              <text key={i} x={xAt(i)} y={H - 6} className={css.axisText} textAnchor="middle">
+                {slots[i]}
+              </text>
+            ))}
+            <g key={`${period}-${points.length}`} className={css.series}>
+              {presentArea && <path d={presentArea} fill={`url(#${gid})`} />}
+              <path
+                d={presentLine}
+                fill="none"
+                stroke={C_PRESENT}
+                strokeWidth={2}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+              <path
+                d={absentLine}
+                fill="none"
+                stroke={C_ABSENT}
+                strokeWidth={2}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+            </g>
+            {points.length === 1 && (
+              <>
+                <circle cx={presentPts[0][0]} cy={presentPts[0][1]} r={4} fill={C_PRESENT} className={css.dot} />
+                <circle cx={absentPts[0][0]} cy={absentPts[0][1]} r={4} fill={C_ABSENT} className={css.dot} />
+              </>
+            )}
+            {hp && (
+              <g>
+                <line x1={hx} x2={hx} y1={padT} y2={baseY} className={css.cursorLine} />
+                <circle cx={hx} cy={yAt(hp.present)} r={4} fill={C_PRESENT} className={css.dot} />
+                <circle cx={hx} cy={yAt(hp.absent)} r={4} fill={C_ABSENT} className={css.dot} />
+              </g>
+            )}
+          </svg>
+        )}
+        {data && !points.length && <div className={css.chartEmpty}>{t('Нет отметок за период')}</div>}
+        {hp && (
+          <div className={css.tooltip} style={{ left: tipLeft, top: 4 }}>
+            <div className={css.tooltipHead}>{hp.heading}</div>
+            <TooltipRow color={C_PRESENT} label={t('Пришли')} value={hp.present} />
+            <TooltipRow color={C_ABSENT} label={t('Отсутствуют')} value={hp.absent} />
+        </div>
+      )}
+    </div>
+    </article>
+  );
+}
 
-          <section className={`${css.card} ${css.tableCard}`} aria-label="Таблица посещений">
-            <div className={`${css.sectionHead} ${css.sectionHeadTable}`}>
-              <div className={css.sectionHeadLeft}>
-                <span className={`${css.sectionIcon} ${css.sectionIconTable}`}>{I.users}</span>
-                <div>
-                  <h2 className={css.sectionTitle}>
-                    Сотрудники · отметки
-                    <span className={`${css.sectionBadge} ${css.sectionBadge2}`}>02</span>
-                  </h2>
-                  <p className={css.sectionSub}>Приход, уход и состояние за выбранную дату</p>
-                </div>
-              </div>
-              <div className={css.countPill}>
-                <span className={css.countPillDot} aria-hidden="true" />
-                всего строк: <strong>{filtered.length}</strong>
-              </div>
-            </div>
-            <div className={css.toolbar}>
-              <div className={css.searchWrap}>
-                <span className={css.searchIcon}>{I.search}</span>
-                <input
-                  className={css.searchInput}
-                  placeholder="Поиск по ФИО…"
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPage(1);
-                  }}
-                  aria-label="Поиск по таблице"
+function LegendDot({ color, label }: { color: string; label: string }) {
+  return (
+    <span className={css.legendItem}>
+      <span className={css.legendDot} style={{ background: color }} aria-hidden />
+      {label}
+        </span>
+  );
+}
+
+function TooltipRow({ color, label, value }: { color: string; label: string; value: number }) {
+  return (
+    <div className={css.tooltipRow}>
+      <span>
+        <span className={css.legendDot} style={{ background: color }} aria-hidden />
+        {label}
+      </span>
+      <b>{formatNumber(value)}</b>
+    </div>
+  );
+}
+
+/* ================= Division donut ================= */
+
+const DIVISION_COLORS = ['#3B82F6', '#27C6B5', '#12B89B', '#1768FF', '#60A5FA', '#1D4ED8'];
+const DIVISION_OTHER_COLOR = '#C4B5FD';
+
+function arcPath(cx: number, cy: number, rO: number, rI: number, a0: number, a1: number) {
+  const pt = (r: number, a: number) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  const large = a1 - a0 > Math.PI ? 1 : 0;
+  const [x0, y0] = pt(rO, a0);
+  const [x1, y1] = pt(rO, a1);
+  const [x2, y2] = pt(rI, a1);
+  const [x3, y3] = pt(rI, a0);
+  return `M${x0},${y0} A${rO},${rO} 0 ${large} 1 ${x1},${y1} L${x2},${y2} A${rI},${rI} 0 ${large} 0 ${x3},${y3} Z`;
+}
+
+function DivisionChart({ data }: { data: Overview | null }) {
+  const { t } = useI18n();
+  const router = useRouter();
+  const [active, setActive] = useState<number | null>(null);
+  const items = useMemo(
+    () =>
+      (data?.divisions ?? []).map((d, i) => ({
+        ...d,
+        label: d.id === 'other' ? t('Прочие') : d.name ?? t('Без подразделения'),
+        color: d.id === 'other' ? DIVISION_OTHER_COLOR : DIVISION_COLORS[i % DIVISION_COLORS.length],
+      })),
+    [data, t],
+  );
+  const [bodyRef, body] = useElementSize<HTMLDivElement>();
+  const total = items.reduce((s, d) => s + d.count, 0);
+  const size =
+    body.height > 0
+      ? Math.round(Math.max(140, Math.min(body.height - 8, 232, body.width * 0.5)))
+      : 168;
+  const outer = size / 2 - 2;
+  const inner = Math.round(outer * 0.64);
+  const current = active == null ? null : items[active];
+
+  let angle = -Math.PI / 2;
+  const gap = items.length > 1 ? 0.012 : 0;
+  const arcs = items.map((d) => {
+    const sweep = total ? (d.count / total) * Math.PI * 2 : 0;
+    const a0 = angle + gap;
+    const a1 = angle + sweep - gap;
+    angle += sweep;
+    return sweep >= Math.PI * 2 - 1e-6
+      ? null
+      : arcPath(size / 2, size / 2, outer, inner, a0, Math.max(a0, a1));
+  });
+
+  return (
+    <article className={`${css.card} ${css.divCard}`}>
+      <CardHeader title={t('Сотрудники по подразделениям')} />
+      <div ref={bodyRef} className={css.divBody}>
+        <div className={css.donut} style={{ width: size, height: size }}>
+          <svg width={size} height={size} aria-hidden>
+            {!total && (
+              <circle cx={size / 2} cy={size / 2} r={(outer + inner) / 2} className={css.donutEmpty} strokeWidth={outer - inner} />
+            )}
+            {items.map((d, i) =>
+              arcs[i] == null ? (
+                <circle
+                  key={d.id}
+                  cx={size / 2}
+                  cy={size / 2}
+                  r={(outer + inner) / 2}
+                  fill="none"
+                  stroke={d.color}
+                  strokeWidth={outer - inner}
                 />
-              </div>
-              <div className={css.toolbarSpacer} />
-              <div className={css.toolCluster}>
-                <button type="button" className={css.toolBtn} onClick={() => setModalOpen(true)}>
-                  {I.sliders}
-                  Фильтр
-                  {gridIsActive && <span className={css.toolBtnDot} aria-hidden="true" />}
-                </button>
+              ) : (
+                <path
+                  key={d.id}
+                  d={arcs[i]!}
+                  fill={d.color}
+                  fillOpacity={active == null || active === i ? 1 : 0.35}
+                  className={css.donutArc}
+                  onMouseEnter={() => setActive(i)}
+                  onMouseLeave={() => setActive(null)}
+                />
+              ),
+            )}
+          </svg>
+          <div className={css.donutCenter}>
+            <div className={css.donutValue}>{formatNumber(current ? current.count : total)}</div>
+            <div className={css.donutCaption}>{current ? current.label : t('всего сотрудников')}</div>
+          </div>
+                </div>
+        <ul className={css.divList} aria-label={t('Подразделения')}>
+          {items.map((d, i) => (
+            <li key={d.id}>
                 <button
                   type="button"
-                  className={`${css.toolBtn} ${pinned ? css.toolBtnActive : ''}`}
-                  onClick={() => setPinned((v) => !v)}
-                  aria-pressed={pinned}
-                  title="Закрепить шапку таблицы"
-                >
-                  {I.pin}
-                  Закрепить
+                className={`${css.divItem} ${active === i ? css.divItemActive : ''}`}
+                onMouseEnter={() => setActive(i)}
+                onMouseLeave={() => setActive(null)}
+                onFocus={() => setActive(i)}
+                onBlur={() => setActive(null)}
+                onClick={() => router.push('/divisions')}
+              >
+                <span className={css.divName}>
+                  <span className={css.legendDot} style={{ background: d.color }} aria-hidden />
+                  <span title={d.label}>{d.label}</span>
+                </span>
+                <span className={css.divCount}>{formatNumber(d.count)}</span>
+                <span className={css.divPct}>{formatNumber(total ? (d.count / total) * 100 : 0, 1)}%</span>
                 </button>
-                <select
-                  className={css.pageSizeSelect}
-                  value={pageSize}
-                  onChange={(e) => {
-                    setPageSize(Number(e.target.value));
-                    setPage(1);
-                  }}
-                  aria-label="Строк на странице"
-                >
-                  {[10, 20, 50, 100].map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-                <div className={css.pager} aria-label="Пагинация">
-                  <button
-                    type="button"
-                    className={css.pagerBtn}
-                    disabled={pageSafe <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    aria-label="Предыдущая страница"
-                  >
-                    ‹
-                  </button>
-                  {pagerNumbers.map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      className={`${css.pagerBtn} ${n === pageSafe ? css.pagerBtnActive : ''}`}
-                      onClick={() => setPage(n)}
-                      aria-current={n === pageSafe ? 'page' : undefined}
-                    >
-                      {n}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    className={css.pagerBtn}
-                    disabled={pageSafe >= pageCount}
-                    onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
-                    aria-label="Следующая страница"
-                  >
-                    ›
-                  </button>
+            </li>
+          ))}
+          {data && !items.length && <li className={css.empty}>{t('Нет данных')}</li>}
+        </ul>
                 </div>
-                <button
-                  type="button"
-                  className={`${css.toolBtn} ${loading ? css.refreshSpin : ''}`}
-                  onClick={() => fetchStats(applied)}
-                  title="Обновить данные"
-                >
-                  {I.refresh}
-                  Обновить
-                </button>
-                <div className={css.menuAnchor} ref={menuRef}>
-                  <button
-                    type="button"
-                    className={`${css.toolBtn} ${css.toolBtnIconOnly}`}
-                    onClick={() => setMenuOpen((v) => !v)}
-                    aria-expanded={menuOpen}
-                    aria-label="Меню"
-                  >
-                    {I.dots}
-                  </button>
-                  {menuOpen && (
-                    <div className={css.menuPanel} role="menu">
-                      <button
-                        type="button"
-                        className={css.menuItem}
-                        onClick={() => {
-                          setMenuOpen(false);
-                          openSortModal();
-                        }}
-                      >
-                        Сортировка
-                      </button>
-                      <button
-                        type="button"
-                        className={css.menuItem}
-                        onClick={() => {
-                          setMenuOpen(false);
-                          openTableSettings();
-                        }}
-                      >
-                        Настройка таблицы
-                      </button>
-                      <button
-                        type="button"
-                        className={css.menuItem}
-                        onClick={() => {
-                          setMenuOpen(false);
-                          exportCsv();
-                        }}
-                      >
-                        {I.download}
-                        Скачать в Excel
-                      </button>
-                      <button
-                        type="button"
-                        className={css.menuItem}
-                        onClick={() => {
-                          setMenuOpen(false);
-                          fetchStats(applied);
-                        }}
-                      >
-                        {I.refresh}
-                        Обновить данные
-                      </button>
-                      <button
-                        type="button"
-                        className={css.menuItem}
-                        onClick={() => {
-                          setMenuOpen(false);
-                          resetTableFilters();
-                        }}
-                      >
-                        {I.x}
-                        Сбросить фильтры таблицы
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
+    </article>
+  );
+}
 
-            {error && <div className={css.errorBanner}>{error}</div>}
+/* ================= Recent employees ================= */
 
-            {loading ? (
-              <div className={css.loadingOverlay}>
-                <span className={css.spinner} aria-hidden="true" />
-                Загрузка статистики посещений…
-              </div>
-            ) : filtered.length === 0 ? (
-              <div className={css.emptyState}>
-                <div className={css.emptyIcon}>{I.inbox}</div>
-                <div className={css.emptyText}>
-                  Нет данных за{' '}
-                  {formatRuDate(applied.date, { day: 'numeric', month: 'long', year: 'numeric' })}
-                </div>
-                <div className={css.emptySub}>
-                  Измените дату в фильтре справа или сбросьте фильтры таблицы
-                </div>
-              </div>
-            ) : (
-              <div className={`${css.tableScroll} ${pinned ? css.tableScrollPinned : ''}`}>
+function RecentEmployees({ data }: { data: Overview | null }) {
+  const { t } = useI18n();
+  const router = useRouter();
+  const rows = data?.recentEmployees ?? [];
+  const statusLabel: Record<EmployeeStatus, string> = {
+    active: t('Работает'),
+    leave: t('В отпуске'),
+    new: t('Новый'),
+  };
+  const open = (id: string) => router.push(`/employees/${id}`);
+
+  return (
+    <article className={`${css.card} ${css.empCard}`}>
+      <CardHeader
+        icon="fa-users"
+        title={t('Последние сотрудники')}
+        action={
+          <Link href="/employees" className={css.textLink}>
+            {t('Все сотрудники')} <i className="fas fa-arrow-right" aria-hidden />
+          </Link>
+        }
+      />
+      <div className={css.tableWrap}>
                 <table className={css.table}>
+          <colgroup>
+            <col style={{ width: '7%' }} />
+            <col style={{ width: '32%' }} />
+            <col style={{ width: '25%' }} />
+            <col style={{ width: '17%' }} />
+            <col style={{ width: '19%' }} />
+          </colgroup>
                   <thead>
                     <tr>
-                      {visibleColumns.map((key) => (
-                        <th key={key} className={css.tableTh}>
-                          {EMPLOYEE_FIELD_LABELS[key]}
-                        </th>
-                      ))}
+              <th scope="col">#</th>
+              <th scope="col">{t('Ф.И.О.')}</th>
+              <th scope="col">{t('Должность')}</th>
+              <th scope="col">{t('Подразделение')}</th>
+              <th scope="col">{t('Статус')}</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {pageRows.map((emp) => {
-                      const src = mediaSrc(emp.photoUrl);
-                      const idx = src ? photoSlides.findIndex((s) => s.src === src) : -1;
-                      const chips = rowChips(emp);
-                      const bucket = rowBucket(emp);
-                      return (
-                        <tr key={emp.employeeId} className={css.tableRow}>
-                          {visibleColumns.map((key) => {
-                            if (key === 'fullName') {
-                              return (
-                                <td key={key} className={css.tableTd}>
-                                  <div className={css.nameCell}>
-                                    {src ? (
-                                      <PhotoThumb
-                                        className={css.avatarImg}
-                                        src={src}
-                                        alt={emp.fullName}
-                                        lightbox={photos}
-                                        slides={photoSlides}
-                                        index={idx < 0 ? 0 : idx}
-                                        fallback={
-                                          <button
-                                            type="button"
-                                            className={css.avatarBtn}
-                                            style={{ background: hueFromId(emp.employeeId) }}
-                                            aria-label={`Фото: ${emp.fullName}`}
-                                            onClick={(e) => {
-                                              e.stopPropagation();
-                                              openInitialsPreview(
-                                                photos.open,
-                                                emp.fullName,
-                                                emp.employeeId,
-                                              );
-                                            }}
-                                          >
-                                            {initialsOf(emp.fullName)}
-                                          </button>
-                                        }
-                                      />
-                                    ) : (
-                                      <button
-                                        type="button"
-                                        className={css.avatarBtn}
-                                        style={{ background: hueFromId(emp.employeeId) }}
-                                        aria-label={`Фото: ${emp.fullName}`}
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          openInitialsPreview(
-                                            photos.open,
-                                            emp.fullName,
-                                            emp.employeeId,
-                                          );
-                                        }}
-                                      >
-                                        {initialsOf(emp.fullName)}
-                                      </button>
-                                    )}
-                                    <div className={css.nameMain}>
-                                      <Link
-                                        href={`/employees/${emp.employeeId}`}
-                                        className={css.nameLink}
-                                      >
-                                        {emp.fullName}
-                                      </Link>
-                                      {emp.position ? (
-                                        <span className={css.nameSub}>{emp.position}</span>
-                                      ) : null}
-                                    </div>
-                                  </div>
-                                </td>
-                              );
-                            }
-                            if (key === 'dayState') {
-                              return (
-                                <td key={key} className={css.tableTd}>
-                                  <StatusChips chips={chips} />
-                                </td>
-                              );
-                            }
-                            if (key === 'arrival') {
-                              return (
-                                <td key={key} className={`${css.tableTd} ${css.timeCell}`}>
-                                  {emp.firstIn ? (
-                                    <span className={bucket === 'late' ? css.timeLate : css.timeOk}>
-                                      {emp.firstIn}
+            {rows.map((e, i) => (
+              <tr
+                key={e.id}
+                tabIndex={0}
+                aria-label={`${t('Открыть карточку')}: ${e.fullName}`}
+                onClick={() => open(e.id)}
+                onKeyDown={(ev) => {
+                  if (ev.key === 'Enter' || ev.key === ' ') {
+                    ev.preventDefault();
+                    open(e.id);
+                  }
+                }}
+              >
+                <td className={css.cellNum}>{i + 1}</td>
+                <td>
+                  <span className={css.nameCell}>
+                    <Avatar src={e.photoUrl} name={e.fullName} size={24} />
+                    <span className={css.nameText} title={e.fullName}>
+                      {e.fullName}
                                     </span>
-                                  ) : (
-                                    <span className={css.timeEmpty}>—</span>
-                                  )}
-                                </td>
-                              );
-                            }
-                            if (key === 'departure') {
-                              return (
-                                <td key={key} className={`${css.tableTd} ${css.timeCell}`}>
-                                  {emp.lastOut ? (
-                                    <span
-                                      className={
-                                        chips.includes('early_leave') ? css.timeLate : css.timeOk
-                                      }
-                                    >
-                                      {emp.lastOut}
                                     </span>
-                                  ) : (
-                                    <span className={css.timeEmpty}>—</span>
-                                  )}
                                 </td>
-                              );
-                            }
-                            if (key === 'tabNumber') {
-                              return (
-                                <td key={key} className={`${css.tableTd} ${css.tabCell}`}>
-                                  {emp.tabNumber || '—'}
+                <td className={css.cellMuted} title={e.position ?? ''}>
+                  {e.position ?? '—'}
                                 </td>
-                              );
-                            }
-                            if (
-                              key === 'lateMinutes' ||
-                              key === 'earlyLeaveMinutes' ||
-                              key === 'overtime'
-                            ) {
-                              const v =
-                                key === 'lateMinutes'
-                                  ? emp.lateMin
-                                  : key === 'earlyLeaveMinutes'
-                                    ? emp.earlyLeaveMin
-                                    : emp.overtimeMin;
-                              const tone =
-                                !v ? css.timeEmpty : key === 'overtime' ? css.timeOk : css.timeLate;
-                              return (
-                                <td key={key} className={`${css.tableTd} ${css.timeCell}`}>
-                                  <span className={tone}>
-                                    {v == null ? '—' : v === 0 ? '0' : formatMinutes(v)}
-                                  </span>
+                <td className={css.cellMuted} title={e.division ?? ''}>
+                  {e.division ?? '—'}
                                 </td>
-                              );
-                            }
-                            if (key === 'workedTime') {
-                              return (
-                                <td key={key} className={`${css.tableTd} ${css.timeCell}`}>
-                                  {emp.workedMin == null ? (
-                                    <span className={css.timeEmpty}>—</span>
-                                  ) : (
-                                    <span className={css.timeOk}>
-                                      {formatMinutes(emp.workedMin)}
-                                      {emp.onSite ? (
-                                        <span className={css.onSiteTag}>на работе</span>
-                                      ) : null}
-                                    </span>
-                                  )}
+                <td>
+                  <span className={`${css.badge} ${css[`badge_${e.status}`]}`}>{statusLabel[e.status]}</span>
                                 </td>
-                              );
-                            }
-                            const val = cellValue(emp, key, statusLabelFn);
-                            return (
-                              <td key={key} className={css.tableTd}>
-                                {val || '—'}
+              </tr>
+            ))}
+            {data && !rows.length && (
+              <tr>
+                <td colSpan={5} className={css.empty}>
+                  {t('Нет данных')}
                               </td>
-                            );
-                          })}
                         </tr>
-                      );
-                    })}
+            )}
                   </tbody>
                 </table>
               </div>
-            )}
+    </article>
+  );
+}
 
-            <div className={css.tableFooter}>
-              <span>
-                Показано {rangeFrom}–{rangeTo} из {filtered.length}
-              </span>
-              <span>
-                Режим: {viewMode === 'chart' ? 'Круговая диаграмма' : 'Список'} · Период:{' '}
-                {applied.date}
-              </span>
-            </div>
-          </section>
-        </div>
+/* ================= Workforce metrics ================= */
 
-        <div className={`${css.sidebarCol} ${collapsed ? css.sidebarColCollapsed : ''}`}>
-          {collapsed ? (
-            <div className={css.rail}>
-              <button type="button" className={css.railBtn} onClick={() => setCollapsed(false)}>
-                ‹ Показать фильтр
-              </button>
-            </div>
-          ) : (
-            <>
-              <section className={css.filterCard} aria-label="Фильтр статистики">
-                <div className={css.cardHead}>
-                  <div className={css.sectionHeadLeft}>
-                    <span className={`${css.sectionIcon} ${css.sectionIconFilter}`}>{I.sliders}</span>
-                    <div>
-                      <h2 className={css.cardTitle}>
-                        Фильтры
-                        <span className={`${css.sectionBadge} ${css.sectionBadge3}`}>03</span>
-                      </h2>
-                      <p className={css.sectionSub}>настройте выборку данных</p>
-                    </div>
+function WorkforceMetrics({ data }: { data: Overview | null }) {
+  const { t, lang } = useI18n();
+  const mx = data?.metrics;
+  const periodLabel = useMemo(() => {
+    if (!data) return '';
+    const [y, m] = data.date.split('-').map(Number);
+    return `${capitalize(MONTHS[lang][m - 1])} ${y}`;
+  }, [data, lang]);
+
+  return (
+    <article className={`${css.card} ${css.metricsCard}`}>
+      <CardHeader title={t('Ключевые показатели')} action={periodLabel ? <span className={css.chip}>{periodLabel}</span> : null} />
+      <div className={css.metricsGrid}>
+        <MiniMetric
+          icon="fa-wallet"
+          tone="mint"
+          label={t('Средняя заработная плата')}
+          value={mx ? (mx.avgSalary.value ? `${formatNumber(mx.avgSalary.value)} ${t('сум')}` : '—') : '—'}
+          trend={mx ? trendPct(mx.avgSalary.value, mx.avgSalary.prev) : null}
+          caption={t('к прошлому месяцу')}
+          history={mx?.avgSalary.history ?? []}
+        />
+        <MiniMetric
+          icon="fa-user-check"
+          tone="blue"
+          label={t('Укомплектованность')}
+          value={mx?.staffing.value != null ? `${formatNumber(mx.staffing.value, 1)}%` : '—'}
+          trend={null}
+          caption={
+            mx && mx.staffing.planned
+              ? t('{occupied} из {planned} штатных единиц', {
+                  occupied: formatNumber(mx.staffing.occupied),
+                  planned: formatNumber(mx.staffing.planned),
+                })
+              : t('от штатного расписания')
+          }
+          history={[]}
+          progress={mx?.staffing.value ?? null}
+        />
+        <MiniMetric
+          icon="fa-stopwatch"
+          tone="blue"
+          label={t('Опоздания')}
+          value={mx ? formatNumber(mx.late.value) : '—'}
+          trend={mx ? trendPct(mx.late.value, mx.late.prev) : null}
+          invert
+          caption={t('случаев за месяц')}
+          history={mx?.late.history ?? []}
+        />
+        <MiniMetric
+          icon="fa-umbrella-beach"
+          tone="blue"
+          label={t('Дни отсутствия')}
+          value={mx ? formatNumber(mx.leaveDays.value) : '—'}
+          trend={mx ? trendPct(mx.leaveDays.value, mx.leaveDays.prev) : null}
+          invert
+          caption={t('отпуск, больничный, командировка')}
+          history={mx?.leaveDays.history ?? []}
+        />
                   </div>
-                  <button type="button" className={css.collapseBtn} onClick={() => setCollapsed(true)}>
-                    Скрыть ›
-                  </button>
-                </div>
-                <div className={css.filterBody}>
-                  <div>
-                    <label className={css.tplLabel} htmlFor="sidebarTemplate">
-                      Шаблон
-                    </label>
-                    <select
-                      id="sidebarTemplate"
-                      className={css.tplSelect}
-                      value={tplSelected}
-                      onChange={(e) => {
-                        const name = e.target.value;
-                        setTplSelected(name);
-                        const tpl = templates.find((t) => t.name === name);
-                        if (tpl) setPending(storedToFilter(tpl));
-                      }}
-                    >
-                      {templates.length === 0 ? (
-                        <option value="">Нет сохранённых</option>
-                      ) : (
-                        <>
-                          <option value="">— Выберите шаблон —</option>
-                          {templates.map((t) => (
-                            <option key={t.id || t.name} value={t.name}>
-                              {t.name}
-                            </option>
-                          ))}
-                        </>
-                      )}
-                    </select>
-                    <div className={css.tplBtnRow}>
-                      <button
-                        type="button"
-                        className={css.ghostBtnSm}
-                        onClick={() => saveSidebarTemplate('new')}
-                      >
-                        Новый
-                      </button>
-                      <button
-                        type="button"
-                        className={css.ghostBtnSm}
-                        disabled={!tplSelected}
-                        onClick={() => saveSidebarTemplate('overwrite')}
-                      >
-                        Сохранить
-                      </button>
-                      <button
-                        type="button"
-                        className={css.ghostBtnSm}
-                        onClick={() => setPending({ ...applied })}
-                      >
-                        Отменить
-                      </button>
-                    </div>
-                  </div>
+    </article>
+  );
+}
 
-                  <button
-                    type="button"
-                    className={css.syncBtn}
-                    onClick={() => fetchOptions()}
-                    title="Обновить справочники фильтров"
-                  >
-                    {I.refresh}
-                    Обновить
-                  </button>
-
-                  <div className={css.filterFieldBlock}>
-                    <div className={css.filterSectionLabel}>Период</div>
-                    <Calendar
-                      value={pending.date}
-                      onChange={(iso) => setPending((p) => ({ ...p, date: iso }))}
-                    />
-                  </div>
-
-                  <MultiSelect
-                    idKey="divisionIds"
-                    label="Подразделения"
-                    options={options.divisions}
-                    selected={pending.divisionIds}
-                    onChange={(ids) => setPending((p) => ({ ...p, divisionIds: ids }))}
-                    openId={openDrop}
-                    setOpenId={setOpenDrop}
-                  />
-                  <MultiSelect
-                    idKey="positionIds"
-                    label="Должности"
-                    options={options.positions}
-                    selected={pending.positionIds}
-                    onChange={(ids) => setPending((p) => ({ ...p, positionIds: ids }))}
-                    openId={openDrop}
-                    setOpenId={setOpenDrop}
-                  />
-                  <MultiSelect
-                    idKey="scheduleIds"
-                    label="Рабочие графики"
-                    options={options.schedules}
-                    selected={pending.scheduleIds}
-                    onChange={(ids) => setPending((p) => ({ ...p, scheduleIds: ids }))}
-                    openId={openDrop}
-                    setOpenId={setOpenDrop}
-                  />
-                  <MultiSelect
-                    idKey="gradeIds"
-                    label="Разряды"
-                    options={options.grades}
-                    selected={pending.gradeIds}
-                    onChange={(ids) => setPending((p) => ({ ...p, gradeIds: ids }))}
-                    openId={openDrop}
-                    setOpenId={setOpenDrop}
-                  />
-                  <MultiSelect
-                    idKey="locationIds"
-                    label="Локации"
-                    options={options.locations}
-                    selected={pending.locationIds}
-                    onChange={(ids) => setPending((p) => ({ ...p, locationIds: ids }))}
-                    openId={openDrop}
-                    setOpenId={setOpenDrop}
-                  />
-
-                  <div className={css.filterFieldBlock}>
-                    <button type="button" className={css.applyBtn} onClick={applySidebar}>
-                      {I.refresh}
-                      Обновить
-                    </button>
-                    <p className={css.applyNote}>Фильтры применяются по нажатию «Обновить»</p>
-                  </div>
-                </div>
-              </section>
-
-              <section className={css.filterCard} aria-label="Дни рождения" id="birthdays">
-                <div className={css.cardHead}>
-                  <h2 className={css.cardTitle}>Дни рождения</h2>
-                </div>
-                {birthdays.length === 0 ? (
-                  <div className={css.birthEmpty}>
-                    <div className={css.birthEmptyIcon}>{I.cake}</div>
-                    <div className={css.birthEmptyText}>
-                      Здесь Вы будете видеть дни рождения коллег
-                    </div>
-                  </div>
-                ) : (
-                  <ul className={css.birthList}>
-                    {birthdays.map((b) => {
-                      const src = mediaSrc(b.photoUrl);
-                      const idx = src ? birthdaySlides.findIndex((s) => s.src === src) : -1;
+function MiniMetric({
+  icon,
+  tone,
+  label,
+  value,
+  trend,
+  invert = false,
+  caption,
+  history,
+  progress,
+}: {
+  icon: string;
+  tone: 'blue' | 'mint';
+  label: string;
+  value: string;
+  trend: number | null;
+  invert?: boolean;
+  caption: string;
+  history: number[];
+  progress?: number | null;
+}) {
+  const good = trend == null || trend >= 0 !== invert;
                       return (
-                        <li key={b.employeeId} className={css.birthRow}>
-                          {src ? (
-                            <PhotoThumb
-                              className={css.birthAvatarImg}
-                              src={src}
-                              alt={b.fullName}
-                              lightbox={photos}
-                              slides={birthdaySlides}
-                              index={idx < 0 ? 0 : idx}
-                              fallback={
-                                <button
-                                  type="button"
-                                  className={css.birthAvatar}
-                                  style={{ background: hueFromId(b.employeeId) }}
-                                  aria-label={`Фото: ${b.fullName}`}
-                                  onClick={() =>
-                                    openInitialsPreview(
-                                      photos.open,
-                                      b.fullName,
-                                      b.employeeId,
-                                    )
-                                  }
-                                >
-                                  {initialsOf(b.fullName)}
-                                </button>
-                              }
-                            />
-                          ) : (
-                            <button
-                              type="button"
-                              className={css.birthAvatar}
-                              style={{ background: hueFromId(b.employeeId) }}
-                              aria-label={`Фото: ${b.fullName}`}
-                              onClick={() =>
-                                openInitialsPreview(photos.open, b.fullName, b.employeeId)
-                              }
-                            >
-                              {initialsOf(b.fullName)}
-                            </button>
-                          )}
-                          <span className={css.birthMain}>
-                            <Link href={`/employees/${b.employeeId}`} className={css.birthName}>
-                              {b.fullName}
-                            </Link>
-                            <span className={css.birthPos}>{b.position ?? '—'}</span>
+    <div className={css.mini}>
+      <div className={css.miniHead}>
+        <span className={`${css.iconTileSm} ${tone === 'mint' ? css.toneMint : css.toneBlue}`}>
+          <i className={`fas ${icon}`} aria-hidden />
                           </span>
-                          <span
-                            className={`${css.birthDate} ${b.daysUntil === 0 ? css.birthDateToday : ''}`}
-                          >
-                            {formatBirthday(b)}
+        <span className={css.miniLabel} title={label}>
+          {label}
                           </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </section>
-            </>
-          )}
         </div>
+      <div className={css.miniValueRow}>
+        <span className={css.miniValue}>{value}</span>
+        {trend != null && <Trend value={trend} invert={invert} />}
       </div>
-
-      {modalOpen && (
-        <div
-          className={css.overlay}
-          onMouseDown={(e) => e.target === e.currentTarget && setModalOpen(false)}
-        >
-          <div className={css.modal} role="dialog" aria-modal="true" aria-label="Фильтр таблицы">
-            <div className={css.modalHead}>
-              <h2 className={css.modalTitle}>Фильтр</h2>
-              <button
-                type="button"
-                className={css.modalClose}
-                onClick={() => setModalOpen(false)}
-                aria-label="Закрыть"
-              >
-                {I.x}
-              </button>
+      <div className={css.miniCaption} title={caption}>
+        {caption}
             </div>
-
-            <div className={css.modalBody}>
-              <div className={css.modalTplRow}>
-                <div className={css.modalTplGrow}>
-                  <label className={css.mFieldLabel} htmlFor="gridTemplate">
-                    Шаблон
-                  </label>
-                  <select
-                    id="gridTemplate"
-                    className={css.mSelect}
-                    value={gridTplSelected}
-                    onChange={(e) => {
-                      const name = e.target.value;
-                      setGridTplSelected(name);
-                      const tpl = gridTemplates.find((t) => t.name === name);
-                      if (tpl) setGridState(storedToGrid(tpl));
-                    }}
-                  >
-                    <option value="">По умолчанию</option>
-                    {gridTemplates.map((t) => (
-                      <option key={t.id || t.name} value={t.name}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </select>
+      <div className={css.miniChart}>
+        {progress != null ? (
+          <div className={css.progress}>
+            <span style={{ width: `${Math.max(0, Math.min(100, progress))}%` }} />
                 </div>
-                <button
-                  type="button"
-                  className={css.ghostBtnSm}
-                  style={{ flex: '0 0 auto', padding: '0 12px', height: 36 }}
-                  onClick={saveGridTemplate}
-                >
-                  Новый шаблон
-                </button>
-                <button
-                  type="button"
-                  className={css.ghostBtnSm}
-                  style={{ flex: '0 0 auto', padding: '0 12px', height: 36 }}
-                  onClick={() => {
-                    setGridState(EMPTY_GRID);
-                    setGridTplSelected('');
-                  }}
-                >
-                  По умолчанию
-                </button>
+        ) : history.length > 1 && history.some((v) => v > 0) ? (
+          <Sparkline data={history} color={good ? '#12B89B' : '#F25C63'} />
+        ) : null}
               </div>
+                </div>
+  );
+}
 
-              <button
-                type="button"
-                className={css.linkBtn}
-                onClick={() => setParamsPickerOpen((v) => !v)}
-                aria-expanded={paramsPickerOpen}
-              >
-                Добавить параметры +
-              </button>
+function Sparkline({ data, color }: { data: number[]; color: string }) {
+  const gid = `spark${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const min = Math.min(...data);
+  const max = Math.max(...data);
+  const span = max - min || 1;
+  const line = data
+    .map((v, i) => `${((i / (data.length - 1)) * 100).toFixed(2)},${(90 - ((v - min) / span) * 78).toFixed(2)}`)
+    .join(' ');
+  return (
+    <svg className={css.spark} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+      <defs>
+        <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity="0.18" />
+          <stop offset="100%" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <polygon points={`0,100 ${line} 100,100`} fill={`url(#${gid})`} />
+      <polyline
+        points={line}
+        fill="none"
+        stroke={color}
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  );
+}
 
-              {paramsPickerOpen && (
-                <div className={css.paramsPicker}>
-                  {EXTRA_PARAMS.map((p) => (
-                    <label key={p.key} className={css.checkRow}>
-                      <input
-                        type="checkbox"
-                        checked={gridState.added.includes(p.key)}
-                        onChange={(e) => {
-                          const on = e.target.checked;
-                          setGridState((g) => {
-                            const added = on
-                              ? [...g.added, p.key]
-                              : g.added.filter((k) => k !== p.key);
-                            const params = { ...g.params };
-                            if (!on) delete params[p.key];
-                            return { ...g, added, params };
-                          });
-                        }}
-                      />
-                      {p.label}
-                    </label>
+/* ================= Right column ================= */
+
+const QUICK_ACTIONS = [
+  { label: 'Новый сотрудник', icon: 'fa-user-plus', href: '/employees/new' },
+  { label: 'Посещаемость', icon: 'fa-clock', href: '/attendance' },
+  { label: 'Отпуск', icon: 'fa-calendar-check', href: '/catalog/absences' },
+  { label: 'Зарплата', icon: 'fa-wallet', href: '/payroll' },
+  { label: 'Отчёт', icon: 'fa-chart-bar', href: '/reports' },
+  { label: 'Интеграция', icon: 'fa-link', href: '/catalog/devices' },
+];
+
+function QuickActions() {
+  const { t } = useI18n();
+  return (
+    <section className={`${css.card} ${css.qaCard}`}>
+      <h2 className={css.cardTitle}>{t('Быстрые действия')}</h2>
+      <div className={css.qaGrid}>
+        {QUICK_ACTIONS.map((a) => (
+          <Link key={a.href} href={a.href} className={css.qaTile}>
+            <i className={`fas ${a.icon}`} aria-hidden />
+            <span>{t(a.label)}</span>
+          </Link>
                   ))}
                 </div>
-              )}
+    </section>
+  );
+}
 
-              <div>
-                <label className={css.mFieldLabel} htmlFor="fio">
-                  ФИО
-                </label>
-                <input
-                  id="fio"
-                  className={css.mInput}
-                  placeholder="Фамилия, имя или отчество"
-                  value={gridState.fio}
-                  onChange={(e) => setGridState((g) => ({ ...g, fio: e.target.value }))}
-                />
-              </div>
+const CAL_COLORS = { holiday: '#F25C63', birthday: '#7C6BFF', absence: '#1768F5' } as const;
+const CAL_ICONS = { holiday: 'fa-flag', birthday: 'fa-birthday-cake', absence: 'fa-plane-departure' } as const;
 
-              <div className={css.mSection}>
-                <p className={css.mSectionTitle}>Состояние</p>
-                <div className={css.statusGrid}>
-                  {STATUS_CHECKLIST.map((s) => (
-                    <label key={s.id} className={css.checkRow} htmlFor={s.id}>
-                      <input
-                        type="checkbox"
-                        id={s.id}
-                        checked={gridState.statuses.includes(s.id)}
-                        onChange={(e) => {
-                          const on = e.target.checked;
-                          setGridState((g) => ({
-                            ...g,
-                            statuses: on
-                              ? [...g.statuses, s.id]
-                              : g.statuses.filter((x) => x !== s.id),
-                          }));
-                        }}
-                      />
-                      {s.label}
-                    </label>
-                  ))}
-                </div>
-              </div>
+function CalendarPanel({ data }: { data: Overview | null }) {
+  const { t, lang } = useI18n();
+  const today = data?.date ?? '';
+  const dateLabel = useMemo(() => {
+    if (!today) return '';
+    const [, m, d] = today.split('-').map(Number);
+    return `${d} ${MONTHS_GEN[lang][m - 1]}`;
+  }, [today, lang]);
+  const events = (data?.calendar ?? []).slice(0, 4);
+  const kindLabel = { holiday: t('Праздник'), birthday: t('День рождения'), absence: '' };
 
-              {gridState.added.length > 0 && (
-                <div className={css.mSection}>
-                  <p className={css.mSectionTitle}>Дополнительные параметры</p>
-                  <div className={css.extraGrid}>
-                    {gridState.added.map((key) => {
-                      const def = EXTRA_PARAMS.find((p) => p.key === key)!;
-                      const value = gridState.params[key] ?? '';
                       return (
-                        <div key={key}>
-                          <label className={css.mFieldLabel} htmlFor={key}>
-                            {def.label}
-                          </label>
-                          {def.type === 'select' || def.type === 'location' ? (
-                            <select
-                              id={key}
-                              className={css.mSelect}
-                              value={value}
-                              onChange={(e) =>
-                                setGridState((g) => ({
-                                  ...g,
-                                  params: { ...g.params, [key]: e.target.value },
-                                }))
-                              }
-                            >
-                              <option value="">Любой</option>
-                              {(def.type === 'location'
-                                ? options.locations.map((l) => ({ v: l.name, l: l.name }))
-                                : (def.options ?? [])
-                              ).map((o) => (
-                                <option key={o.v} value={o.v}>
-                                  {o.l}
-                                </option>
-                              ))}
-                            </select>
-                          ) : (
-                            <input
-                              id={key}
-                              className={css.mInput}
-                              type={def.type === 'number' ? 'number' : 'text'}
-                              min={def.type === 'number' ? 0 : undefined}
-                              placeholder={def.label}
-                              value={value}
-                              onChange={(e) =>
-                                setGridState((g) => ({
-                                  ...g,
-                                  params: { ...g.params, [key]: e.target.value },
-                                }))
-                              }
-                            />
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
+    <section className={`${css.card} ${css.calCard}`}>
+      <CardHeader
+        icon="fa-calendar-alt"
+        title={t('Календарь')}
+        action={
+          <PillLink href="/catalog/production-calendars" label={t('Все события')}>
+            {t('Все')}
+          </PillLink>
+        }
+      />
+      {dateLabel && (
+        <div className={css.calToday}>
+          {t('Сегодня')}, {dateLabel}
                 </div>
               )}
-            </div>
-
-            <div className={css.modalFoot}>
-              <button
-                type="button"
-                className={css.showAllBtn}
-                onClick={() => {
-                  setGridState(EMPTY_GRID);
-                  setGridApplied(EMPTY_GRID);
-                  setGridTplSelected('');
-                  setPage(1);
-                  setModalOpen(false);
-                }}
-              >
-                Показать все
-              </button>
-              <button
-                type="button"
-                className={css.applyPrimary}
-                onClick={() => {
-                  setGridApplied({ ...gridState });
-                  setPage(1);
-                  setModalOpen(false);
-                }}
-              >
-                Применить
-              </button>
-            </div>
-          </div>
+      <ol className={css.timeline}>
+        {events.length > 0 && <span aria-hidden className={css.timelineRail} />}
+        {events.map((ev) => (
+          <li key={ev.id} className={css.timelineItem}>
+            <time className={css.timelineTime}>{dayLabel(ev.date, today, lang, t)}</time>
+            <span className={css.timelineDotWrap}>
+              <span className={css.timelineDot} style={{ background: CAL_COLORS[ev.kind] }} />
+            </span>
+            <div className={css.timelineBody}>
+              {ev.employeeId ? (
+                <Link href={`/employees/${ev.employeeId}`} className={css.timelineTitle} title={ev.title}>
+                  {ev.title}
+                </Link>
+              ) : (
+                <div className={css.timelineTitle} title={ev.title}>
+                  {ev.title}
         </div>
       )}
-
-      {sortOpen && (
-        <div className={css.overlay} onClick={() => setSortOpen(false)}>
-          <div
-            className={`${css.modal} ${css.modalWide}`}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Сортировка"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className={css.modalHead}>
-              <h2 className={css.modalTitle}>Сортировка</h2>
-              <div className={css.modalHeadActions}>
-                <button
-                  type="button"
-                  className={css.ghostBtnSm}
-                  onClick={() => {
-                    setDraftSort(
-                      columnFields().map((f) => ({
-                        key: f.key,
-                        dir: (f.key === 'fullName' ? 'asc' : 'none') as SortDir,
-                      })),
-                    );
-                  }}
-                >
-                  По умолчанию
-                </button>
-                <button
-                  type="button"
-                  className={css.modalClose}
-                  onClick={() => setSortOpen(false)}
-                  aria-label="Закрыть"
-                >
-                  {I.x}
-                </button>
+              <div className={css.timelineSub}>
+                <i className={`fas ${CAL_ICONS[ev.kind]}`} aria-hidden />{' '}
+                {[kindLabel[ev.kind], ev.subtitle].filter(Boolean).join(' · ')}
               </div>
             </div>
-            <div className={css.modalBody}>
-              <ul className={css.sortList}>
-                {draftSort.map((rule, idx) => (
-                  <li key={rule.key} className={css.sortRow}>
-                    <span className={css.sortLabel}>{EMPLOYEE_FIELD_LABELS[rule.key]}</span>
-                    <select
-                      className={css.mSelect}
-                      value={rule.dir}
-                      onChange={(e) => {
-                        const dir = e.target.value as SortDir;
-                        setDraftSort((rows) =>
-                          rows.map((r, i) => (i === idx ? { ...r, dir } : r)),
-                        );
-                      }}
-                    >
-                      <option value="none">нет действий</option>
-                      <option value="asc">по возрастанию</option>
-                      <option value="desc">по убыванию</option>
-                    </select>
-                    <span className={css.sortHandle} aria-hidden="true">
-                      ⋮⋮
-                    </span>
                   </li>
                 ))}
-              </ul>
-            </div>
-            <div className={css.modalFoot}>
-              <button type="button" className={css.showAllBtn} onClick={() => setSortOpen(false)}>
-                Отменить
-              </button>
-              <button type="button" className={css.applyPrimary} onClick={applySort}>
-                Применить
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+        {data && !events.length && <li className={css.empty}>{t('Ближайших событий нет')}</li>}
+      </ol>
+    </section>
+  );
+}
 
-      {tableSettingsOpen && (
-        <div className={css.overlay} onClick={() => setTableSettingsOpen(false)}>
-          <div
-            className={`${css.modal} ${css.modalWide}`}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Настройка таблицы"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className={css.modalHead}>
-              <h2 className={css.modalTitle}>Настройка таблицы: Статистика посещений сотрудников</h2>
-              <button
-                type="button"
-                className={css.modalClose}
-                onClick={() => setTableSettingsOpen(false)}
-                aria-label="Закрыть"
-              >
-                {I.x}
-              </button>
-            </div>
-            <div className={css.modalBody}>
-              <div className={css.settingsActions}>
-                <button type="button" className={css.applyPrimary} onClick={applyTableSettings}>
-                  Сохранить
-                </button>
-                <button
-                  type="button"
-                  className={css.ghostBtnSm}
-                  onClick={() => setConfirmDefault(true)}
-                >
-                  По умолчанию
-                </button>
-                <button
-                  type="button"
-                  className={css.ghostBtnSm}
-                  onClick={() => setTableSettingsOpen(false)}
-                >
-                  Закрыть
-                </button>
-              </div>
+const ACTIVITY_ICON: Record<Overview['activity'][number]['kind'], string> = {
+  mark_in: 'fa-sign-in-alt',
+  mark_out: 'fa-sign-out-alt',
+  mark: 'fa-fingerprint',
+  absence: 'fa-calendar-plus',
+  hire: 'fa-user-plus',
+};
 
-              <h3 className={css.settingsSectionTitle}>Настройка полей</h3>
-              <div className={css.fieldChips}>
-                {draftColumns.map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className={`${css.fieldChip} ${css.fieldChipActive}`}
-                    onClick={() =>
-                      setDraftColumns((cols) => cols.filter((k) => k !== key))
-                    }
-                    title="Убрать из таблицы"
-                  >
-                    {EMPLOYEE_FIELD_LABELS[key]}
-                    <span aria-hidden="true">×</span>
-                  </button>
-                ))}
-              </div>
+function RecentActivity({ data }: { data: Overview | null }) {
+  const { t, lang } = useI18n();
+  const items = (data?.activity ?? []).slice(0, 5);
+  const describe = (a: Overview['activity'][number]) => {
+    const base = {
+      mark_in: t('Отметка прихода'),
+      mark_out: t('Отметка ухода'),
+      mark: t('Отметка'),
+      absence: t('Заявка на отсутствие'),
+      hire: t('Добавлен новый сотрудник'),
+    }[a.kind];
+    return a.detail ? `${base} · ${a.detail}` : base;
+  };
 
-              <h3 className={css.settingsSectionTitle}>Дополнительные поля</h3>
-              <div className={css.fieldChips}>
-                {unusedColumns.map((f) => (
-                  <button
-                    key={f.key}
-                    type="button"
-                    className={`${css.fieldChip} ${css.fieldChipExtra}`}
-                    onClick={() => setDraftColumns((cols) => [...cols, f.key])}
-                    title="Добавить в таблицу"
-                  >
-                    {f.label}
-                  </button>
-                ))}
-              </div>
-
-              <h3 className={css.settingsSectionTitle}>Настройка поиска</h3>
-              <div className={css.searchToggles}>
-                {ATTENDANCE_SEARCH_FIELDS.map((key) => (
-                  <label key={key} className={css.searchToggleRow}>
-                    <span>{EMPLOYEE_FIELD_LABELS[key]}</span>
-                    <input
-                      type="checkbox"
-                      checked={draftSearch.includes(key)}
-                      onChange={(e) => {
-                        const on = e.target.checked;
-                        setDraftSearch((keys) =>
-                          on ? [...keys, key] : keys.filter((k) => k !== key),
-                        );
-                      }}
-                    />
-                  </label>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {confirmDefault && (
-        <div className={css.overlay} onClick={() => setConfirmDefault(false)}>
-          <div
-            className={css.modal}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Установить по умолчанию"
-            onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: 420 }}
-          >
-            <div className={css.modalHead}>
-              <h2 className={css.modalTitle}>Установить по умолчанию?</h2>
-            </div>
-            <div className={css.modalFoot}>
-              <button
-                type="button"
-                className={css.showAllBtn}
-                onClick={() => setConfirmDefault(false)}
-              >
-                Нет
-              </button>
-              <button type="button" className={css.applyPrimary} onClick={resetTableDefaults}>
-                Да
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {photos.node}
+  return (
+    <section className={`${css.card} ${css.actCard}`}>
+      <CardHeader
+        icon="fa-wave-square"
+        title={t('Последняя активность')}
+        action={
+          <PillLink href="/attendance/latest" label={t('Вся активность')}>
+            {t('Все')}
+          </PillLink>
+        }
+      />
+      <ul className={css.actList}>
+        {items.map((a) => (
+          <li key={a.id} className={css.actItem}>
+            {a.kind === 'hire' || !a.photoUrl ? (
+              <span className={`${css.actIcon} ${css.toneBlue}`}>
+                <i className={`fas ${ACTIVITY_ICON[a.kind]}`} aria-hidden />
+              </span>
+            ) : (
+              <Avatar src={a.photoUrl} name={a.name} size={36} />
+            )}
+            <div className={css.actBody}>
+              {a.employeeId ? (
+                <Link href={`/employees/${a.employeeId}`} className={css.actName}>
+                  {a.name}
+                </Link>
+              ) : (
+                <div className={css.actName}>{a.name}</div>
+              )}
+              <div className={css.actText} title={describe(a)}>
+                {describe(a)}
     </div>
+            </div>
+            <time className={css.actTime}>{data ? timeAgo(a.at, data.date, lang, t) : ''}</time>
+          </li>
+        ))}
+        {data && !items.length && <li className={css.empty}>{t('Пока нет активности')}</li>}
+      </ul>
+    </section>
   );
 }

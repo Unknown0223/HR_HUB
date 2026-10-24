@@ -1,9 +1,9 @@
 .root {
   pointer-events: none;
   overflow: hidden;
-  --veil: rgba(241, 248, 241, 0.78);
-  --orb: rgba(47, 163, 80, 0.28);
-  --bit: #8fd4a4;
+  --veil: rgba(243, 247, 252, 0.78);
+  --orb: rgba(23, 104, 245, 0.22);
+  --bit: #8ab9ff;
 }
 
 .login {
@@ -18,28 +18,30 @@
   z-index: 0;
 }
 
+/* Every season shares the cool dashboard veil (#f3f7fc) and brand-blue glow;
+   only the falling bits keep a seasonal accent. */
 .spring {
-  --veil: rgba(255, 246, 250, 0.76);
-  --orb: rgba(244, 167, 193, 0.35);
-  --bit: #f4a7c1;
+  --veil: rgba(243, 247, 252, 0.8);
+  --orb: rgba(23, 104, 245, 0.18);
+  --bit: #c4b5fd;
 }
 
 .summer {
-  --veil: rgba(241, 248, 241, 0.78);
-  --orb: rgba(47, 163, 80, 0.3);
-  --bit: #7ed695;
+  --veil: rgba(243, 247, 252, 0.8);
+  --orb: rgba(39, 198, 181, 0.2);
+  --bit: #8ab9ff;
 }
 
 .autumn {
-  --veil: rgba(255, 247, 237, 0.76);
-  --orb: rgba(230, 150, 48, 0.32);
-  --bit: #e39b0b;
+  --veil: rgba(243, 247, 252, 0.8);
+  --orb: rgba(23, 104, 245, 0.18);
+  --bit: #f5b971;
 }
 
 .winter {
-  --veil: rgba(244, 248, 252, 0.8);
-  --orb: rgba(160, 196, 220, 0.4);
-  --bit: #f7fbff;
+  --veil: rgba(243, 247, 252, 0.82);
+  --orb: rgba(96, 165, 250, 0.24);
+  --bit: #ffffff;
 }
 
 .photo {
@@ -98,13 +100,19 @@
   background: linear-gradient(to bottom, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0) 150px);
 }
 
+.app .photo {
+  filter: saturate(0.55) hue-rotate(-12deg);
+}
+
 .app .veil {
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--veil) 22%, transparent) 0,
-    color-mix(in srgb, var(--veil) 55%, transparent) 140px,
-    color-mix(in srgb, var(--veil) 68%, transparent) 100%
-  );
+  background:
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--veil) 40%, transparent) 0,
+      color-mix(in srgb, var(--veil) 72%, transparent) 140px,
+      color-mix(in srgb, var(--veil) 84%, transparent) 100%
+    ),
+    linear-gradient(135deg, rgba(23, 104, 245, 0.08), rgba(39, 198, 181, 0.05));
 }
 
 @keyframes seasonDrift {

@@ -38,7 +38,7 @@
   z-index: 2;
   background: var(--surface-muted);
   font-weight: 650;
-  color: var(--tint-ink, #3d5244);
+  color: var(--tint-ink, #33496d);
   box-shadow: 0 1px 0 var(--line);
 }
 
@@ -100,7 +100,7 @@
   margin: 0;
   font-size: 0.86rem;
   line-height: 1.35;
-  color: var(--tint-ink, #3d5244);
+  color: var(--tint-ink, #33496d);
   cursor: pointer;
   user-select: none;
 }
@@ -126,8 +126,8 @@
 }
 
 .check input:checked + .box {
-  background: #2fa350;
-  border-color: #2fa350;
+  background: #1768f5;
+  border-color: #1768f5;
 }
 
 .check input:checked + .box::after {

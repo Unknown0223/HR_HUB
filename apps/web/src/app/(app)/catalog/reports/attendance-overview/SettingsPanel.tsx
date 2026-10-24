@@ -95,7 +95,7 @@ function MiniPick({
     <div className={local.reveal}>
       <input
         className={local.dropSearch}
-        style={{ border: '1.5px solid #dcebdc', borderRadius: 9 }}
+        style={{ border: '1.5px solid #e4edf8', borderRadius: 9 }}
         placeholder={placeholder}
         value={open ? q : selected.length ? `Выбрано: ${selected.length}` : ''}
         onFocus={() => setOpen(true)}
@@ -143,7 +143,7 @@ function SinglePick({
     <div className={local.reveal}>
       <input
         className={local.dropSearch}
-        style={{ border: '1.5px solid #dcebdc', borderRadius: 9 }}
+        style={{ border: '1.5px solid #e4edf8', borderRadius: 9 }}
         placeholder="Поиск..."
         value={open ? q : label}
         onFocus={() => setOpen(true)}

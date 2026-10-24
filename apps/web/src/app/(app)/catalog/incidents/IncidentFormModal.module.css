@@ -15,7 +15,7 @@
 }
 
 .check input {
-  accent-color: #2fa350;
+  accent-color: #1768f5;
 }
 
 .fileZone {
@@ -45,8 +45,8 @@
 }
 
 .drop:hover {
-  border-color: #2fa350;
-  color: #2fa350;
+  border-color: #1768f5;
+  color: #1768f5;
 }
 
 .fileEmpty {

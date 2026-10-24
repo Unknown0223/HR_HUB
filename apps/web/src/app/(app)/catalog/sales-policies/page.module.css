@@ -144,7 +144,7 @@
   width: 1.6rem;
   height: 1.6rem;
   border-radius: 8px;
-  background: rgba(47, 163, 80, 0.1);
+  background: rgba(23, 104, 245, 0.1);
   color: var(--accent);
   font-size: 0.72rem;
   font-weight: 700;
@@ -197,7 +197,7 @@
 
 .inputWrap:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(47, 163, 80, 0.12);
+  box-shadow: 0 0 0 3px rgba(23, 104, 245, 0.12);
 }
 
 .inputWrap input {

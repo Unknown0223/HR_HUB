@@ -31,12 +31,12 @@
 
 .primary {
   border: none;
-  background: #2fa350;
+  background: #1768f5;
   color: #fff;
 }
 
 .primary:hover:not(:disabled) {
-  background: #268a42;
+  background: #0f56d6;
 }
 
 .primary:disabled {
@@ -104,8 +104,8 @@
 .card select:focus,
 .card textarea:focus {
   outline: none;
-  border-color: rgba(47, 163, 80, 0.5);
-  box-shadow: 0 0 0 3px rgba(47, 163, 80, 0.15);
+  border-color: rgba(23, 104, 245, 0.5);
+  box-shadow: 0 0 0 3px rgba(23, 104, 245, 0.15);
 }
 
 .grid2 {

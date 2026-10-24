@@ -64,7 +64,7 @@
   appearance: none;
   border: none;
   background: transparent;
-  color: #2fa350;
+  color: #1768f5;
   font-size: 1.1rem;
   cursor: pointer;
   padding: 0.15rem 0.4rem;
@@ -93,12 +93,12 @@
 }
 
 .monthOn {
-  background: #2fa350;
+  background: #1768f5;
   color: #fff;
 }
 
 .monthOn:hover {
-  background: #268a42;
+  background: #0f56d6;
   color: #fff;
 }
 

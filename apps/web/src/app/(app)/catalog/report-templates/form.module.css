@@ -30,7 +30,7 @@
 .btnSave {
   appearance: none;
   border: none;
-  background: #2fa350;
+  background: #1768f5;
   color: #fff;
   font: inherit;
   font-size: 0.72rem;
@@ -51,7 +51,7 @@
 .btnClose {
   border: 1px solid var(--tint-line, #d1d5db);
   background: var(--surface);
-  color: #2fa350;
+  color: #1768f5;
   font: inherit;
   font-size: 0.72rem;
   font-weight: 700;
@@ -118,7 +118,7 @@
   display: block;
   font-size: 0.78rem;
   font-weight: 600;
-  color: var(--tint-ink-muted, #5e6f62);
+  color: var(--tint-ink-muted, #5b7096);
   margin-bottom: 0.22rem;
 }
 
@@ -142,7 +142,7 @@
 
 .field textarea:focus {
   outline: none;
-  border-color: #2fa350;
+  border-color: #1768f5;
   box-shadow: 0 0 0 2px rgba(54, 153, 255, 0.12);
 }
 
@@ -170,7 +170,7 @@
 .field input:not([type='radio']):not([type='checkbox']):focus,
 .field select:focus {
   outline: none;
-  border-color: #2fa350;
+  border-color: #1768f5;
   box-shadow: 0 0 0 2px rgba(54, 153, 255, 0.12);
 }
 
@@ -194,7 +194,7 @@
   height: 1rem;
   margin: 0.12rem 0 0;
   flex-shrink: 0;
-  accent-color: #2fa350;
+  accent-color: #1768f5;
   cursor: pointer;
 }
 
@@ -231,7 +231,7 @@
   border: none;
   box-shadow: none;
   background: transparent;
-  accent-color: #2fa350;
+  accent-color: #1768f5;
   flex-shrink: 0;
   cursor: pointer;
 }
@@ -245,7 +245,7 @@
   display: block;
   font-size: 0.78rem;
   font-weight: 600;
-  color: var(--tint-ink-muted, #5e6f62);
+  color: var(--tint-ink-muted, #5b7096);
   margin-bottom: 0.35rem;
 }
 
@@ -273,9 +273,9 @@
 }
 
 .typeBtnOn {
-  border-color: #2fa350;
+  border-color: #1768f5;
   background: var(--tint-info, #e8f3ff);
-  color: #2fa350;
+  color: #1768f5;
 }
 
 .statusBlock {
@@ -308,7 +308,7 @@
 }
 
 .toggleOn {
-  background: #2fa350;
+  background: #1768f5;
 }
 
 .toggle::after {
@@ -347,9 +347,9 @@
 
 .dropZone:hover,
 .dropZoneActive {
-  border-color: #2fa350;
+  border-color: #1768f5;
   background: var(--tint-neutral, #f3f9ff);
-  color: #2fa350;
+  color: #1768f5;
 }
 
 .dropHint {
@@ -447,6 +447,6 @@
   font: inherit;
   font-size: 0.78rem;
   font-weight: 600;
-  color: #2fa350;
+  color: #1768f5;
   cursor: pointer;
 }

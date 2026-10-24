@@ -52,12 +52,12 @@
 
 .primary {
   border: none;
-  background: #2fa350;
+  background: #1768f5;
   color: #fff;
 }
 
 .primary:hover:not(:disabled) {
-  background: #268a42;
+  background: #0f56d6;
 }
 
 .primary:disabled,
@@ -192,7 +192,7 @@
   appearance: none;
   border: none;
   background: transparent;
-  color: #2fa350;
+  color: #1768f5;
   font: inherit;
   font-size: 0.85rem;
   font-weight: 600;

@@ -6,7 +6,7 @@
   border: 1.5px solid var(--line-strong, var(--line));
   border-radius: 9px;
   background: var(--surface);
-  color: var(--tint-ink, #3d5244);
+  color: var(--tint-ink, #33496d);
   font: inherit;
   font-size: 0.8125rem;
   text-align: left;
@@ -31,12 +31,12 @@
   align-items: center;
   gap: 0.35rem;
   font-size: 0.88rem;
-  color: var(--tint-ink, #3d5244);
+  color: var(--tint-ink, #33496d);
   cursor: pointer;
 }
 
 .radio input {
-  accent-color: #2fa350;
+  accent-color: #1768f5;
 }
 
 .pickWrap {
@@ -53,13 +53,13 @@
   font: inherit;
   font-size: 0.8125rem;
   background: var(--surface);
-  color: var(--tint-ink, #3d5244);
+  color: var(--tint-ink, #33496d);
 }
 
 .pickInput:focus {
   outline: none;
-  border-color: #2fa350;
-  box-shadow: 0 0 0 3px rgba(47, 163, 80, 0.2);
+  border-color: #1768f5;
+  box-shadow: 0 0 0 3px rgba(23, 104, 245, 0.2);
 }
 
 .pickMenu {
@@ -124,7 +124,7 @@
 }
 
 .pickOpt input {
-  accent-color: #2fa350;
+  accent-color: #1768f5;
 }
 
 .pickAll {
@@ -133,7 +133,7 @@
   border: none;
   border-top: 1px solid var(--tint-line, #e4e6ef);
   background: var(--surface);
-  color: #2fa350;
+  color: #1768f5;
   padding: 0.4rem;
   font: inherit;
   font-size: 0.78rem;
@@ -151,7 +151,7 @@
   appearance: none;
   border: 1px solid #bae6fd;
   background: var(--accent-soft);
-  color: #268a42;
+  color: #0f56d6;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 650;
@@ -222,6 +222,6 @@
 
 .saved {
   font-size: 0.82rem;
-  color: #2fa350;
+  color: #0ca678;
   margin: 0;
 }

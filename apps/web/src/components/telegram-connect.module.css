@@ -21,8 +21,8 @@
 }
 
 .iconOk {
-  background: linear-gradient(135deg, #6ccb86 0%, #2fa350 100%);
-  box-shadow: 0 8px 20px -6px rgba(47, 163, 80, 0.55);
+  background: linear-gradient(135deg, #3fd3a4 0%, #0ca678 100%);
+  box-shadow: 0 8px 20px -6px rgba(12, 166, 120, 0.55);
   font-size: 1.5rem;
 }
 
@@ -65,8 +65,8 @@
   top: 0.38em;
   width: 0.55rem;
   height: 0.3rem;
-  border-left: 2px solid #2fa350;
-  border-bottom: 2px solid #2fa350;
+  border-left: 2px solid #1768f5;
+  border-bottom: 2px solid #1768f5;
   transform: rotate(-45deg);
 }
 

@@ -161,7 +161,7 @@
 .barReset:hover {
   background: var(--surface);
   border-color: var(--tint-line, #d8e0ea);
-  color: #2fa350;
+  color: #1768f5;
 }
 
 @media (max-width: 900px) {
@@ -226,8 +226,8 @@
 
 .pageSearchInput:focus {
   outline: none;
-  border-color: #2fa350;
-  box-shadow: 0 0 0 3px rgba(47, 163, 80, 0.15);
+  border-color: #1768f5;
+  box-shadow: 0 0 0 3px rgba(23, 104, 245, 0.15);
 }
 
 @media (max-width: 720px) {
@@ -605,8 +605,8 @@
   width: 22px;
   height: 22px;
   border-radius: 7px;
-  background: rgba(47, 163, 80, 0.1);
-  color: #2fa350;
+  background: rgba(23, 104, 245, 0.1);
+  color: #1768f5;
   font-size: 11px;
   flex: 0 0 auto;
 }
@@ -865,8 +865,8 @@
 }
 
 .lookupOpen .lookupTrigger {
-  border-color: #2fa350;
-  box-shadow: 0 0 0 3px rgba(47, 163, 80, 0.14);
+  border-color: #1768f5;
+  box-shadow: 0 0 0 3px rgba(23, 104, 245, 0.14);
 }
 
 .lookupPlaceholder {
@@ -891,7 +891,7 @@
   height: 1.15rem;
   padding: 0 0.3rem;
   border-radius: 999px;
-  background: #2fa350;
+  background: #1768f5;
   color: #fff;
   font-size: 0.65rem;
   font-weight: 700;
@@ -970,7 +970,7 @@
   appearance: none;
   border: none;
   background: transparent;
-  color: #2fa350;
+  color: #1768f5;
   font-size: 0.72rem;
   font-weight: 650;
   cursor: pointer;
@@ -1019,7 +1019,7 @@
 }
 
 .lookupCheck {
-  color: #2fa350;
+  color: #1768f5;
   font-weight: 700;
   flex-shrink: 0;
 }
@@ -1033,7 +1033,7 @@
 
 .lookupOpt:hover .lookupAdd {
   opacity: 1;
-  color: #2fa350;
+  color: #1768f5;
 }
 
 .lookupEmpty {

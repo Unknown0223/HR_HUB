@@ -33,10 +33,10 @@
   position: sticky;
   top: 0;
   z-index: 50;
-  background: var(--header-gradient, linear-gradient(105deg, #6dce90 0%, #34a853 46%, #1f6f3a 100%));
+  background: var(--header-gradient, linear-gradient(105deg, #4d8dff 0%, #3b82f6 46%, #0b45ad 100%));
   color: var(--header-ink);
   border-bottom: none;
-  box-shadow: 0 10px 28px -16px rgba(31, 111, 58, 0.7);
+  box-shadow: 0 10px 28px -16px rgba(16, 38, 74, 0.7);
   overflow: visible;
   height: var(--header-height);
   min-height: var(--header-height);
@@ -306,7 +306,7 @@
 
 .iconBtn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px rgba(47, 163, 80, 0.55);
+  box-shadow: 0 0 0 2px rgba(23, 104, 245, 0.55);
 }
 
 .menuWrap {
@@ -321,7 +321,7 @@
   right: 0;
   top: calc(100% + 8px);
   min-width: 200px;
-  background: #163524;
+  background: #152c48;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 12px;
   box-shadow: var(--shadow-mega);
@@ -350,7 +350,7 @@
 .dropHeadBtn {
   border: none;
   background: transparent;
-  color: var(--tint-ink-muted, #6ccb86);
+  color: var(--tint-ink-muted, #8ab9ff);
   font: inherit;
   font-size: 11px;
   font-weight: 600;
@@ -360,7 +360,7 @@
 
 .dropHeadBtn:hover {
   text-decoration: none;
-  color: #7ed695;
+  color: #8ab9ff;
 }
 
 .dropHeadActions {
@@ -445,7 +445,7 @@
   color: transparent;
   font-size: 0;
   line-height: 0;
-  box-shadow: 0 0 0 2px #1f6f3a;
+  box-shadow: 0 0 0 2px #0b45ad;
   text-align: center;
 }
 
@@ -476,7 +476,7 @@
 
 .searchInput:focus {
   outline: 0;
-  border-color: rgba(47, 163, 80, 0.5);
+  border-color: rgba(23, 104, 245, 0.5);
   box-shadow: none;
 }
 
@@ -686,7 +686,7 @@
   gap: 0.1rem 0.5rem;
   width: max-content;
   padding: 0.5rem;
-  background: #163524;
+  background: #152c48;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 16px;
   box-shadow: var(--shadow-mega);
@@ -748,7 +748,7 @@
 }
 
 .homeMegaIconChart {
-  background: linear-gradient(135deg, #2fa350, #34a853);
+  background: linear-gradient(135deg, #1768f5, #3b82f6);
 }
 
 .homeMegaIconNews {
@@ -756,7 +756,7 @@
 }
 
 .homeMegaIconDevices {
-  background: linear-gradient(135deg, #2fa350, #2fa350);
+  background: linear-gradient(135deg, #1768f5, #1768f5);
 }
 
 .homeMegaText {
@@ -819,7 +819,7 @@
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
-  background: #163524;
+  background: #152c48;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 16px;
   box-shadow: var(--shadow-mega);
@@ -882,7 +882,7 @@
   overflow-y: auto;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 16px;
-  background: #1a3d2a;
+  background: #1d3653;
   box-shadow: 0 30px 70px -20px rgba(0, 0, 0, 0.65);
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
@@ -967,8 +967,8 @@
   height: 28px;
   flex-shrink: 0;
   border-radius: 8px;
-  background: rgba(47, 163, 80, 0.22);
-  color: #7ed695;
+  background: rgba(23, 104, 245, 0.22);
+  color: #8ab9ff;
   font-size: 12px;
   box-shadow: none;
   margin-top: 1px;
@@ -992,7 +992,7 @@
 
 .megaLink:hover .megaLinkIcon:not(.megaLinkIconColored),
 .megaLinkActive .megaLinkIcon:not(.megaLinkIconColored) {
-  background: rgba(47, 163, 80, 0.4);
+  background: rgba(23, 104, 245, 0.4);
   color: #fff;
 }
 
@@ -1009,8 +1009,8 @@
   height: 28px;
   flex-shrink: 0;
   border-radius: 8px;
-  background: rgba(47, 163, 80, 0.22);
-  color: #7ed695;
+  background: rgba(23, 104, 245, 0.22);
+  color: #8ab9ff;
   font-size: 12px;
   box-shadow: none;
 }
@@ -1022,7 +1022,7 @@
 
 .megaLink:hover .megaLinkIcon:not(.megaLinkIconColored),
 .megaLinkActive .megaLinkIcon:not(.megaLinkIconColored) {
-  background: rgba(47, 163, 80, 0.4);
+  background: rgba(23, 104, 245, 0.4);
   color: #fff;
 }
 
@@ -1133,7 +1133,7 @@
   height: 480px;
   transform: translateX(-50%);
   border-radius: 999px;
-  background: rgba(47, 163, 80, 0.07);
+  background: rgba(23, 104, 245, 0.07);
   filter: blur(64px);
 }
 
@@ -1177,7 +1177,7 @@
 
 .profileBtn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px rgba(47, 163, 80, 0.55);
+  box-shadow: 0 0 0 2px rgba(23, 104, 245, 0.55);
 }
 
 .avatar {
@@ -1242,7 +1242,7 @@
   top: calc(100% + 8px);
   width: 312px;
   max-width: calc(100vw - 16px);
-  background: #163524;
+  background: #152c48;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 12px;
   box-shadow: var(--shadow-mega);
@@ -1280,7 +1280,7 @@
   align-items: flex-start;
   gap: 0.75rem;
   padding: 0.95rem 1rem 0.85rem;
-  background: linear-gradient(160deg, rgba(47, 163, 80, 0.18), rgba(47, 163, 80, 0) 70%);
+  background: linear-gradient(160deg, rgba(23, 104, 245, 0.18), rgba(23, 104, 245, 0) 70%);
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   margin-top: -0.35rem;
 }
@@ -1358,8 +1358,8 @@
 }
 
 .profileChipRole {
-  background: rgba(47, 163, 80, 0.25);
-  color: #8be0a4;
+  background: rgba(23, 104, 245, 0.25);
+  color: #a9cbff;
 }
 
 .profileMenuSection {
@@ -1413,7 +1413,7 @@
 
 .segmented button:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px rgba(47, 163, 80, 0.55);
+  box-shadow: 0 0 0 2px rgba(23, 104, 245, 0.55);
 }
 
 .segmented .segmentedOn {
@@ -1438,7 +1438,7 @@
 .logout {
   border: none;
   background: transparent;
-  color: var(--tint-ink-muted, #6ccb86);
+  color: var(--tint-ink-muted, #8ab9ff);
   border-radius: 0;
   padding: 0.55rem 1rem;
   cursor: pointer;
@@ -1454,7 +1454,7 @@
 
 .logout:hover {
   background: rgba(255, 255, 255, 0.05);
-  color: #7ed695;
+  color: #8ab9ff;
 }
 
 .logout i {
@@ -1483,7 +1483,7 @@
   position: fixed;
   inset: 0;
   z-index: 2000;
-  background: #1f6f3a;
+  background: #0b45ad;
   display: grid;
   place-items: center;
   padding: 1.5rem;
@@ -1518,7 +1518,7 @@
 
 .lockUnlock {
   border: none;
-  background: #2fa350;
+  background: #1768f5;
   color: #fff;
   font-weight: 600;
   padding: 0.65rem 1.4rem;
@@ -1528,7 +1528,7 @@
 }
 
 .lockUnlock:hover {
-  background: #268a42;
+  background: #0f56d6;
 }
 
 .pwdBackdrop {
@@ -1590,7 +1590,7 @@
 .pwdMsg {
   margin: 0;
   font-size: 0.85rem;
-  color: #2fa350;
+  color: #1768f5;
 }
 
 .pwdActions {
@@ -1610,8 +1610,8 @@
 }
 
 .pwdSave {
-  background: #2fa350 !important;
-  border-color: #2fa350 !important;
+  background: #1768f5 !important;
+  border-color: #1768f5 !important;
   color: #fff !important;
 }
 

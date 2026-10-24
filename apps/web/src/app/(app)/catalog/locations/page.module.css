@@ -4,11 +4,11 @@
   --surface-subtle: var(--surface-muted);
   --ink-950: var(--ink-strong);
   --ink-900: var(--ink);
-  --ink-700: #3d5244;
+  --ink-700: #33496d;
   --ink-500: var(--ink-muted);
   --ink-400: var(--ink-faint);
-  --accent-soft: rgba(47, 163, 80, 0.08);
-  --st-ok: #2fa350;
+  --accent-soft: rgba(23, 104, 245, 0.08);
+  --st-ok: #0ca678;
   --st-ok-bg: #e8f7f0;
   --st-danger: #e5484d;
   --st-danger-bg: #fdecef;
@@ -137,8 +137,8 @@
 }
 
 .search:focus {
-  border-color: rgba(47, 163, 80, 0.5);
-  box-shadow: 0 0 0 3px rgba(47, 163, 80, 0.2);
+  border-color: rgba(23, 104, 245, 0.5);
+  box-shadow: 0 0 0 3px rgba(23, 104, 245, 0.2);
 }
 
 .iconBtn {
@@ -168,7 +168,7 @@
 
 .iconBtnActive {
   background: var(--accent-soft);
-  border-color: rgba(47, 163, 80, 0.35);
+  border-color: rgba(23, 104, 245, 0.35);
   color: var(--accent);
 }
 
@@ -195,7 +195,7 @@
   gap: 8px;
   padding: 10px 14px;
   border-radius: 12px;
-  border: 1px solid rgba(47, 163, 80, 0.25);
+  border: 1px solid rgba(23, 104, 245, 0.25);
   background: var(--accent-soft);
 }
 
@@ -228,7 +228,7 @@
 }
 
 .bulkBtn:hover:not(:disabled) {
-  border-color: rgba(47, 163, 80, 0.4);
+  border-color: rgba(23, 104, 245, 0.4);
   color: var(--accent);
   background: var(--surface);
 }
@@ -449,7 +449,7 @@
   flex-wrap: wrap;
   gap: 8px;
   padding: 10px 12px;
-  border: 1px solid rgba(47, 163, 80, 0.18);
+  border: 1px solid rgba(23, 104, 245, 0.18);
   border-radius: 12px;
   background: var(--surface);
 }
@@ -475,7 +475,7 @@
 .rowActions button:hover,
 .rowActions a:hover {
   background: var(--accent-soft);
-  border-color: rgba(47, 163, 80, 0.35);
+  border-color: rgba(23, 104, 245, 0.35);
   color: var(--accent);
 }
 

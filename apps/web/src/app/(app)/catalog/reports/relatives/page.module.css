@@ -37,8 +37,8 @@
 
 .numInput:focus {
   outline: none;
-  border-color: #2fa350;
-  box-shadow: 0 0 0 3px rgba(47, 163, 80, 0.2);
+  border-color: #1768f5;
+  box-shadow: 0 0 0 3px rgba(23, 104, 245, 0.2);
 }
 
 .pickWrap {
@@ -60,8 +60,8 @@
 
 .pickInput:focus {
   outline: none;
-  border-color: #2fa350;
-  box-shadow: 0 0 0 3px rgba(47, 163, 80, 0.2);
+  border-color: #1768f5;
+  box-shadow: 0 0 0 3px rgba(23, 104, 245, 0.2);
 }
 
 .pickMenu {
@@ -132,11 +132,11 @@
 
 .pickOpt:hover,
 .pickOptOn {
-  background: rgba(47, 163, 80, 0.08);
+  background: rgba(23, 104, 245, 0.08);
 }
 
 .pickOpt input {
-  accent-color: #2fa350;
+  accent-color: #1768f5;
 }
 
 .pickAll {
@@ -145,7 +145,7 @@
   border: none;
   border-top: 1px solid var(--tint-line, #e8eef5);
   background: var(--surface);
-  color: #2fa350;
+  color: #1768f5;
   padding: 0.38rem 0.75rem;
   font: inherit;
   font-size: 0.78rem;
@@ -186,7 +186,7 @@
 
 .empRow:hover,
 .empOn {
-  background: rgba(47, 163, 80, 0.08);
+  background: rgba(23, 104, 245, 0.08);
 }
 
 .chips {
@@ -200,7 +200,7 @@
   appearance: none;
   border: 1px solid #bae6fd;
   background: var(--accent-soft);
-  color: #268a42;
+  color: #0f56d6;
   border-radius: 999px;
   font-size: 0.7rem;
   font-weight: 650;
@@ -220,12 +220,12 @@
   align-items: center;
   gap: 0.4rem;
   font-size: 0.875rem;
-  color: var(--tint-ink, #3d5244);
+  color: var(--tint-ink, #33496d);
   cursor: pointer;
 }
 
 .radio input {
-  accent-color: #2fa350;
+  accent-color: #1768f5;
 }
 
 .check {
@@ -233,13 +233,13 @@
   align-items: center;
   gap: 0.45rem;
   font-size: 0.875rem;
-  color: var(--tint-ink, #3d5244);
+  color: var(--tint-ink, #33496d);
   cursor: pointer;
   grid-column: 1 / -1;
 }
 
 .check input {
-  accent-color: #2fa350;
+  accent-color: #1768f5;
 }
 
 .tableWrap {
@@ -280,7 +280,7 @@
   z-index: 2;
   background: var(--surface-muted);
   font-weight: 700;
-  color: var(--tint-ink, #3d5244);
+  color: var(--tint-ink, #33496d);
   box-shadow: 0 1px 0 var(--line);
 }
 

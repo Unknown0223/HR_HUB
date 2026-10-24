@@ -115,7 +115,7 @@
 .badgeInfo,
 .badgeType {
   background: var(--tint-info, #e1f0ff);
-  color: #268a42;
+  color: #0f56d6;
 }
 
 .badgeOk {
@@ -159,7 +159,7 @@
 
 .sideActive {
   background: var(--tint-info, #e1f0ff);
-  color: #268a42;
+  color: #0f56d6;
   font-weight: 600;
 }
 

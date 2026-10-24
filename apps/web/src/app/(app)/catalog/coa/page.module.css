@@ -51,7 +51,7 @@
 
 .statusMenu button:hover {
   background: var(--tint-info, #eef6ff);
-  color: #2fa350;
+  color: #1768f5;
 }
 
 .badge {
@@ -105,7 +105,7 @@
 
 .iconBtn:hover {
   background: var(--tint-info, #eef6ff);
-  color: #2fa350;
+  color: #1768f5;
 }
 
 .drag {

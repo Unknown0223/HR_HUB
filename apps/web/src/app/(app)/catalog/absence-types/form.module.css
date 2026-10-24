@@ -31,7 +31,7 @@
 .btnSave {
   appearance: none;
   border: none;
-  background: #2fa350;
+  background: #1768f5;
   color: #fff;
   font: inherit;
   font-size: 0.72rem;
@@ -48,7 +48,7 @@
   appearance: none;
   border: 1px solid var(--tint-line, #d1d5db);
   background: var(--surface);
-  color: #2fa350;
+  color: #1768f5;
   font: inherit;
   font-size: 0.72rem;
   font-weight: 700;
@@ -71,7 +71,7 @@
 .ok {
   margin: 0;
   padding: 0.45rem 0.7rem;
-  color: #2fa350;
+  color: #1768f5;
   background: var(--tint-info, #eef6ff);
   border-radius: 4px;
 }
@@ -147,7 +147,7 @@
   height: 1rem;
   margin: 0.12rem 0 0;
   flex-shrink: 0;
-  accent-color: #2fa350;
+  accent-color: #1768f5;
   cursor: pointer;
 }
 
@@ -177,7 +177,7 @@
 
 .radio input {
   margin: 0;
-  accent-color: #2fa350;
+  accent-color: #1768f5;
   flex-shrink: 0;
 }
 
@@ -218,7 +218,7 @@
 }
 
 .toggleOn {
-  background: #2fa350;
+  background: #1768f5;
 }
 
 .toggle::after {
@@ -279,13 +279,13 @@
 }
 
 a.sideLink:hover {
-  color: #2fa350;
+  color: #1768f5;
   background: var(--tint-neutral, #f8fafc);
 }
 
 .sideLinkActive {
   background: var(--tint-info, #eef6ff);
-  color: #2fa350;
+  color: #1768f5;
   font-weight: 600;
 }
 
@@ -313,7 +313,7 @@ a.sideLink:hover {
 
 .badgeOk {
   background: var(--tint-info, #e1f0ff);
-  color: #2fa350;
+  color: #0ca678;
 }
 
 .badgeMuted {

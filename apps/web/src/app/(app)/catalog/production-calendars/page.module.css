@@ -56,7 +56,7 @@
   border: 1px solid var(--tint-line, #d1d5db);
   border-radius: 4px;
   background: var(--surface);
-  color: #2fa350;
+  color: #1768f5;
   font: inherit;
   font-size: 0.72rem;
   font-weight: 700;
@@ -150,7 +150,7 @@
   appearance: none;
   border: 1px solid var(--tint-line, #d1d5db);
   background: var(--surface);
-  color: #2fa350;
+  color: #1768f5;
   font: inherit;
   font-size: 0.78rem;
   font-weight: 600;

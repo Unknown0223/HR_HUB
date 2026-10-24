@@ -38,7 +38,7 @@
   z-index: 2;
   background: var(--surface-muted);
   font-weight: 650;
-  color: var(--tint-ink, #3d5244);
+  color: var(--tint-ink, #33496d);
   box-shadow: 0 1px 0 var(--line);
 }
 
@@ -114,7 +114,7 @@
   align-items: flex-start;
   gap: 0.45rem;
   font-size: 0.86rem;
-  color: var(--tint-ink, #3d5244);
+  color: var(--tint-ink, #33496d);
   cursor: pointer;
   white-space: normal;
   line-height: 1.35;
@@ -123,7 +123,7 @@
 
 .opt input {
   margin-top: 0.15rem;
-  accent-color: #2fa350;
+  accent-color: #1768f5;
 }
 
 .dim {

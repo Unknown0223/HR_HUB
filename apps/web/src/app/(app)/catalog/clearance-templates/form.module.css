@@ -66,12 +66,12 @@
 
 .primary {
   border: none;
-  background: #2fa350;
+  background: #1768f5;
   color: #fff;
 }
 
 .primary:hover:not(:disabled) {
-  background: #268a42;
+  background: #0f56d6;
 }
 
 .primary:disabled {
@@ -229,7 +229,7 @@
 .switchLabel input[type='checkbox'] {
   width: 1.05rem;
   height: 1.05rem;
-  accent-color: #2fa350;
+  accent-color: #1768f5;
 }
 
 .periodRow {
@@ -459,7 +459,7 @@
 .check input {
   width: 1.05rem;
   height: 1.05rem;
-  accent-color: #2fa350;
+  accent-color: #1768f5;
 }
 
 .linesHead {

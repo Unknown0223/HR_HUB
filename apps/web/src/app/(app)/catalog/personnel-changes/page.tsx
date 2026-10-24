@@ -55,7 +55,7 @@ type Dashboard = {
   tenure: DualCount[];
 };
 
-const BLUE = '#2fa350';
+const BLUE = '#1768f5';
 const BLUE_LIGHT = '#9dc9f2';
 const ORANGE = '#e39b0b';
 

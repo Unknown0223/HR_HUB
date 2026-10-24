@@ -28,9 +28,9 @@ type Dashboard = {
 
 const SKY = '#cbe6fa';
 const FLOW_COLORS = [
-  '#2fa350',
-  '#2fa350',
-  '#34a853',
+  '#1768f5',
+  '#1768f5',
+  '#3b82f6',
   '#7c3aed',
   '#e5484d',
   '#e39b0b',

@@ -3,13 +3,13 @@
   --canvas: var(--bg);
   --surface-subtle: var(--surface-muted);
   --ink: var(--ink-strong);
-  --ink-secondary: #3d5244;
+  --ink-secondary: #33496d;
   --ink-subtle: var(--ink-faint);
   --line-strong: var(--line);
-  --accent-soft: rgba(47, 163, 80, 0.08);
+  --accent-soft: rgba(23, 104, 245, 0.08);
   --accent-tint: var(--accent-soft);
   --shadow-card: 0 1px 2px rgba(16, 30, 54, 0.04), 0 10px 28px -16px rgba(16, 30, 54, 0.16);
-  --shadow-focus: 0 0 0 3px rgba(47, 163, 80, 0.2);
+  --shadow-focus: 0 0 0 3px rgba(23, 104, 245, 0.2);
   --radius-card: 16px;
 
   display: flex;
@@ -81,7 +81,7 @@
 
 .filterBtnActive {
   background: var(--accent-soft);
-  border-color: rgba(47, 163, 80, 0.4);
+  border-color: rgba(23, 104, 245, 0.4);
   color: var(--accent);
 }
 
@@ -197,7 +197,7 @@
   appearance: none;
   border: none;
   border-radius: 10px;
-  background: linear-gradient(180deg, #2fa350 0%, #268a42 100%);
+  background: linear-gradient(180deg, #1768f5 0%, #0f56d6 100%);
   color: #fff;
   font: inherit;
   font-size: 13px;
@@ -205,12 +205,12 @@
   height: 38px;
   padding: 0 18px;
   cursor: pointer;
-  box-shadow: 0 3px 12px -4px rgba(47, 163, 80, 0.55);
+  box-shadow: 0 3px 12px -4px rgba(23, 104, 245, 0.55);
   transition: background 0.14s ease, transform 0.1s ease;
 }
 
 .applyBtn:hover {
-  background: linear-gradient(180deg, #2fa350 0%, #1f6f3a 100%);
+  background: linear-gradient(180deg, #1768f5 0%, #0b45ad 100%);
 }
 
 .applyBtn:active {
@@ -285,7 +285,7 @@
 
 .kpi:hover {
   transform: translateY(-2px);
-  border-color: rgba(47, 163, 80, 0.28);
+  border-color: rgba(23, 104, 245, 0.28);
 }
 
 .kpiTop {
@@ -323,11 +323,11 @@
 }
 
 .kpiAccent {
-  --kpi-color: #2fa350;
+  --kpi-color: #1768f5;
   --kpi-tint: var(--accent-soft);
 }
 .kpiOk {
-  --kpi-color: #2fa350;
+  --kpi-color: #0ca678;
   --kpi-tint: #e8f7f0;
 }
 .kpiWarn {
@@ -363,7 +363,7 @@
 }
 
 .changeDown {
-  color: #268a42;
+  color: #0f56d6;
   background: var(--accent-tint);
   border: 1px solid #bae6fd;
 }
@@ -414,8 +414,8 @@
 }
 
 .card:hover {
-  border-color: rgba(47, 163, 80, 0.26);
-  box-shadow: 0 1px 2px rgba(16, 30, 54, 0.04), 0 18px 40px -22px rgba(47, 163, 80, 0.35);
+  border-color: rgba(23, 104, 245, 0.26);
+  box-shadow: 0 1px 2px rgba(16, 30, 54, 0.04), 0 18px 40px -22px rgba(23, 104, 245, 0.35);
 }
 
 .rightCol .card {
@@ -685,7 +685,7 @@
 }
 
 .tenureFillCurr {
-  background: linear-gradient(180deg, #56b3f0 0%, #2fa350 100%);
+  background: linear-gradient(180deg, #56b3f0 0%, #1768f5 100%);
 }
 
 .vCount {

@@ -18,7 +18,7 @@ export const SEASON_MARK: Record<Season, { from: string; to: string; accent: str
 };
 
 export function seasonPhoto(season: Season) {
-  return `/seasons/${season}.jpg`;
+  return `/seasons/${season}.jpg?v=2`;
 }
 
 /** Which part of the illustration sits behind each app section. */

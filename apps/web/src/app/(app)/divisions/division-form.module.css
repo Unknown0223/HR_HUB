@@ -59,12 +59,12 @@
 
 .primary {
   border: none;
-  background: #2fa350;
+  background: #1768f5;
   color: #fff;
 }
 
 .primary:hover:not(:disabled) {
-  background: #268a42;
+  background: #0f56d6;
 }
 
 .primary:disabled {
@@ -147,7 +147,7 @@
 .full input:focus,
 .full select:focus {
   outline: none;
-  border-color: #2fa350;
+  border-color: #1768f5;
   box-shadow: 0 0 0 3px rgba(54, 153, 255, 0.15);
 }
 
@@ -205,7 +205,7 @@
 }
 
 .switch input:checked + .switchTrack {
-  background: #2fa350;
+  background: #1768f5;
 }
 
 .switch input:checked + .switchTrack::after {

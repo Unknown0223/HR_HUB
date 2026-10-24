@@ -30,7 +30,7 @@
 }
 
 .check input {
-  accent-color: #2fa350;
+  accent-color: #1768f5;
   width: 15px;
   height: 15px;
 }
@@ -65,7 +65,7 @@
   border: 1px solid var(--tint-line, #d1d5db);
   border-radius: 8px;
   background: var(--surface);
-  color: var(--tint-ink, #3d5244);
+  color: var(--tint-ink, #33496d);
   font: inherit;
   font-size: 0.76rem;
   font-weight: 700;
@@ -79,8 +79,8 @@
 
 .lineBtn:hover:not(:disabled) {
   background: var(--tint-info, #eef6ff);
-  border-color: rgba(47, 163, 80, 0.4);
-  color: #2fa350;
+  border-color: rgba(23, 104, 245, 0.4);
+  color: #1768f5;
 }
 
 .lineBtn:disabled {
@@ -147,7 +147,7 @@
 .lineTable select:focus-visible,
 .lineTable input:focus-visible {
   outline: none;
-  border-color: #2fa350;
+  border-color: #1768f5;
   box-shadow: 0 0 0 3px rgba(54, 153, 255, 0.12);
 }
 

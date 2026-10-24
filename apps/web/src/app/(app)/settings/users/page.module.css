@@ -52,7 +52,7 @@
   height: 26px;
   border-radius: 50%;
   border: none;
-  background: #2fa350;
+  background: #1768f5;
   color: #fff;
   cursor: pointer;
   font-size: 0.85rem;
@@ -242,7 +242,7 @@
 
 .dropMenu button:hover {
   background: var(--tint-info, #eef6ff);
-  color: #2fa350;
+  color: #1768f5;
 }
 
 .scopeSection {

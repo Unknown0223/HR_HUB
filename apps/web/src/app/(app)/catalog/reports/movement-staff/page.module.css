@@ -22,7 +22,7 @@
 .check input {
   margin-top: 0.18rem;
   flex: 0 0 auto;
-  accent-color: #2fa350;
+  accent-color: #1768f5;
 }
 
 .checkBody {
@@ -95,7 +95,7 @@
 }
 
 .checkRow input {
-  accent-color: #2fa350;
+  accent-color: #1768f5;
 }
 
 .dropHeadEmp,
@@ -129,7 +129,7 @@
 }
 
 .checkRowEmp input {
-  accent-color: #2fa350;
+  accent-color: #1768f5;
 }
 
 /* Not a <table> — globals.css `table { width: 100% }` must not stretch this. */
@@ -222,7 +222,7 @@
   z-index: 2 !important;
   background: var(--surface-muted) !important;
   font-weight: 700 !important;
-  color: var(--tint-ink, #3d5244) !important;
+  color: var(--tint-ink, #33496d) !important;
   box-shadow: 0 1px 0 var(--line) !important;
 }
 

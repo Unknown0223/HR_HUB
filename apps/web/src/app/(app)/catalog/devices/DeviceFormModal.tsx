@@ -465,7 +465,7 @@ export function DeviceFormModal({
                               alignItems: 'center',
                               padding: '0 12px',
                               borderRadius: 8,
-                              border: '1px solid #dcebdc',
+                              border: '1px solid #e4edf8',
                               background: '#fff',
                               fontWeight: 650,
                             }}

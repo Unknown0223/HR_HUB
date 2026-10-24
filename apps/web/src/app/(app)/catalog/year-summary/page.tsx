@@ -85,13 +85,13 @@ type WidgetId =
   | 'accrued'
   | 'withheld';
 
-const TEAL = '#2fa350';
+const TEAL = '#1768f5';
 const RED = '#e5484d';
 const ORANGE = '#e39b0b';
-const BLUE = '#2fa350';
+const BLUE = '#1768f5';
 const PINK = '#ec4899';
 const GRID = '#eef3f9';
-const AXIS_INK = '#5e6f62';
+const AXIS_INK = '#5b7096';
 
 function fmt(n: number, digits = 0) {
   if (!Number.isFinite(n)) return '0';
@@ -1074,7 +1074,7 @@ function YearSummaryInner() {
                           className={styles.hFill}
                           style={{
                             width: `${Math.max(2, (r.count / max) * 100)}%`,
-                            background: 'linear-gradient(90deg, #34a853 0%, #93a5fd 100%)',
+                            background: 'linear-gradient(90deg, #3b82f6 0%, #93a5fd 100%)',
                           }}
                         />
                         <span className={styles.hCount}>{r.count}</span>
@@ -1141,7 +1141,7 @@ function YearSummaryInner() {
                 <div className={styles.kpiSub}>Сумма начислений</div>
               </div>
             ) : (
-              <EmptyKpi color="#2fa350" />
+              <EmptyKpi color="#1768f5" />
             )}
           </WidgetCard>
 

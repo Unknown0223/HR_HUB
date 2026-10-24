@@ -75,7 +75,7 @@
 
 .iconSuccess {
   background: var(--tint-ok, #ecfdf5);
-  color: #2fa350;
+  color: #0ca678;
 }
 
 .iconDefault {
@@ -152,7 +152,7 @@
 }
 
 .btnSuccess {
-  background: #2fa350;
+  background: #0ca678;
   color: #fff;
 }
 

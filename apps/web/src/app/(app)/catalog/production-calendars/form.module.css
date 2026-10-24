@@ -39,7 +39,7 @@
 .btnSave {
   appearance: none;
   border: none;
-  background: #2fa350;
+  background: #1768f5;
   color: #fff;
   font: inherit;
   font-size: 0.72rem;
@@ -54,7 +54,7 @@
 .btnClose {
   border: 1px solid var(--tint-line, #d1d5db);
   background: var(--surface);
-  color: #2fa350;
+  color: #1768f5;
   font: inherit;
   font-size: 0.72rem;
   font-weight: 700;

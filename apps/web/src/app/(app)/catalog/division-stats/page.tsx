@@ -35,8 +35,8 @@ type Dashboard = {
 };
 
 const ORANGE = '#e39b0b';
-const BEIGE = '#98a89b';
-const GREEN = '#2fa350';
+const BEIGE = '#a3b4cc';
+const GREEN = '#0ca678';
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10);

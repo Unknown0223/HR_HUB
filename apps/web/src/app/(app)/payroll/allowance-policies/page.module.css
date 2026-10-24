@@ -4,11 +4,11 @@
   --surface-subtle: var(--surface-muted);
   --ink-950: var(--ink-strong);
   --ink-900: var(--ink);
-  --ink-700: #3d5244;
+  --ink-700: #33496d;
   --ink-500: var(--ink-muted);
   --ink-400: var(--ink-faint);
-  --accent-soft: rgba(47, 163, 80, 0.08);
-  --st-ok: #2fa350;
+  --accent-soft: rgba(23, 104, 245, 0.08);
+  --st-ok: #0ca678;
   --st-ok-bg: #e8f7f0;
   --shadow-card: 0 1px 2px rgba(16, 30, 54, 0.04), 0 10px 28px -16px rgba(16, 30, 54, 0.16);
   animation: fadeUp 0.22s ease both;
@@ -68,7 +68,7 @@
 .tabOn {
   background: var(--accent);
   color: #fff;
-  box-shadow: 0 2px 8px -2px rgba(47, 163, 80, 0.55);
+  box-shadow: 0 2px 8px -2px rgba(23, 104, 245, 0.55);
 }
 
 .sortMark {
@@ -162,8 +162,8 @@
 }
 
 .search:focus {
-  border-color: rgba(47, 163, 80, 0.5);
-  box-shadow: 0 0 0 3px rgba(47, 163, 80, 0.2);
+  border-color: rgba(23, 104, 245, 0.5);
+  box-shadow: 0 0 0 3px rgba(23, 104, 245, 0.2);
 }
 
 .iconBtn {
@@ -193,7 +193,7 @@
 
 .iconBtnActive {
   background: var(--accent-soft);
-  border-color: rgba(47, 163, 80, 0.35);
+  border-color: rgba(23, 104, 245, 0.35);
   color: var(--accent);
 }
 
@@ -220,7 +220,7 @@
   gap: 8px;
   padding: 10px 14px;
   border-radius: 12px;
-  border: 1px solid rgba(47, 163, 80, 0.25);
+  border: 1px solid rgba(23, 104, 245, 0.25);
   background: var(--accent-soft);
 }
 
@@ -253,7 +253,7 @@
 }
 
 .bulkBtn:hover:not(:disabled) {
-  border-color: rgba(47, 163, 80, 0.4);
+  border-color: rgba(23, 104, 245, 0.4);
   color: var(--accent);
   background: var(--surface);
 }
@@ -426,7 +426,7 @@
   flex-wrap: wrap;
   gap: 8px;
   padding: 10px 12px;
-  border: 1px solid rgba(47, 163, 80, 0.18);
+  border: 1px solid rgba(23, 104, 245, 0.18);
   border-radius: 12px;
   background: var(--surface);
 }
@@ -452,7 +452,7 @@
 .rowActions button:hover,
 .rowActions a:hover {
   background: var(--accent-soft);
-  border-color: rgba(47, 163, 80, 0.35);
+  border-color: rgba(23, 104, 245, 0.35);
   color: var(--accent);
 }
 
@@ -523,7 +523,7 @@
 
 .pagerBtn:hover:not(:disabled) {
   color: var(--accent);
-  border-color: rgba(47, 163, 80, 0.35);
+  border-color: rgba(23, 104, 245, 0.35);
 }
 
 .pagerBtn:disabled {
@@ -562,7 +562,7 @@
   height: 16px;
   margin: 0;
   flex-shrink: 0;
-  accent-color: #2fa350;
+  accent-color: #1768f5;
   cursor: pointer;
 }
 
@@ -632,9 +632,9 @@
 
 .addBtn {
   appearance: none;
-  border: 1px solid rgba(47, 163, 80, 0.3);
+  border: 1px solid rgba(23, 104, 245, 0.3);
   background: var(--accent-soft);
-  color: #2fa350;
+  color: #1768f5;
   font: inherit;
   font-size: 0.78rem;
   font-weight: 700;
@@ -687,8 +687,8 @@
 
 .ruleTable input:not([type='checkbox']):focus {
   outline: none;
-  border-color: #2fa350;
-  box-shadow: 0 0 0 3px rgba(47, 163, 80, 0.16);
+  border-color: #1768f5;
+  box-shadow: 0 0 0 3px rgba(23, 104, 245, 0.16);
 }
 
 .ruleEmpty {

@@ -3,13 +3,13 @@
   --canvas: var(--bg);
   --surface-subtle: var(--surface-muted);
   --ink: var(--ink-strong);
-  --ink-secondary: #3d5244;
+  --ink-secondary: #33496d;
   --ink-subtle: var(--ink-faint);
   --line-strong: var(--line);
-  --accent-soft: rgba(47, 163, 80, 0.08);
+  --accent-soft: rgba(23, 104, 245, 0.08);
   --accent-tint: var(--accent-soft);
   --shadow-card: 0 1px 2px rgba(16, 30, 54, 0.04), 0 10px 28px -16px rgba(16, 30, 54, 0.16);
-  --shadow-focus: 0 0 0 3px rgba(47, 163, 80, 0.2);
+  --shadow-focus: 0 0 0 3px rgba(23, 104, 245, 0.2);
   --radius-card: 16px;
 
   display: flex;
@@ -73,7 +73,7 @@
 
 .filterBtnActive {
   background: var(--accent-soft);
-  border-color: rgba(47, 163, 80, 0.4);
+  border-color: rgba(23, 104, 245, 0.4);
   color: var(--accent);
 }
 
@@ -123,7 +123,7 @@
   appearance: none;
   border: none;
   border-radius: 10px;
-  background: linear-gradient(180deg, #2fa350 0%, #268a42 100%);
+  background: linear-gradient(180deg, #1768f5 0%, #0f56d6 100%);
   color: #fff;
   font: inherit;
   font-size: 13px;
@@ -131,12 +131,12 @@
   height: 36px;
   padding: 0 18px;
   cursor: pointer;
-  box-shadow: 0 3px 12px -4px rgba(47, 163, 80, 0.55);
+  box-shadow: 0 3px 12px -4px rgba(23, 104, 245, 0.55);
   transition: background 0.14s ease, transform 0.1s ease;
 }
 
 .applyBtn:hover {
-  background: linear-gradient(180deg, #2fa350 0%, #1f6f3a 100%);
+  background: linear-gradient(180deg, #1768f5 0%, #0b45ad 100%);
 }
 
 .applyBtn:active {
@@ -226,7 +226,7 @@
 
 .kpi:hover {
   transform: translateY(-2px);
-  border-color: rgba(47, 163, 80, 0.28);
+  border-color: rgba(23, 104, 245, 0.28);
 }
 
 .kpiIcon {
@@ -238,7 +238,7 @@
   flex-shrink: 0;
   color: #fff;
   font-size: 15px;
-  background: linear-gradient(135deg, var(--kpi-color, var(--accent)) 0%, #268a42 100%);
+  background: linear-gradient(135deg, var(--kpi-color, var(--accent)) 0%, #0f56d6 100%);
   box-shadow: 0 8px 18px -8px var(--kpi-color, var(--accent));
 }
 
@@ -266,13 +266,13 @@
   --kpi-color: #e5484d;
 }
 .kpiAccent {
-  --kpi-color: #2fa350;
+  --kpi-color: #1768f5;
 }
 .kpiViolet {
   --kpi-color: #7c3aed;
 }
 .kpiOk {
-  --kpi-color: #2fa350;
+  --kpi-color: #0ca678;
 }
 
 /* ── Grids ── */
@@ -328,8 +328,8 @@
 }
 
 .card:hover {
-  border-color: rgba(47, 163, 80, 0.26);
-  box-shadow: 0 1px 2px rgba(16, 30, 54, 0.04), 0 18px 40px -22px rgba(47, 163, 80, 0.35);
+  border-color: rgba(23, 104, 245, 0.26);
+  box-shadow: 0 1px 2px rgba(16, 30, 54, 0.04), 0 18px 40px -22px rgba(23, 104, 245, 0.35);
 }
 
 .cardFlow {
@@ -422,7 +422,7 @@
 
 .hFill {
   height: 100%;
-  background: linear-gradient(90deg, #2fa350 0%, #56b3f0 100%);
+  background: linear-gradient(90deg, #1768f5 0%, #56b3f0 100%);
   border-radius: 999px;
   min-width: 3px;
   transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
@@ -480,7 +480,7 @@
 
 .vFill {
   width: 100%;
-  background: linear-gradient(180deg, #56b3f0 0%, #2fa350 100%);
+  background: linear-gradient(180deg, #56b3f0 0%, #1768f5 100%);
   border-radius: 6px 6px 0 0;
   min-height: 4px;
   transition: height 0.5s cubic-bezier(0.22, 1, 0.36, 1);

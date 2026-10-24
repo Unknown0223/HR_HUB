@@ -46,7 +46,7 @@
 }
 
 .btnLoad {
-  background: #2fa350;
+  background: #1768f5;
   color: #fff;
   width: 100%;
 }
@@ -131,7 +131,7 @@
   display: flex;
   gap: 0.75rem;
   font-size: 0.75rem;
-  color: #2fa350;
+  color: #1768f5;
 }
 
 .switch {
@@ -161,8 +161,8 @@
 
 .tabActive {
   background: var(--tint-info, #e1f0ff);
-  border-color: #2fa350;
-  color: #268a42;
+  border-color: #1768f5;
+  color: #0f56d6;
   font-weight: 600;
 }
 

@@ -71,7 +71,7 @@
 }
 
 .radio input {
-  accent-color: #2fa350;
+  accent-color: #1768f5;
 }
 
 .tplBox {
@@ -97,7 +97,7 @@
   box-sizing: border-box;
   border: 1.5px solid var(--line);
   background: var(--surface);
-  color: #2fa350;
+  color: #1768f5;
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 600;
@@ -204,7 +204,7 @@
 .tplSave {
   appearance: none;
   border: none;
-  background: #2fa350;
+  background: #1768f5;
   color: #fff;
   font: inherit;
   font-size: 0.8rem;
@@ -274,14 +274,14 @@
 
 .ruleInput:focus {
   outline: none;
-  border-color: #2fa350;
+  border-color: #1768f5;
   box-shadow: 0 0 0 2px rgba(54, 153, 255, 0.12);
 }
 
 .addBtn {
   appearance: none;
   border: none;
-  background: #2fa350;
+  background: #1768f5;
   color: #fff;
   width: 36px;
   height: 36px;

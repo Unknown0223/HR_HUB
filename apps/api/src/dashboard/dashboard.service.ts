@@ -469,6 +469,8 @@ export class DashboardService {
       not_started: 0,
       leave: 0,
       day_off: 0,
+      sick: 0,
+      trip: 0,
     };
 
     const employmentTypeLabel = (t: string | null | undefined) => {

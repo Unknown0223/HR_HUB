@@ -330,7 +330,7 @@ export function RosterChangeFormModal({
                 appearance: 'none',
                 border: 'none',
                 background: 'none',
-                color: '#2fa350',
+                color: '#1768f5',
                 cursor: 'pointer',
                 padding: 0,
                 font: 'inherit',
