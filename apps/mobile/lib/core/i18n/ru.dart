@@ -5,6 +5,7 @@ import 'ru_feedback.dart';
 import 'ru_home.dart';
 import 'ru_profile.dart';
 import 'ru_requests.dart';
+import 'ru_tenure.dart';
 
 /// Russian text by its Uzbek source, split by app area. Not const: areas may repeat a key.
 final Map<String, String> ruText = {
@@ -15,4 +16,5 @@ final Map<String, String> ruText = {
   ...ruProfile,
   ...ruAuth,
   ...ruFeedback,
+  ...ruTenure,
 };

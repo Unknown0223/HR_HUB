@@ -19,6 +19,10 @@ class MeRepository {
 
   Future<Map<String, dynamic>> requests() => _api.get('/me/requests');
 
+  /// `{hiredAt, totalDays, duration, stage, stageProgress, next, nextAnniversary, timeline}`;
+  /// `{hiredAt: null}` when HR has not set the hire date.
+  Future<Map<String, dynamic>> myTenure() => _api.get('/me/tenure');
+
   Future<List<dynamic>> absenceTypes() async {
     final data = await _api.getDynamic('/me/absence-types');
     if (data is List) return data;

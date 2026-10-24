@@ -7,6 +7,7 @@ import '../../core/i18n/app_lang.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/my_avatar.dart';
 import '../feedback/feedback_screens.dart';
+import '../tenure/tenure_screen.dart';
 import '../../shared/widgets.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -35,12 +36,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       body: SafeArea(
         child: RefreshIndicator(
           color: AppColors.accent,
-          onRefresh: () => ref.read(authProvider.notifier).refreshMe(),
+          onRefresh: () {
+            ref.invalidate(myTenureProvider);
+            return ref.read(authProvider.notifier).refreshMe();
+          },
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
             children: [
               SceneHeading(context.t('Profil')),
               _HeaderCard(user: user),
+              const TenureCard(),
               if (user?.hasTeam == true) ...[
                 const SizedBox(height: 14),
                 _TeamCard(

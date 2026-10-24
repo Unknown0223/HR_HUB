@@ -28,6 +28,7 @@ import '../../features/settings/settings_screens.dart';
 import '../../features/team/team_kiosk_screen.dart';
 import '../../features/team/team_member_screen.dart';
 import '../../features/team/team_screen.dart';
+import '../../features/tenure/tenure_screen.dart';
 import '../../features/tracking/gps_track_screen.dart';
 import '../auth/auth_state.dart';
 import '../security/app_permissions.dart';
@@ -176,6 +177,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/help', builder: (_, __) => const HelpScreen()),
       GoRoute(path: '/modules', builder: (_, __) => const ModulesScreen()),
       GoRoute(path: '/gps-track', builder: (_, _) => const GpsTrackScreen()),
+      GoRoute(path: '/tenure', builder: (_, _) => const TenureScreen()),
     ],
   );
 });

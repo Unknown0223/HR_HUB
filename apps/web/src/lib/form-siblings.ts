@@ -726,6 +726,13 @@ export const FORM_SIBLINGS: Record<string, SiblingGroup> = {
     title: 'Предложения и жалобы',
     siblings: [{ label: 'Рассылка новостей и решений', href: '/broadcasts' }],
   },
+  tenure: {
+    title: 'Выслуга лет',
+    siblings: [
+      { label: 'Изменения оплаты труда', href: '/catalog/wage-changes' },
+      { label: 'Отчет по стажам', href: '/catalog/reports/tenure' },
+    ],
+  },
   broadcasts: {
     title: 'Рассылка новостей и решений',
     siblings: [

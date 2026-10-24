@@ -36,6 +36,12 @@ export const NOTIFICATION_CATEGORIES = [
     hint: 'Новые предложения и жалобы, ответы сотрудников (для HR)',
     entities: ['feedback'],
   },
+  {
+    id: 'tenure',
+    label: 'Стаж и оклад',
+    hint: 'Годовщины работы, конец испытательного срока, рекомендации по повышению оклада',
+    entities: ['tenure', 'salary-recommendation'],
+  },
 ] as const;
 
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number]['id'];

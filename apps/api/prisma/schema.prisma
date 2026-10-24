@@ -278,6 +278,9 @@ model Tenant {
   feedback                      Feedback[]
   feedbackMessages              FeedbackMessage[]
   broadcasts                    Broadcast[]
+  bitrixUserLinks               BitrixUserLink[]
+  salaryRecommendations         SalaryRecommendation[]
+  tenureEvents                  TenureEvent[]
   employeeRelatives             EmployeeRelative[]
   employeeCertificates          EmployeeCertificate[]
   employeeTenures               EmployeeTenure[]
@@ -321,19 +324,20 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  tenant               Tenant?               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant               Tenant?                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   notifications        Notification[]
   accessScopes         UserAccessScope[]
   sessions             UserSession[]
   telegramLink         TelegramLink?
   authTokens           AuthToken[]
-  recruitingVacancies  Vacancy[]             @relation("VacancyRecruiter")
-  recruitingCandidates Candidate[]           @relation("CandidateRecruiter")
+  recruitingVacancies  Vacancy[]              @relation("VacancyRecruiter")
+  recruitingCandidates Candidate[]            @relation("CandidateRecruiter")
   candidateStageEvents CandidateStageEvent[]
-  feedbackAuthored     Feedback[]            @relation("FeedbackAuthor")
-  feedbackAssigned     Feedback[]            @relation("FeedbackAssignee")
+  feedbackAuthored     Feedback[]             @relation("FeedbackAuthor")
+  feedbackAssigned     Feedback[]             @relation("FeedbackAssignee")
   feedbackMessages     FeedbackMessage[]
-  broadcastsAuthored   Broadcast[]           @relation("BroadcastAuthor")
+  salaryDecisions      SalaryRecommendation[]
+  broadcastsAuthored   Broadcast[]            @relation("BroadcastAuthor")
   broadcastInbox       BroadcastRecipient[]
 
   @@index([tenantId])
@@ -665,6 +669,9 @@ model Employee {
   hiredFromCandidates           Candidate[]
   feedback                      Feedback[]
   broadcastInbox                BroadcastRecipient[]
+  bitrixLink                    BitrixUserLink?
+  salaryRecommendations         SalaryRecommendation[]
+  tenureEvents                  TenureEvent[]
 
   @@unique([tenantId, tabNumber])
   @@index([tenantId])
@@ -2621,8 +2628,9 @@ model WageChange {
   postedBy       String?           @map("posted_by")
   createdAt      DateTime          @default(now()) @map("created_at")
 
-  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  tenant          Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee        Employee               @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  recommendations SalaryRecommendation[]
 
   @@index([tenantId, employeeId])
   @@index([tenantId, status])
@@ -3931,6 +3939,81 @@ model BroadcastRecipient {
   @@id([broadcastId, userId])
   @@index([userId, readAt])
   @@map("broadcast_recipients")
+}
+
+/// Bitrix24 user matched to an employee, with task stats from the last sync.
+model BitrixUserLink {
+  id              String    @id @default(uuid()) @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  employeeId      String    @unique @map("employee_id") @db.Uuid
+  bitrixUserId    String    @map("bitrix_user_id")
+  bitrixName      String?   @map("bitrix_name")
+  /// email | phone | name | manual
+  matchedBy       String    @map("matched_by")
+  tasksTotal      Int       @default(0) @map("tasks_total")
+  tasksDone       Int       @default(0) @map("tasks_done")
+  tasksDoneOnTime Int       @default(0) @map("tasks_done_on_time")
+  tasksOverdue    Int       @default(0) @map("tasks_overdue")
+  periodFrom      DateTime? @map("period_from")
+  syncedAt        DateTime? @map("synced_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, bitrixUserId])
+  @@map("bitrix_user_links")
+}
+
+/// Salary raise suggestion for one tenure milestone; accepting it creates a WageChange draft.
+model SalaryRecommendation {
+  id                String    @id @default(uuid()) @db.Uuid
+  tenantId          String    @map("tenant_id") @db.Uuid
+  employeeId        String    @map("employee_id") @db.Uuid
+  /// m12, m24, m36, ... — one recommendation per milestone
+  milestoneKey      String    @map("milestone_key")
+  milestoneMonths   Int       @map("milestone_months")
+  tenureMonths      Int       @map("tenure_months")
+  basePercent       Decimal   @map("base_percent") @db.Decimal(5, 2)
+  score             Int?
+  percent           Decimal   @db.Decimal(5, 2)
+  baseSalary        Decimal?  @map("base_salary") @db.Decimal(14, 2)
+  recommendedSalary Decimal?  @map("recommended_salary") @db.Decimal(14, 2)
+  factors           Json
+  /// pending | accepted | rejected | postponed
+  status            String    @default("pending")
+  postponedUntil    DateTime? @map("postponed_until") @db.Date
+  wageChangeId      String?   @map("wage_change_id") @db.Uuid
+  decidedByUserId   String?   @map("decided_by_user_id") @db.Uuid
+  decidedAt         DateTime? @map("decided_at")
+  note              String?
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee   Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  wageChange WageChange? @relation(fields: [wageChangeId], references: [id], onDelete: SetNull)
+  decidedBy  User?       @relation(fields: [decidedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, employeeId, milestoneKey])
+  @@index([tenantId, status])
+  @@map("salary_recommendations")
+}
+
+/// Sent tenure notices (anniversaries, probation end), so each goes out once.
+model TenureEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  key        String
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, employeeId, key])
+  @@map("tenure_events")
 }
 
 model EmployeeRelative {

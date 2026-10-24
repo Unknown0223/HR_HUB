@@ -34,6 +34,7 @@ import { AccessModule } from './access/access.module';
 import { AdvancesModule } from './advances/advances.module';
 import { RecruitmentModule } from './recruitment/recruitment.module';
 import { FeedbackModule } from './feedback/feedback.module';
+import { TenureModule } from './tenure/tenure.module';
 
 @Module({
   imports: [
@@ -71,6 +72,7 @@ import { FeedbackModule } from './feedback/feedback.module';
     TelegramModule,
     RecruitmentModule,
     FeedbackModule,
+    TenureModule,
     TrackingModule,
     TeamModule,
     AccessModule,

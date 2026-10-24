@@ -1,0 +1,429 @@
+/* ── Stage cards ── */
+.lifeHead {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-bottom: 12px;
+}
+
+.lifeTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.stageGrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.stageCard {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--stage-color) 5%, var(--surface));
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease, transform 0.12s ease;
+}
+
+.stageCard:hover {
+  border-color: color-mix(in srgb, var(--stage-color) 55%, var(--line));
+  transform: translateY(-1px);
+}
+
+.stageCardActive {
+  border-color: var(--stage-color);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--stage-color) 16%, transparent);
+}
+
+.stageCardEmpty {
+  opacity: 0.6;
+}
+
+.stageLabel {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--stage-color);
+}
+
+.stageCount {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.stageCount small {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink-muted);
+}
+
+.stageTitle {
+  font-size: 12px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.track {
+  height: 5px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--stage-color) 14%, var(--surface-muted));
+  overflow: hidden;
+}
+
+.trackFill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--stage-color);
+}
+
+/* ── Table cells ── */
+.tableWrap {
+  overflow-x: auto;
+  padding: 0;
+}
+
+.tableWrap table th {
+  white-space: nowrap;
+}
+
+.tableWrap tbody tr {
+  cursor: pointer;
+}
+
+.tableWrap tbody tr:hover {
+  background: var(--surface-muted);
+}
+
+.rowActive {
+  background: color-mix(in srgb, #1768f5 6%, var(--surface)) !important;
+}
+
+.who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 180px;
+}
+
+.who b {
+  font-weight: 650;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--pill-color);
+  background: color-mix(in srgb, var(--pill-color) 12%, transparent);
+}
+
+.miniTrack {
+  width: 90px;
+  height: 4px;
+  margin-top: 5px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+
+.miniTrack span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--pill-color);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.sub {
+  display: block;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.up {
+  color: #0ca678;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.warn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 13px;
+  border-radius: 10px;
+  background: #fff8e6;
+  border: 1px solid #fde7b0;
+  color: #92400e;
+  font-size: 13px;
+}
+
+/* ── Drawer timeline ── */
+.timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tlItem {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  padding: 0 0 12px;
+  font-size: 13px;
+}
+
+.tlItem::before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  top: 16px;
+  bottom: 0;
+  width: 2px;
+  background: var(--line);
+}
+
+.tlItem:last-child::before {
+  display: none;
+}
+
+.tlReached::before {
+  background: var(--stage-color);
+}
+
+.tlDot {
+  position: relative;
+  z-index: 1;
+  width: 14px;
+  height: 14px;
+  margin: 2px 4px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: var(--surface);
+}
+
+.tlReached .tlDot {
+  border-color: var(--stage-color);
+  background: var(--stage-color);
+}
+
+.tlCurrent .tlDot {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--stage-color) 22%, transparent);
+}
+
+.tlCurrent b {
+  color: var(--stage-color);
+}
+
+.tlDate {
+  font-size: 12px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Score / factors ── */
+.scoreBox {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.scoreBox div {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+.scoreBox b {
+  display: block;
+  font-size: 18px;
+  color: var(--ink-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.factor {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.factor small {
+  grid-column: 1 / -1;
+  margin-top: -4px;
+  color: var(--ink-faint);
+  font-size: 11.5px;
+}
+
+.factorTrack {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+
+.factorTrack span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--factor-color, #1768f5);
+}
+
+.factor b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.recBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, #0ca678 35%, var(--line));
+  background: color-mix(in srgb, #0ca678 6%, var(--surface));
+}
+
+.recBig {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 13px;
+}
+
+.recBig b {
+  font-size: 22px;
+  color: #0ca678;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ── Settings ── */
+.settingsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+  align-items: start;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+
+.formGrid label,
+.msRow label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.msRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 34px;
+  gap: 8px;
+  align-items: end;
+}
+
+.hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-muted);
+  line-height: 1.5;
+}
+
+.steps {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  line-height: 1.6;
+}
+
+.statusLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 13px;
+}
+
+.mapTable {
+  max-height: 420px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.mapTable select {
+  width: 100%;
+  max-width: 280px;
+}
+
+@media (max-width: 1200px) {
+  .stageGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .settingsGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .stageGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .formGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .scoreBox {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

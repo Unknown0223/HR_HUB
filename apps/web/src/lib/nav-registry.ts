@@ -70,7 +70,7 @@ export const NAV_SECTIONS: NavSection[] = [
     id: 'employees',
     label: 'Сотрудники',
     faIcon: 'fa-users',
-    prefixes: ['/employees'],
+    prefixes: ['/employees', '/tenure'],
     groups: [
       {
         id: 'staff',
@@ -82,6 +82,13 @@ export const NAV_SECTIONS: NavSection[] = [
             href: '/employees',
             faIcon: 'fa-users',
             aliases: ['/employees?tab=dismissed', '/employees?tab=gph'],
+          },
+          {
+            id: 'tenure',
+            label: 'Выслуга лет',
+            href: '/tenure',
+            faIcon: 'fa-hourglass-half',
+            aliases: ['/tenure?tab=raises', '/tenure?tab=settings'],
           },
           { id: 'persons', label: 'Физические лица', href: '/catalog/persons', faIcon: 'fa-address-card' },
           { id: 'gph-contracts', label: 'Договоры ГПХ', href: '/catalog/gph-contracts', faIcon: 'fa-file-contract' },

@@ -1278,10 +1278,17 @@ export class SettingsService {
     // SMTP password is write-only (managed via /mail/settings).
     return rows.map((r) => {
       const c = asMeta(r.config);
+      if (c.sys === 'bitrix24') return this.maskBitrix(r);
       if (c.sys !== 'smtp' || !('password' in c)) return r;
       const { password: _password, ...rest } = c;
       return { ...r, config: { ...rest, hasPassword: Boolean(_password) } };
     });
+  }
+
+  /** The Bitrix24 webhook is a portal credential, managed only via /tenure/bitrix. */
+  private maskBitrix<T extends { config: Prisma.JsonValue | null }>(row: T) {
+    const { webhook, users: _users, ...rest } = asMeta(row.config);
+    return { ...row, config: { ...rest, hasWebhook: Boolean(webhook) } };
   }
 
   createIntegration(tenantId: string, dto: CreateIntegrationDto) {
@@ -1313,14 +1320,21 @@ export class SettingsService {
       where: { id, tenantId },
     });
     if (!row) throw new NotFoundException('Integration not found');
+    const isBitrix = asMeta(row.config).sys === 'bitrix24';
+    const patch = asMeta(dto.config);
+    if (isBitrix) {
+      delete patch.webhook;
+      delete patch.users;
+      delete patch.sys;
+    }
     const nextConfig =
       dto.config !== undefined
         ? {
             ...asMeta(row.config),
-            ...asMeta(dto.config),
+            ...patch,
           }
         : undefined;
-    return this.prisma.externalIntegration.update({
+    const updated = await this.prisma.externalIntegration.update({
       where: { id },
       data: {
         ...(dto.isActive !== undefined
@@ -1335,6 +1349,7 @@ export class SettingsService {
           : {}),
       },
     });
+    return isBitrix ? this.maskBitrix(updated) : updated;
   }
 
   async syncIntegration(tenantId: string, id: string) {

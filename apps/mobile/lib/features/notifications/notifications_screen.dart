@@ -95,6 +95,8 @@ class NotificationsScreen extends ConsumerWidget {
                           context.push('/feedback/$entityId');
                         case 'broadcast':
                           context.go('/news');
+                        case 'tenure':
+                          context.push('/tenure');
                       }
                     },
                     child: Row(

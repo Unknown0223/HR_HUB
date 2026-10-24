@@ -27,11 +27,13 @@ import {
   FEEDBACK_START_CODE,
   FeedbackBotService,
 } from '../feedback/feedback-bot.service';
+import { TenureService } from '../tenure/tenure.service';
 
 /** Shown in the Telegram «Menu» button once the webhook is set up. */
 const BOT_COMMANDS = [
   { command: 'murojaat', description: 'Taklif, shikoyat yoki savol yuborish' },
   { command: 'murojaatlarim', description: 'Murojaatlarim va HR javoblari' },
+  { command: 'staj', description: 'Kompaniyadagi stajim va bosqichim' },
   { command: 'cancel', description: 'Joriy amalni bekor qilish' },
   { command: 'stop', description: 'Akkauntni botdan uzish' },
 ];
@@ -97,6 +99,7 @@ export class TelegramService {
     private readonly links: TelegramLinksService,
     private readonly recruitBot: RecruitmentBotService,
     private readonly feedbackBot: FeedbackBotService,
+    private readonly tenure: TenureService,
   ) {}
 
   resolveConfig(tenantId?: string | null): Promise<TelegramBotConfig> {
@@ -432,6 +435,16 @@ export class TelegramService {
       return { ok: true };
     }
 
+    if (text.split(/[\s@]/)[0] === '/staj') {
+      if (msg.chat.type && msg.chat.type !== 'private') {
+        await this.sendMessage(chatId, 'Stajni faqat bot bilan shaxsiy chatda ko‘rish mumkin.');
+        return { ok: true };
+      }
+      const res = await this.tenure.telegramSummary(fromId);
+      await this.sendMessage(chatId, res.text, res.tenantId);
+      return { ok: true };
+    }
+
     if (this.feedbackBot.isCommand(text)) {
       this.drafts.delete(fromId);
       await this.recruitBot.drop(fromId);
@@ -513,7 +526,7 @@ export class TelegramService {
         chatId,
         linked
           ? 'Bu chat Worklyn akkauntingizga ulangan: bildirishnomalar va kirish/chiqish xabarlari shu yerga keladi.\n\n' +
-              '📝 HR ga taklif, shikoyat yoki savol: /murojaat\n📂 Murojaatlarim: /murojaatlarim\nUzish: /stop'
+              '📝 HR ga taklif, shikoyat yoki savol: /murojaat\n📂 Murojaatlarim: /murojaatlarim\n🏢 Stajim: /staj\nUzish: /stop'
           : 'Akkauntni ulash uchun Worklyn saytida yoki ilovasida «Telegram botga o‘tish» tugmasini bosing.',
       );
       return { ok: true };
