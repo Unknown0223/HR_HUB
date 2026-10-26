@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { PageSubnav } from '@/components/PageSubnav';
+import { SecretInput } from '@/components/SecretInput';
 import { apiFetch } from '@/lib/api';
 import formStyles from '../../catalog/report-templates/form.module.css';
 import shared from '../../../page-shared.module.css';
@@ -17,8 +18,10 @@ type Integration = {
 type TelegramCfg = {
   sys: 'telegram';
   botToken?: string;
+  hasBotToken?: boolean;
   botUsername?: string;
   webhookSecret?: string;
+  hasWebhookSecret?: boolean;
   publicApiUrl?: string;
   webhookUrl?: string;
 };
@@ -40,8 +43,10 @@ function asTelegramConfig(raw: unknown): TelegramCfg {
   return {
     sys: 'telegram',
     botToken: String(c.botToken || c.token || ''),
+    hasBotToken: Boolean(c.hasBotToken || c.hasToken),
     botUsername: String(c.botUsername || c.username || '').replace(/^@/, ''),
     webhookSecret: String(c.webhookSecret || ''),
+    hasWebhookSecret: Boolean(c.hasWebhookSecret),
     publicApiUrl: String(c.publicApiUrl || '').replace(/\/$/, ''),
     webhookUrl: String(c.webhookUrl || ''),
   };
@@ -57,8 +62,6 @@ export default function TelegramSettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [webhookBusy, setWebhookBusy] = useState(false);
-  const [showToken, setShowToken] = useState(false);
-
   async function load() {
     setLoading(true);
     setError('');
@@ -102,7 +105,7 @@ export default function TelegramSettingsPage() {
         {
           method: 'PATCH',
           body: JSON.stringify({
-            isActive: enabled && Boolean(token),
+            isActive: enabled && Boolean(token || cfg.hasBotToken),
             config: {
               sys: 'telegram',
               botToken: token,
@@ -182,23 +185,12 @@ export default function TelegramSettingsPage() {
 
           <div className={formStyles.field}>
             <label>Bot token (от @BotFather)</label>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <input
-                type={showToken ? 'text' : 'password'}
-                value={cfg.botToken || ''}
-                onChange={(e) => setCfg((c) => ({ ...c, botToken: e.target.value }))}
-                placeholder="123456:ABC..."
-                autoComplete="off"
-                style={{ flex: 1 }}
-              />
-              <button
-                type="button"
-                className={shared.btnSecondary}
-                onClick={() => setShowToken((v) => !v)}
-              >
-                {showToken ? 'Скрыть' : 'Показать'}
-              </button>
-            </div>
+            <SecretInput
+              value={cfg.botToken || ''}
+              onChange={(botToken) => setCfg((c) => ({ ...c, botToken }))}
+              stored={cfg.hasBotToken}
+              placeholder="123456:ABC..."
+            />
           </div>
 
           <div className={formStyles.field}>
@@ -212,14 +204,11 @@ export default function TelegramSettingsPage() {
 
           <div className={formStyles.field}>
             <label>Webhook secret (рекомендуется)</label>
-            <input
-              type="password"
+            <SecretInput
               value={cfg.webhookSecret || ''}
-              onChange={(e) =>
-                setCfg((c) => ({ ...c, webhookSecret: e.target.value }))
-              }
+              onChange={(webhookSecret) => setCfg((c) => ({ ...c, webhookSecret }))}
+              stored={cfg.hasWebhookSecret}
               placeholder="случайная строка"
-              autoComplete="off"
             />
           </div>
 

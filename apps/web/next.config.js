@@ -17,6 +17,18 @@ const nextConfig = {
   // TypeScript is checked during `next build`. ESLint is not configured in this
   // app yet (no eslint-config-next); keep ignore until a real lint setup exists.
   eslint: { ignoreDuringBuilds: true },
+  webpack(config, { isServer, webpack }) {
+    if (!isServer) {
+      // pptxgenjs lazy-imports `node:fs`/`node:https`; webpack rejects the scheme before
+      // the package's `browser` field can stub them out.
+      config.plugins.push(
+        new webpack.NormalModuleReplacementPlugin(/^node:/, (resource) => {
+          resource.request = resource.request.replace(/^node:/, '');
+        }),
+      );
+    }
+    return config;
+  },
   async rewrites() {
     return [
       { source: '/api/:path*', destination: `${API_URL}/api/:path*` },

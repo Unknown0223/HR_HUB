@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { PageSubnav } from '@/components/PageSubnav';
+import { SecretInput } from '@/components/SecretInput';
 import { apiFetch } from '@/lib/api';
 import formStyles from '../../catalog/report-templates/form.module.css';
 import shared from '../../../page-shared.module.css';
@@ -151,12 +152,11 @@ export default function SmtpSettingsPage() {
 
           <div className={formStyles.field}>
             <label>Пароль{data.hasPassword ? ' (сохранён — оставьте пустым, чтобы не менять)' : ''}</label>
-            <input
-              type="password"
+            <SecretInput
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={data.hasPassword ? '••••••••' : 'пароль приложения'}
-              autoComplete="new-password"
+              onChange={setPassword}
+              stored={data.hasPassword}
+              placeholder="пароль приложения"
             />
           </div>
 

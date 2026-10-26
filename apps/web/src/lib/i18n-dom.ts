@@ -13,6 +13,8 @@ export type UzDictionary = {
 const CYR = /[А-Яа-яЁё]/;
 const ATTRS = ['placeholder', 'title', 'aria-label', 'alt'] as const;
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'NOSCRIPT', 'CODE', 'PRE']);
+/** Content is user input, but placeholder/title are still UI text. */
+const ATTRS_ONLY_TAGS = new Set(['TEXTAREA']);
 
 const word = (stem: string) => new RegExp(`(?<![а-яё])${stem}(?![а-яё])`, 'gi');
 const MONTHS: Array<[RegExp, string]> = [
@@ -49,7 +51,8 @@ const MONTHS: Array<[RegExp, string]> = [
 const keepCase = (src: string, uz: string) =>
   src[0] === src[0].toUpperCase() ? uz[0].toUpperCase() + uz.slice(1) : uz;
 
-type Compiled = { re: RegExp; slots: string[]; uz: string };
+/** `literal` = length of the fixed text; the most specific matching pattern wins. */
+type Compiled = { re: RegExp; slots: string[]; uz: string; literal: number };
 
 function escapeRe(s: string) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -78,7 +81,8 @@ function compile(dict: UzDictionary) {
     if (!words || !slots.length) continue;
     const anchor = words.reduce((a, b) => (b.length > a.length ? b : a));
     const list = byAnchor.get(anchor) ?? [];
-    list.push({ re: new RegExp(src, 's'), slots, uz });
+    const literal = parts.filter((p) => !/^\{[\w.]+\}$/.test(p)).join('').length;
+    list.push({ re: new RegExp(src, 's'), slots, uz, literal });
     byAnchor.set(anchor, list);
   }
   return byAnchor;
@@ -102,19 +106,24 @@ function createTranslator(dict: UzDictionary) {
     const words = core.toLowerCase().match(/[а-яё]+/g);
     if (words && depth < 2) {
       const seen = new Set<Compiled>();
+      let best: { c: Compiled; m: RegExpExecArray } | undefined;
       for (const w of words) {
         for (const c of byAnchor.get(w) ?? []) {
           if (seen.has(c)) continue;
           seen.add(c);
+          if (best && c.literal <= best.c.literal) continue;
           const m = c.re.exec(core);
-          if (!m) continue;
-          let out = c.uz;
-          c.slots.forEach((slot, i) => {
-            const value = m[i + 1];
-            out = out.replace(slot, CYR.test(value) ? translateCore(value.trim(), depth + 1) : value);
-          });
-          return out;
+          if (m) best = { c, m };
         }
+      }
+      if (best) {
+        const { c, m } = best;
+        let out = c.uz;
+        c.slots.forEach((slot, i) => {
+          const value = m[i + 1];
+          out = out.replace(slot, CYR.test(value) ? translateCore(value.trim(), depth + 1) : value);
+        });
+        return out;
       }
     }
     return translateDates(core);
@@ -167,6 +176,7 @@ export function startDomTranslation(dict: UzDictionary, root: HTMLElement = docu
     if (!v || !CYR.test(v)) return;
     const recs = attrs.get(el) ?? {};
     if (recs[name]?.uz === v) return;
+    if (skipped(ATTRS_ONLY_TAGS.has(el.tagName) ? el.parentElement : el)) return;
     const uz = tr(v);
     if (uz === v) return;
     recs[name] = { ru: v, uz };
@@ -181,16 +191,24 @@ export function startDomTranslation(dict: UzDictionary, root: HTMLElement = docu
     }
     if (node.nodeType !== Node.ELEMENT_NODE) return;
     const el = node as Element;
+    const doAttrs = (e: Element) => {
+      for (const a of ATTRS) if (e.hasAttribute(a)) doAttr(e, a);
+    };
+    if (ATTRS_ONLY_TAGS.has(el.tagName)) {
+      doAttrs(el);
+      return;
+    }
     if (skipped(el)) return;
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
-      acceptNode: (n) =>
-        n.nodeType === Node.ELEMENT_NODE && SKIP_TAGS.has((n as Element).tagName)
-          ? NodeFilter.FILTER_REJECT
-          : NodeFilter.FILTER_ACCEPT,
+      acceptNode: (n) => {
+        if (n.nodeType !== Node.ELEMENT_NODE || !SKIP_TAGS.has((n as Element).tagName)) return NodeFilter.FILTER_ACCEPT;
+        if (ATTRS_ONLY_TAGS.has((n as Element).tagName)) doAttrs(n as Element);
+        return NodeFilter.FILTER_REJECT;
+      },
     });
     for (let n: Node | null = walker.currentNode; n; n = walker.nextNode()) {
       if (n.nodeType === Node.TEXT_NODE) doText(n as Text);
-      else for (const a of ATTRS) if ((n as Element).hasAttribute(a)) doAttr(n as Element, a);
+      else doAttrs(n as Element);
     }
   }
 

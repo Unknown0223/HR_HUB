@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { SecretInput } from '@/components/SecretInput';
 import { apiFetch } from '@/lib/api';
 import { confirm } from '@/lib/dialogs';
 import { MATCHED_BY_LABELS, type BitrixStatus, type RaiseSettings } from '@/lib/tenure';
@@ -320,14 +321,13 @@ function BitrixCard({ isAdmin, onChanged }: { isAdmin: boolean; onChanged: (m: s
             <li>Скопируйте адрес вида https://ваш-портал.bitrix24.ru/rest/1/xxxxxxxx/ и вставьте ниже.</li>
           </ol>
           <div className={rs.toolbar}>
-            <input
-              type="password"
-              autoComplete="off"
-              placeholder={b.configured ? 'Новый адрес вебхука (заменит текущий)' : 'https://…/rest/1/…/'}
-              value={webhook}
-              onChange={(e) => setWebhook(e.target.value)}
-              style={{ flex: 1, minWidth: 260 }}
-            />
+            <div style={{ flex: 1, minWidth: 260 }}>
+              <SecretInput
+                value={webhook}
+                onChange={setWebhook}
+                placeholder={b.configured ? 'Новый адрес вебхука (заменит текущий)' : 'https://…/rest/1/…/'}
+              />
+            </div>
             <button type="button" className={`${rs.btn} ${rs.btnPrimary}`} onClick={() => void connect()} disabled={!webhook.trim() || !!busy}>
               {b.configured ? 'Заменить' : 'Подключить'}
             </button>

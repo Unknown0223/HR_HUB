@@ -14,6 +14,8 @@ export type Billz1Config = {
   sys?: string;
   subject?: string;
   secretKey?: string;
+  /** The key is write-only; the server only says whether one is stored. */
+  hasSecretKey?: boolean;
   lastLoadFrom?: string;
   lastLoadTo?: string;
   sales?: Billz1Sale[];

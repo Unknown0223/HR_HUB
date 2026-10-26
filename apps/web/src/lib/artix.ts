@@ -43,6 +43,8 @@ export type ArtixConfig = {
   soapUrl?: string;
   login?: string;
   password?: string;
+  /** The password is write-only; the server only says whether one is stored. */
+  hasPassword?: boolean;
   manualAttach?: boolean;
   badgeTemplateIds?: string[];
   extraPositions?: string[];

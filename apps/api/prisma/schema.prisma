@@ -281,6 +281,8 @@ model Tenant {
   bitrixUserLinks               BitrixUserLink[]
   salaryRecommendations         SalaryRecommendation[]
   tenureEvents                  TenureEvent[]
+  aiConversations               AiConversation[]
+  aiProviders                   AiProvider[]
   employeeRelatives             EmployeeRelative[]
   employeeCertificates          EmployeeCertificate[]
   employeeTenures               EmployeeTenure[]
@@ -339,6 +341,7 @@ model User {
   salaryDecisions      SalaryRecommendation[]
   broadcastsAuthored   Broadcast[]            @relation("BroadcastAuthor")
   broadcastInbox       BroadcastRecipient[]
+  aiConversations      AiConversation[]
 
   @@index([tenantId])
   @@map("users")
@@ -3999,6 +4002,100 @@ model SalaryRecommendation {
   @@unique([tenantId, employeeId, milestoneKey])
   @@index([tenantId, status])
   @@map("salary_recommendations")
+}
+
+/// AI assistant chat thread; private to its author.
+model AiConversation {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  title     String   @default("Новая беседа")
+  /// { from, to, divisionIds, topics } — defaults for every data request in the thread
+  filters   Json?
+  /// Run changing API calls without asking; deletions are always confirmed
+  autoApprove Boolean @default(false) @map("auto_approve")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  tenant      Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages    AiMessage[]
+  attachments AiAttachment[]
+
+  @@index([tenantId, userId, updatedAt])
+  @@map("ai_conversations")
+}
+
+/// File or image sent to the assistant; text is extracted once on upload.
+model AiAttachment {
+  id             String   @id @default(uuid()) @db.Uuid
+  conversationId String   @map("conversation_id") @db.Uuid
+  /// null until the message it was attached to is sent
+  messageId      String?  @map("message_id") @db.Uuid
+  name           String
+  mime           String
+  size           Int
+  /// image | file
+  kind           String
+  /// Extracted text (spreadsheets, documents) for the model
+  text           String?
+  /// Re-encoded JPEG for images (bounded size), sent to vision models and used for previews
+  data           Bytes?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  message      AiMessage?     @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, messageId])
+  @@map("ai_attachments")
+}
+
+/// LLM endpoint for the AI assistant; tried in `sortOrder`, the next one takes over on failure.
+model AiProvider {
+  id         String    @id @default(uuid()) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  /// gemini | groq | openrouter | cerebras | mistral | github | custom
+  kind       String
+  label      String
+  baseUrl    String    @map("base_url")
+  model      String
+  /// AES-256-GCM, base64(iv || tag || ciphertext); never returned by the API
+  keyEnc     String    @map("key_enc")
+  /// Last 4 characters, for the settings list
+  keyHint    String    @map("key_hint")
+  enabled    Boolean   @default(true)
+  sortOrder  Int       @default(0) @map("sort_order")
+  lastOkAt   DateTime? @map("last_ok_at")
+  lastError  String?   @map("last_error")
+  lastErrorAt DateTime? @map("last_error_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, sortOrder])
+  @@map("ai_providers")
+}
+
+model AiMessage {
+  id             String   @id @default(uuid()) @db.Uuid
+  conversationId String   @map("conversation_id") @db.Uuid
+  /// user | assistant
+  role           String
+  content        String   @default("")
+  /// pending | done | error
+  status         String   @default("done")
+  presentation   Json?
+  /// provider, model, tools used, progress steps, failed attempts
+  meta           Json?
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  attachments  AiAttachment[]
+
+  @@index([conversationId, createdAt])
+  @@map("ai_messages")
 }
 
 /// Sent tenure notices (anniversaries, probation end), so each goes out once.

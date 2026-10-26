@@ -23,6 +23,7 @@ import {
   UpdateSystemSettingsDto,
   UpdateUserDto,
 } from './dto';
+import { maskSecrets, secretPatch } from './integration-secrets';
 import { KNOWN_DICTIONARIES, KNOWN_INTEGRATIONS } from './known-dictionaries';
 import {
   fioVariants,
@@ -1275,14 +1276,13 @@ export class SettingsService {
       where: { tenantId },
       orderBy: { createdAt: 'desc' },
     });
-    // SMTP password is write-only (managed via /mail/settings).
-    return rows.map((r) => {
-      const c = asMeta(r.config);
-      if (c.sys === 'bitrix24') return this.maskBitrix(r);
-      if (c.sys !== 'smtp' || !('password' in c)) return r;
-      const { password: _password, ...rest } = c;
-      return { ...r, config: { ...rest, hasPassword: Boolean(_password) } };
-    });
+    return rows.map((r) => this.maskIntegration(r));
+  }
+
+  private maskIntegration<T extends { config: Prisma.JsonValue | null }>(row: T) {
+    const c = asMeta(row.config);
+    if (c.sys === 'bitrix24') return this.maskBitrix(row);
+    return { ...row, config: maskSecrets(c) };
   }
 
   /** The Bitrix24 webhook is a portal credential, managed only via /tenure/bitrix. */
@@ -1291,8 +1291,8 @@ export class SettingsService {
     return { ...row, config: { ...rest, hasWebhook: Boolean(webhook) } };
   }
 
-  createIntegration(tenantId: string, dto: CreateIntegrationDto) {
-    return this.prisma.externalIntegration.create({
+  async createIntegration(tenantId: string, dto: CreateIntegrationDto) {
+    const row = await this.prisma.externalIntegration.create({
       data: {
         tenantId,
         type: dto.type,
@@ -1301,6 +1301,7 @@ export class SettingsService {
         config: dto.config as Prisma.InputJsonValue | undefined,
       },
     });
+    return this.maskIntegration(row);
   }
 
   async toggleIntegration(tenantId: string, id: string, isActive: boolean) {
@@ -1321,7 +1322,7 @@ export class SettingsService {
     });
     if (!row) throw new NotFoundException('Integration not found');
     const isBitrix = asMeta(row.config).sys === 'bitrix24';
-    const patch = asMeta(dto.config);
+    const patch = secretPatch(asMeta(dto.config));
     if (isBitrix) {
       delete patch.webhook;
       delete patch.users;
@@ -1349,7 +1350,7 @@ export class SettingsService {
           : {}),
       },
     });
-    return isBitrix ? this.maskBitrix(updated) : updated;
+    return this.maskIntegration(updated);
   }
 
   async syncIntegration(tenantId: string, id: string) {

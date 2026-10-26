@@ -34,6 +34,8 @@ export type BillzSale = {
 export type BillzConfig = {
   sys?: string;
   secretToken?: string;
+  /** The token is write-only; the server only says whether one is stored. */
+  hasSecretToken?: boolean;
   mappings?: BillzMapping[];
   users?: BillzUser[];
   divisions?: BillzDivision[];

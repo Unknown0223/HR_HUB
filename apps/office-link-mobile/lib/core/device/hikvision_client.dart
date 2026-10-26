@@ -14,6 +14,22 @@ const kTimeout = 'timeout';
 const kOffline = 'offline';
 const kError = 'error';
 
+String? _stableSerial(String serial) {
+  final v = serial.trim();
+  if (v.length < 5 || v.length > 64) return null;
+  if (v.toLowerCase().startsWith('lan-') || v.toLowerCase().startsWith('mac-')) return null;
+  if (RegExp(r'^\d{1,6}$').hasMatch(v)) return null;
+  return v;
+}
+
+String? _macKey(String mac) {
+  final hex = mac.toLowerCase().replaceAll(RegExp(r'[^0-9a-f]'), '');
+  if (hex.length != 12 || RegExp(r'^0+$').hasMatch(hex)) return null;
+  return 'mac-$hex';
+}
+
+String deviceIdentity(String serial, String mac) => _stableSerial(serial) ?? _macKey(mac) ?? '';
+
 class ProbeResult {
   const ProbeResult({
     required this.kind,
@@ -324,7 +340,10 @@ class HikvisionClient {
       try {
         final doc = XmlDocument.parse(text);
         name = _xmlText(doc, ['deviceName', 'DeviceName']);
-        serial = _xmlText(doc, ['serialNumber', 'SerialNumber']);
+        serial = deviceIdentity(
+          _xmlText(doc, ['serialNumber', 'SerialNumber']),
+          _xmlText(doc, ['macAddress', 'MACAddress']),
+        );
         model = _xmlText(doc, ['model', 'Model']);
       } catch (_) {}
       if (r.status == 401) {
@@ -436,7 +455,10 @@ class HikvisionClient {
       try {
         final doc = XmlDocument.parse(text);
         name = _xmlText(doc, ['deviceName', 'DeviceName']);
-        serial = _xmlText(doc, ['serialNumber', 'SerialNumber']);
+        serial = deviceIdentity(
+          _xmlText(doc, ['serialNumber', 'SerialNumber']),
+          _xmlText(doc, ['macAddress', 'MACAddress']),
+        );
         model = _xmlText(doc, ['model', 'Model']);
       } catch (_) {}
       return ProbeResult(

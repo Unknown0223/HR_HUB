@@ -4,6 +4,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { setOpenApiDocument } from './ai/api-catalog';
 
 async function bootstrap() {
   // Face ID selfies arrive as base64 JSON — default Express 100kb limit → 413.
@@ -131,6 +132,7 @@ async function bootstrap() {
     .build();
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('docs', app, document);
+  setOpenApiDocument(document);
 
   // Railway / PaaS inject PORT; local/dev still use API_PORT.
   const port = Number(process.env.PORT ?? process.env.API_PORT ?? 3002);

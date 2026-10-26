@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { FilterPanel, useFilterFromUrl } from '@/components/FilterPanel';
 import { PageSubnav } from '@/components/PageSubnav';
+import { SecretInput } from '@/components/SecretInput';
 import { apiFetch } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
 import { fmtDate, todayISO } from '@/lib/currencies';
@@ -231,7 +232,7 @@ function Billz1SalesInner() {
     setOk('');
     setError('');
     setSubjectDraft(cfg.subject || '');
-    setSecretDraft(cfg.secretKey || '');
+    setSecretDraft('');
     setRegOpen(true);
   }
 
@@ -241,7 +242,7 @@ function Billz1SalesInner() {
       setError('Заполните обязательные поля');
       return;
     }
-    if (!cfg.subject?.trim() || !cfg.secretKey?.trim()) {
+    if (!cfg.subject?.trim() || !(cfg.secretKey?.trim() || cfg.hasSecretKey)) {
       setError('Заполните регистрационные данные Billz');
       setLoadOpen(false);
       setRegOpen(true);
@@ -280,7 +281,7 @@ function Billz1SalesInner() {
   }
 
   async function saveReg() {
-    if (!subjectDraft.trim() || !secretDraft.trim()) {
+    if (!subjectDraft.trim() || !(secretDraft.trim() || cfg.hasSecretKey)) {
       setError('Заполните обязательные поля');
       return;
     }
@@ -663,12 +664,7 @@ function Billz1SalesInner() {
               <label>
                 SECRET_KEY <span className={formStyles.req}>*</span>
               </label>
-              <textarea
-                className={ui.secret}
-                value={secretDraft}
-                onChange={(e) => setSecretDraft(e.target.value)}
-                autoComplete="off"
-              />
+              <SecretInput value={secretDraft} onChange={setSecretDraft} stored={cfg.hasSecretKey} />
             </div>
             <div className={extra.modalFooter}>
               <button

@@ -53,11 +53,25 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     if (lang !== 'uz') return;
     let stop: (() => void) | undefined;
     let cancelled = false;
-    void Promise.all([import('./i18n-dom'), import('./i18n-uz-full')]).then(([dom, dict]) => {
-      if (!cancelled) stop = dom.startDomTranslation(dict.UZ_FULL);
-    });
+    let retry: number | undefined;
+    const load = (attempt: number) => {
+      Promise.all([import('./i18n-dom'), import('./i18n-uz-full'), import('./i18n-uz-ai'), import('./i18n-uz-pages')])
+        .then(([dom, full, extra, pages]) => {
+          if (cancelled) return;
+          stop = dom.startDomTranslation({
+            exact: { ...pages.UZ_PAGES.exact, ...extra.UZ_AI.exact, ...full.UZ_FULL.exact },
+            patterns: [...extra.UZ_AI.patterns, ...pages.UZ_PAGES.patterns, ...full.UZ_FULL.patterns],
+          });
+        })
+        .catch(() => {
+          // A failed chunk load (deploy, dev rebuild, flaky network) would otherwise leave the page in Russian.
+          if (!cancelled && attempt < 5) retry = window.setTimeout(() => load(attempt + 1), 1000 * 2 ** attempt);
+        });
+    };
+    load(0);
     return () => {
       cancelled = true;
+      window.clearTimeout(retry);
       stop?.();
     };
   }, [lang]);

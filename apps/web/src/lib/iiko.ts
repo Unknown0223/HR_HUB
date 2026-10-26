@@ -32,6 +32,8 @@ export type IikoConfig = {
   url?: string;
   login?: string;
   password?: string;
+  /** The password is write-only; the server only says whether one is stored. */
+  hasPassword?: boolean;
   olapKind?: 'dishes' | 'orders';
   linkAllDivisions?: boolean;
   getIdEnabled?: boolean;

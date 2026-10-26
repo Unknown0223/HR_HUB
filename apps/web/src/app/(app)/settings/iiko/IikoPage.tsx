@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { FilterPanel, useFilterFromUrl } from '@/components/FilterPanel';
 import { PageSubnav } from '@/components/PageSubnav';
+import { SecretInput } from '@/components/SecretInput';
 import { apiFetch } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
 import { SearchLookup } from '@/app/(app)/catalog/avg-salaries/SearchLookup';
@@ -496,10 +497,10 @@ function IikoInner({ section }: { section: IikoSection }) {
                   <label>
                     Пароль <span className={formStyles.req}>*</span>
                   </label>
-                  <input
-                    type="password"
+                  <SecretInput
                     value={cfg.password || ''}
-                    onChange={(e) => patchCfg({ password: e.target.value })}
+                    onChange={(password) => patchCfg({ password })}
+                    stored={cfg.hasPassword}
                   />
                 </div>
               </div>

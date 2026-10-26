@@ -35,6 +35,7 @@ import { AdvancesModule } from './advances/advances.module';
 import { RecruitmentModule } from './recruitment/recruitment.module';
 import { FeedbackModule } from './feedback/feedback.module';
 import { TenureModule } from './tenure/tenure.module';
+import { AiModule } from './ai/ai.module';
 
 @Module({
   imports: [
@@ -73,6 +74,7 @@ import { TenureModule } from './tenure/tenure.module';
     RecruitmentModule,
     FeedbackModule,
     TenureModule,
+    AiModule,
     TrackingModule,
     TeamModule,
     AccessModule,

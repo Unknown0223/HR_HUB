@@ -144,6 +144,37 @@ class OnlineProbeTests(unittest.TestCase):
         self.assertEqual(r.kind, TIMEOUT)
 
 
+class IdentityParseTests(unittest.TestCase):
+    def test_device_id_255_is_not_a_serial(self):
+        from discovery import parse_device_payload
+
+        body = (
+            b"<DeviceInfo><deviceID>255</deviceID>"
+            b"<serialNumber>255</serialNumber>"
+            b"<macAddress>A4:D5:C2:11:22:33</macAddress>"
+            b"<deviceName>Door</deviceName></DeviceInfo>"
+        )
+        parsed = parse_device_payload(body, "application/xml")
+        self.assertEqual(parsed["serialNumber"], "mac-a4d5c2112233")
+
+    def test_two_device_ids_stay_apart(self):
+        from discovery import parse_device_payload
+
+        def one(mac: str) -> str:
+            xml = (
+                f"<DeviceInfo><serialNumber>255</serialNumber><macAddress>{mac}</macAddress></DeviceInfo>"
+            ).encode()
+            return parse_device_payload(xml)["serialNumber"]
+
+        self.assertNotEqual(one("aa:bb:cc:dd:ee:01"), one("aa:bb:cc:dd:ee:02"))
+
+    def test_real_serial_wins_over_mac(self):
+        from discovery import parse_device_payload
+
+        body = b"<DeviceInfo><serialNumber>DSK1T12345</serialNumber><macAddress>aa:bb:cc:dd:ee:ff</macAddress></DeviceInfo>"
+        self.assertEqual(parse_device_payload(body)["serialNumber"], "DSK1T12345")
+
+
 class DigestMathTests(unittest.TestCase):
     def test_response_stable(self):
         hdr = build_digest_header(

@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { FilterPanel, useFilterFromUrl } from '@/components/FilterPanel';
 import { PageSubnav } from '@/components/PageSubnav';
+import { SecretInput } from '@/components/SecretInput';
 import { apiFetch } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
 import { fmtDate, todayISO } from '@/lib/currencies';
@@ -427,12 +428,13 @@ function BillzInner({ section }: { section: BillzSection }) {
                 <label>
                   Секретный токен <span className={formStyles.req}>*</span>
                 </label>
-                <input
+                <SecretInput
                   value={cfg.secretToken || ''}
-                  onChange={(e) => {
-                    setCfg((c) => ({ ...c, secretToken: e.target.value }));
+                  onChange={(secretToken) => {
+                    setCfg((c) => ({ ...c, secretToken }));
                     setDirty(true);
                   }}
+                  stored={cfg.hasSecretToken}
                 />
               </div>
               <div>

@@ -11,6 +11,7 @@ import { REPORT_CATEGORIES, reportsByCategory } from './reports-registry';
 
 export type NavSectionId =
   | 'home'
+  | 'assistant'
   | 'employees'
   | 'hr-docs'
   | 'org'
@@ -63,6 +64,19 @@ export const NAV_SECTIONS: NavSection[] = [
         id: 'home',
         title: 'Главная',
         items: [{ id: 'dashboard', label: 'Статистика посещений', href: '/dashboard', faIcon: 'fa-chart-pie' }],
+      },
+    ],
+  },
+  {
+    id: 'assistant',
+    label: 'AI-ассистент',
+    faIcon: 'fa-robot',
+    prefixes: ['/ai-assistant'],
+    groups: [
+      {
+        id: 'assistant',
+        title: 'AI-ассистент',
+        items: [{ id: 'ai-assistant', label: 'AI-ассистент', href: '/ai-assistant', faIcon: 'fa-robot' }],
       },
     ],
   },

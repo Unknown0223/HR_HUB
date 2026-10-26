@@ -18,6 +18,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { DeviceGwClient } from '../device-gw/device-gw.client';
 import { HikvisionReachClient } from './hikvision-reach.client';
+import { deviceIdentityKey } from './device-identity';
 import { StorageService } from '../storage/storage.service';
 import { DeviceCredentialVaultService } from './device-credential-vault.service';
 import {
@@ -3900,6 +3901,7 @@ export class AttendanceService {
       port?: number;
       username?: string;
       serialNumber?: string;
+      macAddress?: string;
       name?: string;
       model?: string;
       locationId?: string;
@@ -3911,8 +3913,15 @@ export class AttendanceService {
     const password = dto.password;
     const port = dto.port ?? 80;
     const username = (dto.username || 'admin').trim() || 'admin';
-    const serial =
-      (dto.serialNumber || '').trim() || `lan-${host.replace(/\./g, '-')}`;
+    const serial = deviceIdentityKey({
+      serialNumber: dto.serialNumber,
+      macAddress: dto.macAddress,
+    });
+    if (!serial) {
+      throw new BadRequestException(
+        'Qurilma aniqlanmadi: seriya raqami yoki MAC manzil o‘qilmadi. IP manzil bo‘yicha birlashtirilmaydi.',
+      );
+    }
     const name = (dto.name || '').trim() || serial;
     const locationId = (dto.locationId || '').trim() || null;
 
@@ -3929,11 +3938,6 @@ export class AttendanceService {
     let device = await this.prisma.device.findFirst({
       where: { tenantId: tenant.id, serialNumber: serial },
     });
-    if (!device) {
-      device = await this.prisma.device.findFirst({
-        where: { tenantId: tenant.id, host },
-      });
-    }
     if (!device) {
       if (!locationId) {
         throw new BadRequestException(
@@ -3959,7 +3963,6 @@ export class AttendanceService {
       device = await this.prisma.device.update({
         where: { id: device.id },
         data: {
-          name: dto.name?.trim() || device.name,
           serialNumber: serial,
           model: dto.model || device.model,
           adapterType: 'hikvision',

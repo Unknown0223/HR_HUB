@@ -35,6 +35,7 @@ import { SidebarNav } from './SidebarNav';
 import { BrandMark } from './BrandMark';
 import { formatDateTime, NotificationPrefsDialog, SessionsDialog } from './ProfileDialogs';
 import { TelegramConnectDialog, TelegramPrompt } from './TelegramConnect';
+import { AiDock, AiRefreshBoundary } from '@/app/(app)/ai-assistant/AiDock';
 import styles from './shell.module.css';
 import sb from './sidebar.module.css';
 
@@ -622,7 +623,12 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     (searchRes.employees.length > 0 || searchRes.persons.length > 0 || searchRes.divisions.length > 0);
 
   if (!session) {
-    return <div className={styles.loading}>{t('Загрузка…')}</div>;
+    // Server HTML is always Russian; the stored language is only known on the client.
+    return (
+      <div className={styles.loading} suppressHydrationWarning>
+        {t('Загрузка…')}
+      </div>
+    );
   }
 
   const visibleSections: NavSection[] = NAV_SECTIONS.map((sec) => ({
@@ -1167,6 +1173,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       {notifyPrefsOpen ? <NotificationPrefsDialog onClose={() => setNotifyPrefsOpen(false)} /> : null}
       {telegramOpen ? <TelegramConnectDialog mode="manage" onClose={() => setTelegramOpen(false)} /> : null}
       {session ? <TelegramPrompt /> : null}
+      {session && access && (access.bypass || isHrefAllowed('/ai-assistant', '', access.allowed, false)) ? <AiDock /> : null}
 
       {screenLocked ? (
         <div className={styles.lockOverlay} role="dialog" aria-modal="true">
@@ -1355,7 +1362,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               setSearchOpen(false);
             }}
           >
-            {children}
+            <AiRefreshBoundary>{children}</AiRefreshBoundary>
           </main>
         </div>
       </div>

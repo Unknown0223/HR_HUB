@@ -8,5 +8,6 @@ import { StorageModule } from '../storage/storage.module';
   imports: [StorageModule],
   controllers: [DashboardController],
   providers: [DashboardService, DashboardOverviewService],
+  exports: [DashboardService, DashboardOverviewService],
 })
 export class DashboardModule {}

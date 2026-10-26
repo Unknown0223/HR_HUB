@@ -149,6 +149,7 @@ def register_device(
         "username": username,
         "password": password,
         "serialNumber": device.get("serialNumber") or "",
+        "macAddress": device.get("macAddress") or "",
         "name": device.get("name") or "",
         "model": device.get("model") or "",
     }

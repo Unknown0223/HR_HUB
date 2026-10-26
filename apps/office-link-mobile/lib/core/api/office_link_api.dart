@@ -195,6 +195,7 @@ class OfficeLinkApi {
       'username': username,
       'password': password,
       'serialNumber': device['serialNumber'] ?? '',
+      'macAddress': device['macAddress'] ?? '',
       'name': device['name'] ?? '',
       'model': device['model'] ?? '',
     };

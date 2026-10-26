@@ -3,6 +3,13 @@ export const UZ: Record<string, string> = {
   // ---------- Navigation: sections, groups, items ----------
   'Главная': 'Bosh sahifa',
   'Статистика посещений': 'Davomat statistikasi',
+  'Worklyn · AI-ассистент': 'Worklyn · AI-yordamchi',
+  'Выслуга лет': 'Ish staji',
+  'Аналитика подбора': 'Saralash tahlili',
+  'Рассылка новостей и решений': 'Yangiliklar va qarorlar tarqatmasi',
+  'Обратная связь': 'Fikr-mulohaza',
+  'Предложения и жалобы': 'Taklif va shikoyatlar',
+  'Видео-отметка': 'Video-belgilash',
   'Сотрудники': 'Xodimlar',
   'Персонал': 'Xodimlar tarkibi',
   'Физические лица': 'Jismoniy shaxslar',

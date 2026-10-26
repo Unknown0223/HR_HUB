@@ -263,8 +263,26 @@ def probe_online(host: str, port: int = 80, timeout: float = 2.0) -> OnlineInfo:
     )
 
 
+def _stable_serial(serial: str) -> str:
+    v = (serial or "").strip()
+    if len(v) < 5 or len(v) > 64:
+        return ""
+    if v.lower().startswith("lan-") or v.lower().startswith("mac-"):
+        return ""
+    if v.isdigit() and len(v) <= 6:
+        return ""
+    return v
+
+
+def _mac_key(mac: str) -> str:
+    hexed = "".join(ch for ch in (mac or "").lower() if ch in "0123456789abcdef")
+    if len(hexed) != 12 or set(hexed) == {"0"}:
+        return ""
+    return f"mac-{hexed}"
+
+
 def parse_device_payload(body: bytes, content_type: str = "") -> dict[str, str]:
-    serial = name = model = ""
+    serial = name = model = mac = ""
     text = body.decode("utf-8", errors="replace") if body else ""
     if "json" in (content_type or "").lower() or text.lstrip().startswith("{"):
         try:
@@ -274,20 +292,23 @@ def parse_device_payload(body: bytes, content_type: str = "") -> dict[str, str]:
             if isinstance(data, dict):
                 info = data.get("DeviceInfo") if isinstance(data.get("DeviceInfo"), dict) else data
                 if isinstance(info, dict):
-                    serial = str(info.get("serialNumber") or info.get("deviceID") or "")
+                    serial = str(info.get("serialNumber") or "")
+                    mac = str(info.get("macAddress") or "")
                     name = str(info.get("deviceName") or "")
                     model = str(info.get("model") or "")
         except Exception:
             pass
-    if not (serial or name or model) and text.strip().startswith("<"):
+    if not (serial or name or model or mac) and text.strip().startswith("<"):
         try:
             root = ET.fromstring(text)
-            serial = xml_text(root, ("serialNumber", "deviceID"))
+            serial = xml_text(root, ("serialNumber",))
+            mac = xml_text(root, ("macAddress",))
             name = xml_text(root, ("deviceName",))
             model = xml_text(root, ("model",))
         except Exception:
             pass
-    return {"serialNumber": serial, "name": name, "model": model}
+    identity = _stable_serial(serial) or _mac_key(mac)
+    return {"serialNumber": identity, "macAddress": mac, "name": name, "model": model}
 
 
 @dataclass

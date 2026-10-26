@@ -417,6 +417,7 @@ export class OfficeLinkDeviceDto {
   @ApiPropertyOptional() @IsOptional() @IsInt() port?: number;
   @ApiPropertyOptional() @IsOptional() @IsString() username?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() serialNumber?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() macAddress?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() name?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() model?: string;
   @ApiPropertyOptional({ description: 'Required when creating a new device' })

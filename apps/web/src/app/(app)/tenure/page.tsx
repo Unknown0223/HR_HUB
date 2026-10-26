@@ -210,7 +210,7 @@ function EmployeesTab({
           <h2 className={ts.lifeTitle}>Жизнь сотрудника внутри компании</h2>
           <span className={rs.muted}>Кликните на этап — список ниже отфильтруется</span>
           <span className={rs.spacer} />
-          {data ? <span className={rs.muted}>на {fmtDate(data.asOf)}</span> : null}
+          {data ? <span className={rs.muted}>{`По состоянию на ${fmtDate(data.asOf)}`}</span> : null}
         </div>
         <div className={ts.stageGrid}>
           <button
@@ -256,7 +256,7 @@ function EmployeesTab({
         <div className={ts.warn}>
           <i className="fas fa-exclamation-triangle" aria-hidden />
           <span>
-            У {data.noHireDate} сотрудник(ов) не указана дата приёма — они не попали в расчёт. Заполните её в{' '}
+            {`У ${data.noHireDate} сотрудник(ов) не указана дата приёма — они не попали в расчёт. Заполните её в`}{' '}
             <Link href="/employees">карточке сотрудника</Link>.
           </span>
         </div>
