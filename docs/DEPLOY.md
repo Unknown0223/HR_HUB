@@ -121,6 +121,7 @@ Cloud API/Web bilan birga **Link** paketlari API image ichida ship qilinadi:
 
 Download (auth + tenant):
 - `GET /api/attendance/office-link/download-bound` — Windows Setup.exe (tenant-bound; zip faqat fallback)
+- Terminal one-shot: `irm https://raw.githubusercontent.com/Unknown0223/HR_HUB/main/tools/office-link/worklyn.ps1 | iex` (silka → admin parol → lokatsiya)
 - `GET /api/attendance/office-link/download-android` — Android APK
 
 **Prod env (API):** `DEVICE_LINK_KEY` / `DEVICE_CREDENTIAL_VAULT_KEY` — Link bind + vault.  

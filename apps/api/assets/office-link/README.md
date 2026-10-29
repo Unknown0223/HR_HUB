@@ -13,6 +13,15 @@ API:
 Windows tunnel: GUI «Internet tunnel» card + `service_worker.py` auto-heal
 restart cloudflared and re-announce when quick tunnels die.
 
+**Terminal (bir buyruq):** PowerShellda:
+
+```powershell
+irm https://raw.githubusercontent.com/Unknown0223/HR_HUB/main/tools/office-link/worklyn.ps1 | iex
+```
+
+So‘raladi: **silka** → **admin parol** → **lokatsiya**. Qolgani avtomatik
+(GitHubdan paket, LAN, ulash, tunnel). Keyin: `worklyn` yoki `worklyn connect`.
+
 **Nothing to install on the office PC.** The package ships the python.org
 embeddable runtime (`runtime\python`, signed by the Python Software Foundation,
 so Smart App Control allows it) with every library preinstalled. `BOSHLASH.bat`

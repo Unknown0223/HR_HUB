@@ -60,6 +60,8 @@ PACKAGE_FILES = [
     "REPAIR-INSTALL.bat",
     "START-GW.bat",
     "link.ps1",
+    "worklyn.ps1",
+    "office_link_cli.py",
 ]
 
 
