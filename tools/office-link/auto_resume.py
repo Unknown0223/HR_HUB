@@ -494,7 +494,12 @@ def reconcile_link(
             current = f"http://{host}:{port}"
     if current:
         ok_ann = announce_best_effort(
-            root, api_url, tenant, current, device_id=device_id or None
+            root,
+            api_url,
+            tenant,
+            current,
+            device_id=device_id or None,
+            reach_mode="device",
         )
         out["steps"].append(
             {"id": "announce", "ok": ok_ann, "detail": current[:80]}

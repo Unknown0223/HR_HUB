@@ -759,6 +759,8 @@ class ProvisionEngine:
                 session.tenant,
                 url,
                 pairing_token=pairing or None,
+                # First Ulash: local GW tunnel → tenant gwUrl; LAN → device reach below.
+                reach_mode="device" if local_api else "gw",
             )
             if not api_client.is_success(code):
                 bundle.stop()
@@ -830,7 +832,8 @@ class ProvisionEngine:
                     ),
                 )
 
-            # Bind reach URL to the new device row (LAN or Cloudflare).
+            # Bind reach only for LAN device-direct. GW tunnel stays on tenant gwUrl
+            # (DeviceGwClient /devices/*) — never as meta.reach ISAPI base.
             try:
                 did = str(
                     ((linked.get("device") if isinstance(linked, dict) else {}) or {}).get(
@@ -838,7 +841,7 @@ class ProvisionEngine:
                     )
                     or ""
                 )
-                if did and (url or "").strip():
+                if did and (url or "").strip() and local_api:
                     api_client.announce(
                         session.api_url,
                         key,
@@ -846,6 +849,7 @@ class ProvisionEngine:
                         url,
                         pairing_token=pairing or None,
                         device_id=did,
+                        reach_mode="device",
                     )
             except Exception:
                 pass
@@ -1156,6 +1160,7 @@ class ProvisionEngine:
                 url,
                 pairing_token=pairing or None,
                 device_id=device_id,
+                reach_mode="device",
             )
             if not api_client.is_success(code):
                 bundle.stop()

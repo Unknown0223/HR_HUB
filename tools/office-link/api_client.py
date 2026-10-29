@@ -116,11 +116,15 @@ def announce(
     *,
     pairing_token: str | None = None,
     device_id: str | None = None,
+    reach_mode: str | None = None,
 ) -> tuple[int, Any]:
     body: dict[str, Any] = {"tenantCode": tenant, "tunnelUrl": tunnel_url}
     did = (device_id or "").strip()
     if did:
         body["deviceId"] = did
+    mode = (reach_mode or "").strip()
+    if mode:
+        body["reachMode"] = mode
     return api_req(
         api,
         "POST",

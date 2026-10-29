@@ -24,6 +24,7 @@ type BindInfo = {
   version?: string | null;
   installerAvailable?: boolean;
   fullPackageAvailable?: boolean;
+  setupAvailable?: boolean;
   androidApkAvailable?: boolean;
 };
 
@@ -131,7 +132,7 @@ export default function DeviceLinkPage() {
       const m = cd.match(/filename="?([^"]+)"?/i);
       const filename =
         m?.[1] ||
-        `Worklyn-Link-${bind?.tenantCode || 'bind'}-bind.zip`;
+        `Worklyn-Link-${bind?.tenantCode || 'bind'}-Setup.exe`;
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -312,7 +313,7 @@ export default function DeviceLinkPage() {
               {boundBusy
                 ? 'Tayyorlanmoqda…'
                 : bind?.fullPackageAvailable
-                  ? 'Windows — to‘liq ilova (.zip)'
+                  ? 'Windows — o‘rnatuvchi (.exe)'
                   : 'Windows — bog‘langan config (.zip)'}
             </button>
             <button
@@ -336,17 +337,16 @@ export default function DeviceLinkPage() {
           <p className={styles.muted} style={{ marginTop: '0.75rem' }}>
             {bind?.fullPackageAvailable ? (
               <>
-                Windows: <code>Worklyn-Link-Setup.exe</code> + shu webga
-                moslashtirilgan <code>config.json</code> /{' '}
-                <code>connection.hrhub</code>. Zipni oching, Setup ni ishga
-                tushiring — o‘rnatilgach pairing token bilan Ulash.
+                Windows: bitta <code>Worklyn-Link-Setup.exe</code> — odatiy
+                ilova o‘rnatuvchisi. Ishga tushiring → o‘rnating → Web dan
+                pairing token bilan Ulash.
               </>
             ) : (
               <>
                 Hozircha faqat bog‘lash fayllari (config). To‘liq EXE uchun
-                serverda <code>OFFICE_LINK_DOWNLOAD_URL</code> yoki{' '}
-                <code>OFFICE_LINK_BASE_ZIP</code> sozlanishi kerak. Lokal:{' '}
-                <code>BUILD-EXE.bat</code> / <code>pack-release.bat</code>.
+                serverda <code>HRHUB-Link-Setup.exe</code> asseti yoki{' '}
+                <code>OFFICE_LINK_SETUP_EXE</code> sozlanishi kerak. Lokal:{' '}
+                <code>pack-release.bat</code> + <code>pack-setup.bat</code>.
               </>
             )}
             {bind?.androidApkAvailable !== false ? (

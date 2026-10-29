@@ -55,6 +55,7 @@ export class OfficeLinkController {
       dto.tenantCode || 'demo',
       dto.tunnelUrl,
       dto.deviceId,
+      dto.reachMode,
     );
   }
 

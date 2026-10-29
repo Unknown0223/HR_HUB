@@ -40,6 +40,10 @@ export function useLinkSession() {
   const [tenantLabel, setTenantLabel] = useState("");
   const [apiUrl, setApiUrl] = useState("");
   const [webUrl, setWebUrl] = useState("");
+  const [tenantCode, setTenantCode] = useState("demo");
+  const [hasLinkKey, setHasLinkKey] = useState(false);
+  const [tokenOptional, setTokenOptional] = useState(false);
+  const [serverSaved, setServerSaved] = useState(true);
   const [locked, setLocked] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
   const [connectStep, setConnectStep] = useState(0);
@@ -63,12 +67,27 @@ export function useLinkSession() {
 
   const checks = useMemo(
     () => [
-      { label: "Токен сохранён", ok: tokenSaved && token.trim().length > 0 },
+      {
+        label: tokenOptional || hasLinkKey ? "Связь с сервером" : "Токен сохранён",
+        ok:
+          (tokenSaved && token.trim().length > 0) ||
+          hasLinkKey ||
+          tokenOptional,
+      },
       { label: "Терминал выбран", ok: !!selectedHost },
       { label: "Локация выбрана", ok: !!locationId },
       { label: "Пароль проверен", ok: pwdVerified && adminPwd.trim().length > 0 },
     ],
-    [tokenSaved, token, selectedHost, locationId, pwdVerified, adminPwd],
+    [
+      tokenSaved,
+      token,
+      tokenOptional,
+      hasLinkKey,
+      selectedHost,
+      locationId,
+      pwdVerified,
+      adminPwd,
+    ],
   );
   const readyCount = checks.filter((c) => c.ok).length;
   const formReady = readyCount === checks.length;
@@ -128,9 +147,13 @@ export function useLinkSession() {
       setBoundWeb(data.boundWeb || data.webUrl || "—");
       setWebUrl(data.webUrl || "");
       setApiUrl(data.apiUrl || "");
+      setTenantCode(data.tenantCode || "demo");
+      setHasLinkKey(!!data.hasLinkKey);
+      setTokenOptional(!!data.tokenOptional || !!data.hasLinkKey);
+      setServerSaved(true);
       const tok = data.token || "";
       setTokenRaw(tok);
-      setTokenSaved(!!tok.trim());
+      setTokenSaved(!!tok.trim() || !!data.hasLinkKey);
       if (data.ip) setIp(data.ip);
       setLocations(data.locations || []);
       setLocationId(data.locationId || null);
@@ -346,10 +369,45 @@ export function useLinkSession() {
     const res = await callApi<any>("save_token", token);
     if (res?.alert) setAlert(res.alert);
     if (res?.status) setStatus(res.status);
-    setTokenSaved(!!token.trim());
-    if (token.trim()) {
+    setTokenSaved(!!token.trim() || hasLinkKey);
+    if (token.trim() || hasLinkKey) {
       startBusy("Локации…");
       await callApi("refresh_locations", token);
+    }
+  };
+
+  const setApiUrlField = (v: string) => {
+    setApiUrl(v);
+    setServerSaved(false);
+  };
+
+  const setWebUrlField = (v: string) => {
+    setWebUrl(v);
+    setServerSaved(false);
+  };
+
+  const saveServerUrls = async () => {
+    startBusy("Сервер saqlanmoqda…");
+    // One field in UI: API URL (Web jufti serverda avtomatik).
+    const res = await callApi<any>("save_server_urls", apiUrl, "", tenantCode);
+    stopBusy();
+    if (!res) {
+      setAlert({
+        text: "Серверni saqlab bo‘lmadi (Python bridge).",
+        kind: "danger",
+      });
+      return;
+    }
+    if (res.alert) setAlert(res.alert);
+    if (res.status) setStatus(res.status);
+    if (res.ok) {
+      setServerSaved(true);
+      if (res.apiUrl) setApiUrl(res.apiUrl);
+      if (res.webUrl) setWebUrl(res.webUrl);
+      if (res.boundWeb) setBoundWeb(res.boundWeb);
+      if (typeof res.hasLinkKey === "boolean") setHasLinkKey(res.hasLinkKey);
+      if (typeof res.tokenOptional === "boolean") setTokenOptional(res.tokenOptional);
+      if (res.tenantCode) setTenantCode(res.tenantCode);
     }
   };
 
@@ -389,6 +447,9 @@ export function useLinkSession() {
     if (!adminPwd.trim()) {
       setAlert({ text: "Введите текущий пароль администратора.", kind: "warn" });
       return;
+    }
+    if (!serverSaved && apiUrl.trim()) {
+      await saveServerUrls();
     }
     const ok = await callApi<boolean>(
       "confirm_connect",
@@ -477,7 +538,18 @@ export function useLinkSession() {
     boundWeb,
     tenantLabel,
     apiUrl,
+    setApiUrl: setApiUrlField,
     webUrl,
+    setWebUrl: setWebUrlField,
+    tenantCode,
+    setTenantCode: (v: string) => {
+      setTenantCode(v);
+      setServerSaved(false);
+    },
+    serverSaved,
+    saveServerUrls,
+    hasLinkKey,
+    tokenOptional,
     locked,
     unlockAuth,
     checks,

@@ -4,9 +4,47 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:image/image.dart' as img;
 import 'package:xml/xml.dart';
 
 import '../security/passwords.dart';
+
+/// Match API `hikvisionEmployeeNo` / Windows `_employee_no` (strip non-digits, drop leading zeros).
+String hikvisionEmployeeNo(String raw) {
+  final digits = raw.replaceAll(RegExp(r'\D'), '');
+  if (digits.isEmpty) {
+    final t = raw.trim();
+    return t.length <= 32 ? t : t.substring(0, 32);
+  }
+  try {
+    return BigInt.parse(digits).toString();
+  } catch (_) {
+    return digits;
+  }
+}
+
+/// DS-K1T often drops TCP on 200KB+ FaceImage multipart — mirror Windows face_agent ≤80KB.
+Uint8List prepareFaceJpeg(Uint8List raw, {int maxBytes = 80000}) {
+  if (raw.length <= maxBytes) return raw;
+  final decoded = img.decodeImage(raw);
+  if (decoded == null) return raw;
+  var side = 480;
+  var quality = 85;
+  Uint8List out = raw;
+  for (var i = 0; i < 4; i++) {
+    final resized = img.copyResize(
+      decoded,
+      width: side,
+      height: side,
+      interpolation: img.Interpolation.average,
+    );
+    out = Uint8List.fromList(img.encodeJpg(resized, quality: quality));
+    if (out.length <= maxBytes) return out;
+    side = (side * 0.85).round().clamp(280, 480);
+    quality = (quality - 7).clamp(60, 85);
+  }
+  return out;
+}
 
 const kUnauthorized = 'unauthorized';
 const kOk = 'ok';
@@ -703,8 +741,7 @@ class HikvisionClient {
     required String employeeName,
     required String faceBase64,
   }) async {
-    final emp = employeeNo.replaceAll(RegExp(r'\D'), '');
-    final no = emp.isEmpty ? employeeNo.trim() : emp;
+    final no = hikvisionEmployeeNo(employeeNo);
     if (no.isEmpty) {
       return {'ok': false, 'message': 'employeeNo empty'};
     }
@@ -713,55 +750,73 @@ class HikvisionClient {
     if (b64.contains(',')) b64 = b64.split(',').last.trim();
     if (b64.isEmpty) return {'ok': false, 'message': 'empty face'};
 
-    late final Uint8List jpeg;
+    late final Uint8List jpegRaw;
     try {
-      jpeg = base64Decode(b64);
+      jpegRaw = base64Decode(b64);
     } catch (_) {
       return {'ok': false, 'message': 'bad face base64'};
     }
-    if (jpeg.length < 32) return {'ok': false, 'message': 'empty face'};
+    if (jpegRaw.length < 32) return {'ok': false, 'message': 'empty face'};
+    final jpeg = prepareFaceJpeg(jpegRaw);
+    b64 = base64Encode(jpeg);
 
     try {
-      final userXml = '<?xml version="1.0" encoding="UTF-8"?>'
-          '<UserInfo>'
-          '<employeeNo>${xmlEscape(no)}</employeeNo>'
-          '<name>${xmlEscape(name)}</name>'
-          '<userType>normal</userType>'
-          '<Valid>'
-          '<enable>true</enable>'
-          '<beginTime>2020-01-01T00:00:00</beginTime>'
-          '<endTime>2037-12-31T23:59:59</endTime>'
-          '</Valid>'
-          '<doorRight>1</doorRight>'
-          '<RightPlan><doorNo>1</doorNo><planTemplateNo>1</planTemplateNo></RightPlan>'
-          '</UserInfo>';
-      final u = await digestRequest(
-        host: host,
-        port: port,
-        method: 'PUT',
-        path: '/ISAPI/AccessControl/UserInfo/Record?format=json',
-        username: username,
-        password: password,
-        body: utf8.encode(jsonEncode({
-          'UserInfo': {
-            'employeeNo': no,
-            'name': name,
-            'userType': 'normal',
-            'Valid': {
-              'enable': true,
-              'beginTime': '2020-01-01T00:00:00',
-              'endTime': '2037-12-31T23:59:59',
-            },
-            'doorRight': '1',
-            'RightPlan': [
-              {'doorNo': 1, 'planTemplateNo': 1},
-            ],
+      final userPayload = {
+        'UserInfo': {
+          'employeeNo': no,
+          'name': name,
+          'userType': 'normal',
+          'Valid': {
+            'enable': true,
+            'beginTime': '2017-08-01T00:00:00',
+            'endTime': '2037-12-31T23:59:59',
+            'timeType': 'local',
           },
-        })),
-        contentType: 'application/json',
-        timeout: const Duration(seconds: 20),
-      );
-      if (u.status >= 400) {
+          'doorRight': '1',
+          'RightPlan': [
+            {'doorNo': 1, 'planTemplateNo': 1},
+          ],
+        },
+      };
+      final userBody = utf8.encode(jsonEncode(userPayload));
+      // Match hikvision-reach.client.ts: SetUp → Modify → POST Record.
+      var userOk = false;
+      for (final attempt in <({String method, String path})>[
+        (method: 'PUT', path: '/ISAPI/AccessControl/UserInfo/SetUp?format=json'),
+        (method: 'PUT', path: '/ISAPI/AccessControl/UserInfo/Modify?format=json'),
+        (method: 'POST', path: '/ISAPI/AccessControl/UserInfo/Record?format=json'),
+      ]) {
+        final u = await digestRequest(
+          host: host,
+          port: port,
+          method: attempt.method,
+          path: attempt.path,
+          username: username,
+          password: password,
+          body: userBody,
+          contentType: 'application/json',
+          timeout: const Duration(seconds: 20),
+        );
+        final text = utf8.decode(u.body, allowMalformed: true);
+        if (u.status < 400 || text.contains('employeeNoAlreadyExist')) {
+          userOk = true;
+          break;
+        }
+      }
+      if (!userOk) {
+        final userXml = '<?xml version="1.0" encoding="UTF-8"?>'
+            '<UserInfo>'
+            '<employeeNo>${xmlEscape(no)}</employeeNo>'
+            '<name>${xmlEscape(name)}</name>'
+            '<userType>normal</userType>'
+            '<Valid>'
+            '<enable>true</enable>'
+            '<beginTime>2017-08-01T00:00:00</beginTime>'
+            '<endTime>2037-12-31T23:59:59</endTime>'
+            '</Valid>'
+            '<doorRight>1</doorRight>'
+            '<RightPlan><doorNo>1</doorNo><planTemplateNo>1</planTemplateNo></RightPlan>'
+            '</UserInfo>';
         await digestRequest(
           host: host,
           port: port,
@@ -881,8 +936,7 @@ class HikvisionClient {
     required String password,
     required String employeeNo,
   }) async {
-    final emp = employeeNo.replaceAll(RegExp(r'\D'), '');
-    final no = emp.isEmpty ? employeeNo.trim() : emp;
+    final no = hikvisionEmployeeNo(employeeNo);
     if (no.isEmpty) return {'ok': false, 'message': 'employeeNo empty'};
     try {
       final payload = {

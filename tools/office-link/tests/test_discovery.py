@@ -90,7 +90,8 @@ class _DigestServer(BaseHTTPRequestHandler):
             b"<DeviceInfo>"
             b"<deviceName>TestCam</deviceName>"
             b"<model>DS-TEST</model>"
-            b"<serialNumber>SN-1</serialNumber>"
+            b"<serialNumber>SN-TEST-001</serialNumber>"
+            b"<macAddress>A4:D5:C2:11:22:33</macAddress>"
             b"</DeviceInfo>"
         )
         self.send_response(200)
@@ -128,7 +129,8 @@ class OnlineProbeTests(unittest.TestCase):
             good = verify_password("127.0.0.1", port, "admin", "Abcd1234", timeout=2.0)
             self.assertEqual(good.kind, OK)
             self.assertEqual(good.name, "TestCam")
-            self.assertEqual(good.serialNumber, "SN-1")
+            self.assertEqual(good.serialNumber, "SN-TEST-001")
+            self.assertEqual(good.macAddress, "A4:D5:C2:11:22:33")
         finally:
             httpd.shutdown()
             httpd.server_close()
@@ -173,6 +175,21 @@ class IdentityParseTests(unittest.TestCase):
 
         body = b"<DeviceInfo><serialNumber>DSK1T12345</serialNumber><macAddress>aa:bb:cc:dd:ee:ff</macAddress></DeviceInfo>"
         self.assertEqual(parse_device_payload(body)["serialNumber"], "DSK1T12345")
+
+    def test_as_device_keeps_mac_for_server_register(self):
+        from discovery import VerifyResult
+
+        d = VerifyResult(
+            kind="ok",
+            host="192.168.1.10",
+            serialNumber="mac-a4d5c2112233",
+            macAddress="A4:D5:C2:11:22:33",
+            name="Door",
+            model="DS-K1T",
+        ).as_device()
+        self.assertEqual(d["serialNumber"], "mac-a4d5c2112233")
+        self.assertEqual(d["macAddress"], "A4:D5:C2:11:22:33")
+        self.assertNotIn("255", d["serialNumber"])
 
 
 class DigestMathTests(unittest.TestCase):

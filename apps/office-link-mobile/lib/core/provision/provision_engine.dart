@@ -345,7 +345,7 @@ class ProvisionEngine {
         ? '4/4 Parol terminalga o‘rnatildi — Webda tasdiqlang'
         : '4/4 Ulandi');
     emit(
-      'Otmetkalar: terminal → web. Yuzlar: Web sync + telefon Tunnel (2-jadval).',
+      'Otmetkalar: terminal → web. Yuzlar: Web sync + telefon «Yuzlarni sinxronlash (LAN)».',
     );
 
     return SubmitResult(

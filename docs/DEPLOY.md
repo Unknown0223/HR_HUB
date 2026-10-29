@@ -120,7 +120,7 @@ Cloud API/Web bilan birga **Link** paketlari API image ichida ship qilinadi:
 | `HRHUB-Link-Android.apk` | same |
 
 Download (auth + tenant):
-- `GET /api/attendance/office-link/download-bound` — Windows zip (tenant-bound)
+- `GET /api/attendance/office-link/download-bound` — Windows Setup.exe (tenant-bound; zip faqat fallback)
 - `GET /api/attendance/office-link/download-android` — Android APK
 
 **Prod env (API):** `DEVICE_LINK_KEY` / `DEVICE_CREDENTIAL_VAULT_KEY` — Link bind + vault.  

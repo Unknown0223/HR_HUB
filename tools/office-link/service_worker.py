@@ -307,7 +307,13 @@ def run_forever(poll_sec: float = 8.0) -> int:
             )
             if current_lan and "trycloudflare" not in current_lan.lower():
                 if now - last_announce >= announce_every:
-                    announce_best_effort(root, api_url, tenant, current_lan)
+                    announce_best_effort(
+                        root,
+                        api_url,
+                        tenant,
+                        current_lan,
+                        reach_mode="device",
+                    )
                     last_announce = now
                 write_status(
                     root,
@@ -378,7 +384,23 @@ def run_forever(poll_sec: float = 8.0) -> int:
         if not need_restart:
             fail_streak = 0
             if now - last_announce >= announce_every and current:
-                announce_best_effort(root, api_url, tenant, current)
+                svc = load_service_config(root) or {}
+                did = str(svc.get("deviceId") or "").strip() or None
+                rm = str(svc.get("reachMode") or "").strip().lower()
+                if not rm:
+                    rm = (
+                        "device"
+                        if "trycloudflare" in current.lower() and did
+                        else "gw"
+                    )
+                announce_best_effort(
+                    root,
+                    api_url,
+                    tenant,
+                    current,
+                    device_id=did,
+                    reach_mode=rm if rm in ("device", "gw", "lan_device") else None,
+                )
                 last_announce = now
             continue
 

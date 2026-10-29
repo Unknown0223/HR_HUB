@@ -69,6 +69,7 @@ class PasswordProbeResult:
     ok: bool = False
     kind: str = UNAUTHORIZED
     serialNumber: str = ""
+    macAddress: str = ""
     name: str = ""
     model: str = ""
     detail: str = ""
@@ -230,6 +231,7 @@ class OfficeLinkSession:
                     ok=result.kind == OK,
                     kind=result.kind,
                     serialNumber=str(result.serialNumber or ""),
+                    macAddress=str(result.macAddress or ""),
                     name=str(result.name or d.hint_name or ""),
                     model=str(result.model or ""),
                     detail=str(result.detail or ""),

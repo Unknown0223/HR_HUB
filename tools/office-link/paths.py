@@ -198,6 +198,42 @@ def config_file(root: Path | None = None) -> Path:
     return (root or find_root()) / "config.json"
 
 
+def write_config_urls(
+    *,
+    api_url: str | None = None,
+    web_url: str | None = None,
+    tenant_code: str | None = None,
+    root: Path | None = None,
+) -> dict:
+    """Persist optional server link overrides into config.json (local/dev).
+
+    If a signed connection.hrhub pack is present it still wins on next load —
+    remove that file to keep the manual URLs.
+    """
+    import json
+
+    path = config_file(root)
+    data: dict = {}
+    if path.is_file():
+        try:
+            loaded = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                data.update(loaded)
+        except Exception:
+            data = {}
+    if api_url is not None:
+        data["apiUrl"] = str(api_url).strip().rstrip("/")
+    if web_url is not None:
+        data["webUrl"] = str(web_url).strip().rstrip("/")
+    if tenant_code is not None:
+        data["tenantCode"] = str(tenant_code).strip() or "demo"
+    path.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return data
+
+
 def connection_file(root: Path | None = None) -> Path:
     """Signed bind blob issued by a specific web deployment."""
     return (root or find_root()) / "connection.hrhub"

@@ -234,6 +234,7 @@ def announce_best_effort(
     tenant: str,
     tunnel_url: str,
     device_id: str | None = None,
+    reach_mode: str | None = None,
 ) -> bool:
     from paths import read_pairing_token
 
@@ -251,6 +252,7 @@ def announce_best_effort(
             tunnel_url,
             pairing_token=pairing or None,
             device_id=device_id,
+            reach_mode=reach_mode,
         )
         return 200 <= int(code) < 300
     except Exception:
@@ -288,7 +290,12 @@ def restore_lan_reach(
     bundle.tunnel_url = url
     write_tunnel_url(url, root)
     ok = announce_best_effort(
-        root, api_url, tenant, url, device_id=device_id or None
+        root,
+        api_url,
+        tenant,
+        url,
+        device_id=device_id or None,
+        reach_mode="device",
     )
     if not ok:
         raise RuntimeError(
@@ -446,7 +453,15 @@ def restore_tunnel(
 
     write_tunnel_url(url, root)
     emit("Announce на платформу…")
-    ok = announce_best_effort(root, api_url, tenant, url, device_id=device_id or None)
+    reach = "device" if target else "gw"
+    ok = announce_best_effort(
+        root,
+        api_url,
+        tenant,
+        url,
+        device_id=device_id or None,
+        reach_mode=reach,
+    )
     mode = "named" if resolve_tunnel_token(cfg, root) else "quick"
     write_service_config(
         api_url=api_url,

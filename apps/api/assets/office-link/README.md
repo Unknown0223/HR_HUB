@@ -7,7 +7,7 @@
 | `HRHUB-Link-Android.apk` | Android office-link app |
 
 API:
-- `GET /api/attendance/office-link/download-bound` — tenant-bound Windows zip
+- `GET /api/attendance/office-link/download-bound` — tenant-bound Windows Setup.exe (zip faqat fallback)
 - `GET /api/attendance/office-link/download-android` — Android APK
 
 Windows tunnel: GUI «Internet tunnel» card + `service_worker.py` auto-heal

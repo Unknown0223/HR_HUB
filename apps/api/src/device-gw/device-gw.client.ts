@@ -89,12 +89,12 @@ export class DeviceGwClient implements OnModuleInit {
 
   private envBaseUrl(): string {
     return (
-      this.config.get<string>('DEVICE_GW_URL') || 'http://127.0.0.1:8000'
+      this.config.get<string>('DEVICE_GW_URL') || 'http://127.0.0.1:8800'
     ).replace(/\/$/, '');
   }
 
   /** Prefer live office-link announce, then env DEVICE_GW_URL (skip dead trycloudflare hosts). */
-  private async candidateBaseUrls(): Promise<string[]> {
+  private async candidateBaseUrls(tenantId?: string): Promise<string[]> {
     const out: string[] = [];
     const add = (u: string | null | undefined) => {
       const clean = (u || '').trim().replace(/\/$/, '');
@@ -109,7 +109,7 @@ export class DeviceGwClient implements OnModuleInit {
       add(this.cachedDbUrl);
     } else {
       try {
-        const fromDb = await this.loadAnnouncedUrlFromDb();
+        const fromDb = await this.loadAnnouncedUrlFromDb(tenantId);
         this.cachedDbUrl = fromDb;
         this.cachedDbUrlAt = now;
         add(fromDb);
@@ -123,8 +123,8 @@ export class DeviceGwClient implements OnModuleInit {
     return out;
   }
 
-  private async resolveBaseUrl(): Promise<string> {
-    const urls = await this.candidateBaseUrls();
+  private async resolveBaseUrl(tenantId?: string): Promise<string> {
+    const urls = await this.candidateBaseUrls(tenantId);
     return urls[0] || this.envBaseUrl();
   }
 
@@ -134,24 +134,41 @@ export class DeviceGwClient implements OnModuleInit {
     this.cachedDbUrlAt = 0;
   }
 
-  private async loadAnnouncedUrlFromDb(): Promise<string | null> {
+  private async loadAnnouncedUrlFromDb(
+    tenantId?: string,
+  ): Promise<string | null> {
+    const tid = (tenantId || '').trim();
+    if (tid) {
+      const row = await this.prisma.tenantSetting.findUnique({
+        where: { tenantId: tid },
+      });
+      if (!row) return null;
+      return this.gwUrlFromExtras(row.extras);
+    }
+    // Legacy boot path: first non-LAN gwUrl (prefer scoped calls with tenantId).
     const rows = await this.prisma.tenantSetting.findMany({ take: 30 });
     for (const row of rows) {
-      const extras =
-        row.extras && typeof row.extras === 'object' && !Array.isArray(row.extras)
-          ? (row.extras as Record<string, unknown>)
-          : {};
-      const link =
-        extras.deviceLink &&
-        typeof extras.deviceLink === 'object' &&
-        !Array.isArray(extras.deviceLink)
-          ? (extras.deviceLink as Record<string, unknown>)
-          : null;
-      if (typeof link?.gwUrl === 'string' && /^https?:\/\//i.test(link.gwUrl)) {
-        const clean = link.gwUrl.replace(/\/$/, '');
-        if (this.isTerminalLanUrl(clean)) continue;
-        return clean;
-      }
+      const clean = this.gwUrlFromExtras(row.extras);
+      if (clean) return clean;
+    }
+    return null;
+  }
+
+  private gwUrlFromExtras(extrasRaw: unknown): string | null {
+    const extras =
+      extrasRaw && typeof extrasRaw === 'object' && !Array.isArray(extrasRaw)
+        ? (extrasRaw as Record<string, unknown>)
+        : {};
+    const link =
+      extras.deviceLink &&
+      typeof extras.deviceLink === 'object' &&
+      !Array.isArray(extras.deviceLink)
+        ? (extras.deviceLink as Record<string, unknown>)
+        : null;
+    if (typeof link?.gwUrl === 'string' && /^https?:\/\//i.test(link.gwUrl)) {
+      const clean = link.gwUrl.replace(/\/$/, '');
+      if (this.isTerminalLanUrl(clean)) return null;
+      return clean;
     }
     return null;
   }
@@ -159,11 +176,11 @@ export class DeviceGwClient implements OnModuleInit {
   private async gwFetch(
     path: string,
     init?: RequestInit,
-    opts?: { timeoutMs?: number; retries?: number },
+    opts?: { timeoutMs?: number; retries?: number; tenantId?: string },
   ): Promise<Response> {
     const timeoutMs = opts?.timeoutMs ?? this.fetchTimeoutMs;
     const retries = opts?.retries ?? this.fetchRetries;
-    const bases = await this.candidateBaseUrls();
+    const bases = await this.candidateBaseUrls(opts?.tenantId);
     let lastErr: unknown;
     for (const base of bases) {
       for (let attempt = 0; attempt <= retries; attempt++) {
@@ -356,11 +373,15 @@ export class DeviceGwClient implements OnModuleInit {
       payload.last_admin_login_serial = body.lastAdminLoginSerial ?? 0;
       if (body.adminLoginAt) payload.admin_login_at = body.adminLoginAt;
 
-      const res = await this.gwFetch(`/devices`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
+      const res = await this.gwFetch(
+        `/devices`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        },
+        { tenantId: body.tenant_id },
+      );
       if (!res.ok) {
         const text = await res.text();
         this.logger.warn(

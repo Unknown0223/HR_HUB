@@ -317,16 +317,20 @@ class VerifyResult:
     host: str = ""
     port: int = 80
     serialNumber: str = ""
+    macAddress: str = ""
     name: str = ""
     model: str = ""
     detail: str = ""
     extra: dict[str, Any] = field(default_factory=dict)
 
     def as_device(self) -> dict[str, Any]:
+        # macAddress must travel with serialNumber: Hikvision often reports
+        # deviceID "255", and two terminals must not collapse into one row.
         return {
             "host": self.host,
             "port": self.port,
             "serialNumber": self.serialNumber,
+            "macAddress": self.macAddress,
             "name": self.name or self.host,
             "model": self.model or "Hikvision",
         }
@@ -400,6 +404,7 @@ def verify_password(
                 host=host,
                 port=port,
                 serialNumber=parsed.get("serialNumber") or "",
+                macAddress=parsed.get("macAddress") or "",
                 name=parsed.get("name") or host,
                 model=parsed.get("model") or "Hikvision",
             )
@@ -409,6 +414,7 @@ def verify_password(
             host=host,
             port=port,
             serialNumber=parsed.get("serialNumber") or "",
+            macAddress=parsed.get("macAddress") or "",
             name=parsed.get("name") or host,
             model=parsed.get("model") or "Hikvision",
         )
@@ -421,6 +427,7 @@ def verify_password(
         host=host,
         port=port,
         serialNumber=parsed.get("serialNumber") or "",
+        macAddress=parsed.get("macAddress") or "",
         name=parsed.get("name") or host,
         model=parsed.get("model") or "Hikvision",
     )

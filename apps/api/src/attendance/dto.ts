@@ -408,6 +408,15 @@ export class OfficeLinkAnnounceDto {
   @ApiProperty() @IsString() tunnelUrl!: string;
   /** When set, tunnel is treated as direct reach to this device (server→terminal). */
   @ApiPropertyOptional() @IsOptional() @IsUUID() deviceId?: string;
+  /**
+   * `device` / `lan_device` → meta.reach only (never Device GW /health base).
+   * `gw` → tenant deviceLink.gwUrl only (FastAPI device-gw).
+   * Omit: deviceId ⇒ device reach; no deviceId ⇒ gw.
+   */
+  @ApiPropertyOptional({ enum: ['device', 'lan_device', 'gw'] })
+  @IsOptional()
+  @IsString()
+  reachMode?: string;
 }
 
 export class OfficeLinkDeviceDto {

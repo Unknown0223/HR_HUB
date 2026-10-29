@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'crypto';
 import { Injectable, Logger } from '@nestjs/common';
+import sharp from 'sharp';
 
 type DigestParts = {
   realm: string;
@@ -352,21 +353,51 @@ export class HikvisionReachClient {
     return { ok: false, error: last, retryable: false };
   }
 
-  /**
-   * Soft size hint only — office-link shrinks for recognition quality.
-   * Never treat already-exist face as enroll success (stale/weak templates).
-   */
-  private prepareFaceBytes(faceBase64: string): {
+  /** Shrink large JPEGs before DS-K1T multipart (same cap as Windows face_agent ≤80KB). */
+  private async prepareFaceBytes(faceBase64: string): Promise<{
     b64: string;
     raw: Buffer;
     tooLarge: boolean;
-  } {
+  }> {
     let b64 = faceBase64.trim();
     if (b64.toLowerCase().startsWith('data:') && b64.includes(',')) {
       b64 = b64.slice(b64.indexOf(',') + 1).trim();
     }
-    const raw = Buffer.from(b64, 'base64');
-    return { b64, raw, tooLarge: raw.length > 100_000 };
+    const decoded = Buffer.from(b64, 'base64');
+    const tooLarge = decoded.length > 100_000;
+    if (decoded.length <= 80_000) {
+      return { b64, raw: decoded, tooLarge };
+    }
+    try {
+      let side = 480;
+      let quality = 85;
+      let out: Buffer = decoded;
+      for (let i = 0; i < 4; i += 1) {
+        out = Buffer.from(
+          await sharp(decoded, { failOn: 'none' })
+            .rotate()
+            .resize({
+              width: side,
+              height: side,
+              fit: 'inside',
+              withoutEnlargement: true,
+            })
+            .jpeg({ quality, mozjpeg: true, chromaSubsampling: '4:2:0' })
+            .toBuffer(),
+        );
+        if (out.length <= 80_000) break;
+        side = Math.max(280, Math.round(side * 0.85));
+        quality = Math.max(60, quality - 7);
+      }
+      return { b64: out.toString('base64'), raw: out, tooLarge };
+    } catch (e) {
+      this.logger.warn(
+        `face shrink failed (${decoded.length}B): ${
+          e instanceof Error ? e.message : e
+        }`,
+      );
+      return { b64, raw: decoded, tooLarge };
+    }
   }
 
   private async deleteFace(
@@ -435,7 +466,7 @@ export class HikvisionReachClient {
     const empNo = hikvisionEmployeeNo(employeeId);
     let prepared: { b64: string; raw: Buffer; tooLarge: boolean };
     try {
-      prepared = this.prepareFaceBytes(faceBase64);
+      prepared = await this.prepareFaceBytes(faceBase64);
     } catch {
       return { ok: false, error: 'Bad face image base64', retryable: false };
     }

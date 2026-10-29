@@ -24,4 +24,18 @@ describe('deviceIdentityKey', () => {
   it('accepts a mac key already computed by the link client', () => {
     assert.equal(deviceIdentityKey({ serialNumber: 'mac-aabbccddeeff' }), 'mac-aabbccddeeff');
   });
+
+  it('keeps two provisioned terminals distinct even when both claim deviceID 255', () => {
+    const left = deviceIdentityKey({
+      serialNumber: '255',
+      macAddress: '11:22:33:44:55:66',
+    });
+    const right = deviceIdentityKey({
+      serialNumber: '255',
+      macAddress: 'AA:BB:CC:DD:EE:FF',
+    });
+    assert.equal(left, 'mac-112233445566');
+    assert.equal(right, 'mac-aabbccddeeff');
+    assert.notEqual(left, right);
+  });
 });

@@ -31,3 +31,4 @@ export function normalizeMac(raw?: string | null): string | null {
   if (hex.length !== 12 || /^0+$/.test(hex)) return null;
   return hex;
 }
+

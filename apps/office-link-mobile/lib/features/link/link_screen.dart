@@ -49,8 +49,9 @@ class _LinkScreenState extends ConsumerState<LinkScreen> {
   String _detectLine = '';
   String _alert = '';
   String _note =
-      'Sozlash: 1) Ulash  2) Tarmoqni tiklash  3) Tunnelni ochish. '
-      'Tunnel ochiq turganda Web yuz sync / reach ishlaydi (ilova ochiq qolsin).';
+      'Sozlash: 1) Ulash  2) Tarmoqni tiklash  3) Yuzlar (LAN). '
+      'Web «Синхронизировать» → telefon «Yuzlarni sinxronlash (LAN)». '
+      'Tunnel ixtiyoriy (Android 10+ da ko‘pincha kerak emas).';
 
   int _tab = 0;
   String _tunnelState = '—';
@@ -156,6 +157,39 @@ class _LinkScreenState extends ConsumerState<LinkScreen> {
             'Ilovani yopmang — tunnel jarayoni ilova bilan birga yashaydi.';
       } else {
         _status = result.message.isEmpty ? 'Tunnel xato' : result.message;
+        _setBadge('XATO', tone: 'danger');
+        _alert = result.message;
+      }
+    });
+  }
+
+  /// LAN path: pull pending faces from API and write to terminal over Wi‑Fi
+  /// (no Cloudflare — works when Android 10+ blocks cloudflared exec).
+  Future<void> _pushPendingFacesLan() async {
+    await _ensureSession();
+    setState(() {
+      _busy = true;
+      _status = 'Yuzlar sinxronlanmoqda (LAN)…';
+      _alert = '';
+    });
+    final result = await _session!.pushPendingFaces(
+      password: _pwdCtrl.text.trim(),
+      onStatus: (m) {
+        if (mounted) setState(() => _status = m);
+      },
+    );
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (result.kind == 'linked') {
+        _status = result.message.isEmpty ? 'Yuzlar yozildi' : result.message;
+        _setBadge('LAN SYNC', tone: 'ok');
+        _alert = result.message;
+        _note =
+            'LAN sync tugadi. Webdagi navbat ack qilindi. '
+            'Tunnel shart emas — telefon va terminal bir Wi‑Fi’da bo‘lsin.';
+      } else {
+        _status = result.message.isEmpty ? 'LAN sync xato' : result.message;
         _setBadge('XATO', tone: 'danger');
         _alert = result.message;
       }
@@ -1073,13 +1107,37 @@ class _LinkScreenState extends ConsumerState<LinkScreen> {
                   ),
                 ),
                 _card(
-                  title: 'B) Tunnel',
+                  title: 'B) Yuzlar (LAN) — tavsiya',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Cloudflare tunnel telefon orqali terminalni '
-                        'Railway APIga ochadi (Windows Link bilan bir xil).',
+                        'Web «Синхронизировать» navbatga yuz qo‘yadi. '
+                        'Bu tugma ularni API’dan olib, Wi‑Fi orqali terminalga yozadi. '
+                        'Cloudflare tunnel shart emas (Android 10+ da ishonchliroq).',
+                        style: TextStyle(fontSize: 13, color: LinkColors.muted),
+                      ),
+                      const SizedBox(height: 12),
+                      _ipPasswordBlock(showProbe: false),
+                      const SizedBox(height: 14),
+                      FilledButton(
+                        onPressed: _busy ? null : _pushPendingFacesLan,
+                        child: Text(
+                          _busy ? 'Kuting…' : 'Yuzlarni sinxronlash (LAN)',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                _card(
+                  title: 'C) Tunnel (ixtiyoriy)',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Cloudflare tunnel — Web reach (server→terminal) uchun. '
+                        'Ba’zi Android 10+ telefonlarda binary ishga tushmasligi mumkin; '
+                        'shunda yuqoridagi LAN sync dan foydalaning.',
                         style: TextStyle(fontSize: 13, color: LinkColors.muted),
                       ),
                       const SizedBox(height: 10),

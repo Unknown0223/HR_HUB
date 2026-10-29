@@ -68,6 +68,14 @@ void main() {
     });
   });
 
+  group('hikvisionEmployeeNo', () {
+    test('strips letters and leading zeros like API BigInt', () {
+      expect(hikvisionEmployeeNo('face-0001'), '1');
+      expect(hikvisionEmployeeNo('0001'), '1');
+      expect(hikvisionEmployeeNo('42'), '42');
+    });
+  });
+
   group('session sealed parse', () {
     test('sealed flag semantics', () {
       final info = {

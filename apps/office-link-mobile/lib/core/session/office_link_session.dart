@@ -922,6 +922,8 @@ class OfficeLinkSession {
       tenant: config.tenantCode,
       tunnelUrl: url,
       deviceId: deviceId.isEmpty ? null : deviceId,
+      // Device-direct: never register this URL as device-gw /health base.
+      reachMode: 'device',
       pairingToken: pairingToken,
       linkKey: linkKey,
     );

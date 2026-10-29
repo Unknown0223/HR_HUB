@@ -153,11 +153,52 @@ export function ConnectTab({ session }: { session: LinkSession }) {
       <div className="mt-5 flex flex-col gap-5">
         <Field
           step={1}
-          label="Pairing-токен"
-          done={s.checks[0].ok}
-          help="Выдаётся в web-панели: Терминалы → Добавить терминал"
+          label="Сервер (ссылка)"
+          hint="можно изменить"
+          done={!!s.apiUrl.trim() && s.serverSaved}
+          help="Bitta manzil yetadi. Lokal: http://127.0.0.1:3002"
           status={
-            <StatusText ok={s.tokenSaved}>{s.tokenSaved ? "сохранён" : "не сохранён"}</StatusText>
+            <StatusText ok={!!s.apiUrl.trim() && s.serverSaved}>
+              {s.serverSaved ? "сохранён" : "не сохранён"}
+            </StatusText>
+          }
+        >
+          <Row>
+            <TextInput
+              value={s.apiUrl}
+              onChange={s.setApiUrl}
+              mono
+              icon={<CloudIcon />}
+              placeholder="http://127.0.0.1:3002"
+            />
+            <Button
+              icon={<SaveIcon />}
+              onClick={() => void s.saveServerUrls()}
+              disabled={s.busy || !s.apiUrl.trim()}
+            >
+              Сохранить
+            </Button>
+          </Row>
+        </Field>
+
+        <Field
+          step={2}
+          label="Pairing-токен"
+          hint={s.tokenOptional || s.hasLinkKey ? "необязательно" : undefined}
+          done={s.checks[0].ok}
+          help={
+            s.tokenOptional || s.hasLinkKey
+              ? "link.key bor — token ixtiyoriy. Yangi ofis uchun Web dan token qo‘yishingiz mumkin."
+              : "Выдаётся в web-панели: Терминалы → Добавить терминал"
+          }
+          status={
+            <StatusText ok={s.checks[0].ok}>
+              {s.hasLinkKey && !s.token.trim()
+                ? "ключ связи"
+                : s.tokenSaved
+                  ? "сохранён"
+                  : "не сохранён"}
+            </StatusText>
           }
         >
           <Row>
@@ -179,7 +220,7 @@ export function ConnectTab({ session }: { session: LinkSession }) {
         </Field>
 
         <Field
-          step={2}
+          step={3}
           label="IP-адрес"
           hint="необязательно"
           done={!!s.selectedHost}
@@ -200,7 +241,7 @@ export function ConnectTab({ session }: { session: LinkSession }) {
         </Field>
 
         <Field
-          step={3}
+          step={4}
           label="Найденные терминалы"
           done={s.checks[1].ok}
           status={
@@ -259,7 +300,7 @@ export function ConnectTab({ session }: { session: LinkSession }) {
         </Field>
 
         <Field
-          step={4}
+          step={5}
           label="Локация"
           done={s.checks[2].ok}
           help="К этой локации будут относиться все отметки с терминала"
@@ -287,7 +328,7 @@ export function ConnectTab({ session }: { session: LinkSession }) {
         </Field>
 
         <Field
-          step={5}
+          step={6}
           label="Текущий пароль администратора"
           done={s.checks[3].ok}
           help="Пароль от терминала Hikvision, не от Worklyn"

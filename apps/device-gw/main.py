@@ -28,11 +28,11 @@ class Settings(BaseSettings):
     model_config = {"env_file": ".env", "extra": "ignore"}
 
     device_gw_host: str = "0.0.0.0"
-    device_gw_port: int = 8000
+    device_gw_port: int = 8800
     device_gw_nats_url: str = "nats://localhost:4222"
     device_gw_nats_subject: str = "hrhub.punch.raw"
     # Nest API base (local or Railway public URL) for HTTP punch ingest fallback
-    device_gw_api_url: str = "http://localhost:3001"
+    device_gw_api_url: str = "http://localhost:3002"
     # Must match API PUNCH_INGEST_API_KEY when set
     device_gw_punch_key: str = ""
     default_adapter: str = "mock"

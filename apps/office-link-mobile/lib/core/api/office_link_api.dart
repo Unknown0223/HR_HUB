@@ -161,6 +161,8 @@ class OfficeLinkApi {
     required String tenant,
     required String tunnelUrl,
     String? deviceId,
+    /// `device` = tunnel → terminal (ISAPI reach). `gw` = tunnel → local device-gw.
+    String? reachMode,
     String? pairingToken,
     String? linkKey,
   }) {
@@ -170,6 +172,8 @@ class OfficeLinkApi {
     };
     final did = (deviceId ?? '').trim();
     if (did.isNotEmpty) body['deviceId'] = did;
+    final mode = (reachMode ?? '').trim();
+    if (mode.isNotEmpty) body['reachMode'] = mode;
     return _req(
       'POST',
       '/api/attendance/office-link/announce',

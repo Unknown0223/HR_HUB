@@ -43,6 +43,8 @@ export type BootstrapData = {
   apiUrl?: string;
   boundWeb?: string;
   token?: string;
+  hasLinkKey?: boolean;
+  tokenOptional?: boolean;
   ip?: string;
   locations?: LocationRow[];
   locationId?: string;

@@ -3,7 +3,7 @@ import { existsSync } from 'fs';
 import { readFile } from 'fs/promises';
 import * as path from 'path';
 import sharp from 'sharp';
-import { BadRequestException, BadGatewayException, ForbiddenException, Injectable, NotFoundException, Logger } from '@nestjs/common';
+import { BadRequestException, BadGatewayException, ConflictException, ForbiddenException, Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   DayStatus,
@@ -536,6 +536,32 @@ export class AttendanceService {
     },
   } as const;
 
+  /**
+   * Each provisioned terminal is its own catalog row. Serial/MAC must not be
+   * reassigned onto another deviceId (IP alone never merges rows).
+   */
+  private async ensureDeviceSerialAvailable(
+    tenantId: string,
+    serial: string,
+    excludeDeviceId?: string | null,
+  ) {
+    const other = await this.prisma.device.findFirst({
+      where: {
+        tenantId,
+        serialNumber: serial,
+        ...(excludeDeviceId ? { id: { not: excludeDeviceId } } : {}),
+      },
+      select: { id: true, name: true, host: true, serialNumber: true },
+    });
+    if (other) {
+      throw new ConflictException(
+        `Bu qurilma identifikatori allaqachon boshqa terminalda: ${other.name}` +
+          (other.host ? ` (${other.host})` : '') +
+          `. Har bir sozlangan qurilma alohida qolishi kerak.`,
+      );
+    }
+  }
+
   async listDevices(tenantId: string, filter?: string, role?: string | null) {
     const where: { tenantId: string; lastSeenAt?: null; status?: string | { in: string[] } } = {
       tenantId,
@@ -637,7 +663,32 @@ export class AttendanceService {
 
     const data: Prisma.DeviceUpdateInput = {};
     if (dto.name !== undefined) data.name = dto.name;
-    if (dto.serialNumber !== undefined) data.serialNumber = dto.serialNumber;
+    if (dto.serialNumber !== undefined) {
+      const nextSerial = deviceIdentityKey({
+        serialNumber: dto.serialNumber,
+        macAddress:
+          dto.meta && typeof dto.meta === 'object'
+            ? String(
+                (dto.meta as Record<string, unknown>).macAddress ||
+                  (
+                    (dto.meta as Record<string, unknown>).identity as
+                      | Record<string, unknown>
+                      | undefined
+                  )?.macAddress ||
+                  '',
+              )
+            : null,
+      });
+      if (!nextSerial) {
+        throw new BadRequestException(
+          'Seriya yoki MAC ishonchsiz (masalan Hikvision «255»). IP bo‘yicha birlashtirilmaydi — har bir qurilma alohida.',
+        );
+      }
+      if (nextSerial !== existing.serialNumber) {
+        await this.ensureDeviceSerialAvailable(tenantId, nextSerial, id);
+      }
+      data.serialNumber = nextSerial;
+    }
     if (dto.model !== undefined) data.model = dto.model;
     if (dto.adapterType !== undefined) data.adapterType = dto.adapterType;
     if (dto.host !== undefined) data.host = dto.host;
@@ -3236,6 +3287,7 @@ export class AttendanceService {
     tenantCode: string,
     tunnelUrl: string,
     deviceId?: string,
+    reachModeHint?: string,
   ) {
     const tenant = await this.resolveTenantByCode(tenantCode);
     const url = (tunnelUrl || '').trim().replace(/\/$/, '');
@@ -3252,26 +3304,38 @@ export class AttendanceService {
       );
     }
 
+    const id = (deviceId || '').trim();
     const lanTerminal = this.gw.isTerminalLanUrl(url);
-    // LAN terminal IP → reach (ISAPI) only. Never poison device-gw /health base.
-    if (lanTerminal) {
+    const hint = (reachModeHint || '').trim().toLowerCase();
+    // deviceId (DTO) or explicit device/lan ⇒ ISAPI reach only — never DeviceGw /devices/*.
+    const asDeviceReach =
+      lanTerminal ||
+      hint === 'device' ||
+      hint === 'lan_device' ||
+      (Boolean(id) && hint !== 'gw');
+    const asGw = !asDeviceReach && (hint === 'gw' || !id);
+
+    if (asDeviceReach) {
+      // Drop poisoned gwUrl if this same CF/LAN URL was previously stored as GW.
       await this.gw.clearGwUrlIfMatches(tenant.id, url);
-    } else {
+    } else if (asGw) {
       await this.gw.announceUrl(tenant.id, url);
     }
 
-    const id = (deviceId || '').trim();
-    if (id) {
+    let reachModeOut: string | null = null;
+    if (id && asDeviceReach) {
       const device = await this.prisma.device.findFirst({
         where: { id, tenantId: tenant.id },
       });
       if (device) {
         const meta = this.asMeta(device.meta);
+        const mode = lanTerminal ? 'lan_device' : 'cloudflare_device';
         meta.reach = {
           baseUrl: url,
-          mode: lanTerminal ? 'lan_device' : 'cloudflare_device',
+          mode,
           at: new Date().toISOString(),
         };
+        reachModeOut = mode;
         await this.prisma.device.update({
           where: { id: device.id },
           data: {
@@ -3281,13 +3345,45 @@ export class AttendanceService {
           },
         });
       }
+    } else if (id && asGw) {
+      // GW tunnel must not become meta.reach (ISAPI against FastAPI → 404).
+      const device = await this.prisma.device.findFirst({
+        where: { id, tenantId: tenant.id },
+      });
+      if (device) {
+        const meta = this.asMeta(device.meta);
+        const prev =
+          meta.reach && typeof meta.reach === 'object' && !Array.isArray(meta.reach)
+            ? (meta.reach as Record<string, unknown>)
+            : null;
+        const prevMode = String(prev?.mode || '');
+        if (
+          prev &&
+          (prevMode === 'cloudflare_device' || prevMode === 'lan_device') &&
+          typeof prev.baseUrl === 'string' &&
+          prev.baseUrl.replace(/\/$/, '') === url
+        ) {
+          delete meta.reach;
+          await this.prisma.device.update({
+            where: { id: device.id },
+            data: { meta: meta as Prisma.InputJsonValue },
+          });
+        }
+        await this.prisma.device.update({
+          where: { id: device.id },
+          data: { status: 'online', lastSeenAt: new Date() },
+        });
+      }
+      reachModeOut = 'gw';
+    } else if (asGw) {
+      reachModeOut = 'gw';
     }
 
     return {
       ok: true,
-      gwUrl: lanTerminal ? null : url,
-      reachUrl: url,
-      reachMode: lanTerminal ? 'lan_device' : 'cloudflare_device',
+      gwUrl: asGw ? url : null,
+      reachUrl: asDeviceReach ? url : null,
+      reachMode: reachModeOut,
       reachDeviceId: id || null,
     };
   }
@@ -3300,6 +3396,9 @@ export class AttendanceService {
         : null;
     const base = typeof reach?.baseUrl === 'string' ? reach.baseUrl.trim() : '';
     if (!/^https?:\/\//i.test(base)) return null;
+    const mode = String(reach?.mode || '').toLowerCase();
+    // Only use ISAPI reach for device-direct / LAN — never a mistaken GW URL.
+    if (mode === 'gw') return null;
     return base.replace(/\/$/, '');
   }
 
@@ -3404,7 +3503,20 @@ export class AttendanceService {
     });
     if (!device) throw new NotFoundException('Device not found');
 
-    const serial = (dto.serialNumber || '').trim();
+    const rawSerial = (dto.serialNumber || '').trim();
+    // Reconnect may refresh host/IP only. Never write weak IDs (e.g. "255")
+    // and never steal another terminal's serial/MAC.
+    const serialKey = rawSerial
+      ? deviceIdentityKey({ serialNumber: rawSerial })
+      : null;
+    if (rawSerial && !serialKey) {
+      throw new BadRequestException(
+        'Reconnect seriyasi ishonchsiz (masalan «255»). Mavjud identifikator saqlanadi — IP o‘zgarishi alohida qurilma yaratmaydi.',
+      );
+    }
+    if (serialKey && serialKey !== device.serialNumber) {
+      await this.ensureDeviceSerialAvailable(tenantId, serialKey, device.id);
+    }
     const meta = this.asMeta(device.meta);
     const prevAuth =
       meta.auth && typeof meta.auth === 'object' && !Array.isArray(meta.auth)
@@ -3428,7 +3540,7 @@ export class AttendanceService {
       data: {
         host,
         port,
-        ...(serial ? { serialNumber: serial } : {}),
+        ...(serialKey ? { serialNumber: serialKey } : {}),
         meta: meta as Prisma.InputJsonValue,
         lastSeenAt: new Date(),
         isActive: true,
@@ -3924,6 +4036,7 @@ export class AttendanceService {
     }
     const name = (dto.name || '').trim() || serial;
     const locationId = (dto.locationId || '').trim() || null;
+    const macNorm = (dto.macAddress || '').trim() || null;
 
     if (locationId) {
       const loc = await this.prisma.location.findFirst({
@@ -3935,15 +4048,47 @@ export class AttendanceService {
       }
     }
 
-    let device = await this.prisma.device.findFirst({
-      where: { tenantId: tenant.id, serialNumber: serial },
-    });
+    // Prefer the provision session's already-linked device when the operator
+    // re-runs Ulash for the same request — still keyed by serial/MAC, never by IP.
+    const provisionSessionId = (opts?.provisionSessionId || '').trim();
+    let device = null as Awaited<
+      ReturnType<typeof this.prisma.device.findFirst>
+    >;
+    if (provisionSessionId) {
+      const sess = await this.prisma.deviceProvisionSession.findFirst({
+        where: { id: provisionSessionId, tenantId: tenant.id },
+        select: { deviceId: true },
+      });
+      if (sess?.deviceId) {
+        const linked = await this.prisma.device.findFirst({
+          where: { id: sess.deviceId, tenantId: tenant.id },
+        });
+        if (linked) {
+          if (
+            linked.serialNumber &&
+            linked.serialNumber !== serial &&
+            deviceIdentityKey({ serialNumber: linked.serialNumber })
+          ) {
+            // Session pointed at a different physical terminal — do not overwrite it.
+            device = null;
+          } else {
+            device = linked;
+          }
+        }
+      }
+    }
+    if (!device) {
+      device = await this.prisma.device.findFirst({
+        where: { tenantId: tenant.id, serialNumber: serial },
+      });
+    }
     if (!device) {
       if (!locationId) {
         throw new BadRequestException(
           'locationId обязателен при создании нового устройства',
         );
       }
+      await this.ensureDeviceSerialAvailable(tenant.id, serial);
       device = await this.prisma.device.create({
         data: {
           tenantId: tenant.id,
@@ -3954,12 +4099,29 @@ export class AttendanceService {
           host,
           port,
           username,
-            locationId,
+          locationId,
           isActive: true,
           status: 'registered',
+          meta: {
+            identity: {
+              macAddress: macNorm,
+              identityKey: serial,
+              provisionedVia: 'office-link',
+            },
+          } as Prisma.InputJsonValue,
         },
       });
     } else {
+      if (device.serialNumber !== serial) {
+        await this.ensureDeviceSerialAvailable(tenant.id, serial, device.id);
+      }
+      const prevMeta = this.asMeta(device.meta);
+      const prevIdentity =
+        prevMeta.identity &&
+        typeof prevMeta.identity === 'object' &&
+        !Array.isArray(prevMeta.identity)
+          ? { ...(prevMeta.identity as Record<string, unknown>) }
+          : {};
       device = await this.prisma.device.update({
         where: { id: device.id },
         data: {
@@ -3971,6 +4133,15 @@ export class AttendanceService {
           username,
           isActive: true,
           ...(locationId ? { locationId } : {}),
+          meta: {
+            ...prevMeta,
+            identity: {
+              ...prevIdentity,
+              macAddress: macNorm || prevIdentity.macAddress || null,
+              identityKey: serial,
+              provisionedVia: 'office-link',
+            },
+          } as Prisma.InputJsonValue,
         },
       });
     }
@@ -4054,7 +4225,6 @@ export class AttendanceService {
     }
 
     // Persons sync waits for admin confirm (confirmDeviceLink).
-    const provisionSessionId = (opts?.provisionSessionId || '').trim();
     if (provisionSessionId) {
       const prev = await this.prisma.deviceProvisionSession.findFirst({
         where: { id: provisionSessionId, tenantId: tenant.id },
@@ -4578,7 +4748,11 @@ export class AttendanceService {
     };
   }
 
-  async buildOfficeLinkBoundZip(
+  /**
+   * Preferred: single Windows Setup.exe (normal app installer).
+   * Fallback: portable zip or config-only zip if Setup.exe is missing.
+   */
+  async buildOfficeLinkBoundDownload(
     tenantId: string,
     opts?: { reqHost?: string | null },
   ) {
@@ -4596,49 +4770,12 @@ export class AttendanceService {
     const connectionText = `${bind.connectionToken}\n`;
     const safeTenant = bind.tenantCode.replace(/[^a-zA-Z0-9_-]+/g, '_');
 
-    const setupReadme = [
-      'Worklyn Link — Windows o‘rnatuvchi (Setup)',
-      '========================================',
-      '',
-      `Web:    ${bind.webUrl}`,
-      `API:    ${bind.apiUrl}`,
-      `Tenant: ${bind.tenantCode}${bind.tenantName ? ` (${bind.tenantName})` : ''}`,
-      '',
-      'Qanday o‘rnatish:',
-      '1) Worklyn-Link-Setup.exe ni ishga tushiring.',
-      '2) Shartlarga «Roziman» bosing, papkani tanlang, O‘rnatish.',
-      '3) Setup yonidagi config.json va connection.hrhub avtomatik',
-      '   o‘rnatilgan papkaga ko‘chiriladi (shu webga bog‘lanadi).',
-      '4) Ilovani oching → Web dan pairing token → Ulash.',
-      '',
-      'Zipda endi yuzlab fayl YO‘Q — faqat Setup + bog‘lash fayllari.',
-      '',
-    ].join('\n');
-
     const setup = await this.loadOfficeLinkSetupExe();
     if (setup) {
-      let license = '';
-      for (const dir of this.officeLinkAssetDirs()) {
-        const lic = path.join(dir, 'LICENSE.txt');
-        if (existsSync(lic)) {
-          license = await readFile(lic, 'utf8');
-          break;
-        }
-      }
-      if (!license) {
-        license =
-          'Worklyn Link — Setup ni ishga tushirib shartlarga rozilik bering.\n';
-      }
-      const zip = buildStoreZip([
-        { name: 'Worklyn-Link-Setup.exe', content: setup.buf },
-        { name: 'config.json', content: configText },
-        { name: 'connection.hrhub', content: connectionText },
-        { name: 'OQISH.txt', content: setupReadme },
-        { name: 'LICENSE.txt', content: license },
-      ]);
       return {
-        zip,
-        filename: `Worklyn-Link-${safeTenant}-Setup.zip`,
+        body: setup.buf,
+        filename: `Worklyn-Link-${safeTenant}-Setup.exe`,
+        contentType: 'application/vnd.microsoft.portable-executable',
         bind,
         mode: 'setup' as const,
       };
@@ -4671,8 +4808,9 @@ export class AttendanceService {
         readme: fullReadme,
       });
       return {
-        zip,
+        body: zip,
         filename: `Worklyn-Link-${safeTenant}-portable.zip`,
+        contentType: 'application/zip',
         bind,
         mode: 'full' as const,
       };
@@ -4717,8 +4855,9 @@ export class AttendanceService {
 
     const zip = buildStoreZip(files);
     return {
-      zip,
+      body: zip,
       filename: `Worklyn-Link-${safeTenant}-bind.zip`,
+      contentType: 'application/zip',
       bind,
       mode: 'config-only' as const,
     };

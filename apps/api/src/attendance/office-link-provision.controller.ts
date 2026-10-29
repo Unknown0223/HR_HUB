@@ -133,8 +133,8 @@ export class OfficeLinkProvisionController {
   }
 
   /**
-   * Tenant-bound full portable app (EXE package + signed connection.hrhub).
-   * Falls back to config-only zip if the base portable package is unavailable.
+   * Tenant-bound Windows installer: single Setup.exe when available.
+   * Falls back to portable/config zip only if Setup.exe is missing on the server.
    */
   @ApiBearerAuth()
   @ApiSecurity('tenant')
@@ -159,16 +159,15 @@ export class OfficeLinkProvisionController {
       const bind = await this.attendance.buildOfficeLinkBind(tid, { reqHost });
       return res.json(bind);
     }
-    const { zip, filename } = await this.attendance.buildOfficeLinkBoundZip(tid, {
-      reqHost,
-    });
-    res.setHeader('Content-Type', 'application/zip');
+    const { body, filename, contentType } =
+      await this.attendance.buildOfficeLinkBoundDownload(tid, { reqHost });
+    res.setHeader('Content-Type', contentType);
     res.setHeader(
       'Content-Disposition',
       `attachment; filename="${filename}"`,
     );
-    res.setHeader('Content-Length', String(zip.length));
-    res.send(zip);
+    res.setHeader('Content-Length', String(body.length));
+    res.send(body);
   }
 
   // ── Pairing token ──────────────────────────────────────────

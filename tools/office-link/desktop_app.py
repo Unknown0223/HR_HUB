@@ -185,6 +185,7 @@ class LinkApi:
             }
         # Kick location load in background (results arrive via poll_events).
         threading.Thread(target=self._load_locations_worker, args=(token,), daemon=True).start()
+        has_key = self.session.has_link_key()
         return {
             "tenantCode": self.session.tenant,
             "tenantName": str(cfg.get("tenantName") or self.session.tenant),
@@ -192,6 +193,8 @@ class LinkApi:
             "apiUrl": self.session.api_url,
             "boundWeb": bound,
             "token": token,
+            "hasLinkKey": has_key,
+            "tokenOptional": has_key,
             "ip": "",
             "locations": [],
             "locationId": self.session.location_id,
@@ -200,6 +203,107 @@ class LinkApi:
             "device": {"name": "—", "host": "—", "state": "—", "location": "—"},
             # Light snapshot only — full tunnel probe can hang bootstrap.
             "tunnel": self._tunnel_payload(light=True),
+        }
+
+    def save_server_urls(
+        self,
+        api_url: str = "",
+        web_url: str = "",
+        tenant_code: str = "",
+    ) -> dict[str, Any]:
+        """One server link field — API URL; web URL is derived when omitted."""
+        from paths import load_config, write_config_urls
+        from urllib.parse import urlparse, urlunparse
+
+        raw = (api_url or web_url or "").strip().rstrip("/")
+        tenant = (tenant_code or "").strip()
+        if not raw:
+            return {
+                "ok": False,
+                "alert": {
+                    "text": "Server URL bo‘sh bo‘lmasin (masalan http://127.0.0.1:3002).",
+                    "kind": "warn",
+                },
+            }
+        if not (raw.startswith("http://") or raw.startswith("https://")):
+            return {
+                "ok": False,
+                "alert": {
+                    "text": "URL http:// yoki https:// bilan boshlansin.",
+                    "kind": "warn",
+                },
+            }
+
+        def _swap_port(url: str, port: int) -> str:
+            p = urlparse(url)
+            host = p.hostname or ""
+            if not host:
+                return url
+            netloc = f"{host}:{port}"
+            if p.username:
+                auth = p.username
+                if p.password:
+                    auth += f":{p.password}"
+                netloc = f"{auth}@{netloc}"
+            return urlunparse((p.scheme, netloc, "", "", "", "")).rstrip("/")
+
+        api = raw
+        web = (web_url or "").strip().rstrip("/")
+        low = raw.lower()
+        # Single field: accept either API or Web and fill the pair.
+        if ":3001" in low or "hubweb" in low or "/web" in low:
+            web = raw
+            if ":3001" in low:
+                api = _swap_port(raw, 3002)
+            elif "hubweb" in low:
+                api = raw.replace("hr-hubweb", "hr-hubapi").replace("hubweb", "hubapi")
+            else:
+                api = raw
+        elif not web:
+            if ":3002" in low:
+                web = _swap_port(raw, 3001)
+            elif "hubapi" in low:
+                web = raw.replace("hr-hubapi", "hr-hubweb").replace("hubapi", "hubweb")
+            else:
+                web = raw
+
+        write_config_urls(
+            api_url=api,
+            web_url=web or None,
+            tenant_code=tenant or None,
+            root=self.session.root,
+        )
+        self.session.cfg = load_config(self.session.root)
+        bound = ""
+        try:
+            bound = bound_web_label(self.session.cfg, self.session.root) or ""
+        except Exception:
+            bound = str(self.session.cfg.get("webUrl") or web or "")
+        # Refresh locations against the new API when credentials exist.
+        if self.session.has_credentials():
+            threading.Thread(
+                target=self._load_locations_worker,
+                args=(self.session.pairing_token(),),
+                daemon=True,
+            ).start()
+        return {
+            "ok": True,
+            "apiUrl": self.session.api_url,
+            "webUrl": self.session.web_url,
+            "tenantCode": self.session.tenant,
+            "boundWeb": bound or self.session.web_url or api,
+            "hasLinkKey": self.session.has_link_key(),
+            "tokenOptional": self.session.has_link_key(),
+            "status": {
+                "title": "Сервер saqlandi",
+                "sub": self.session.api_url,
+                "kind": "ok",
+                "badge": "API",
+            },
+            "alert": {
+                "text": f"Server ssilkasi: {self.session.api_url}",
+                "kind": "ok",
+            },
         }
 
     def save_token(self, token: str) -> dict[str, Any]:
@@ -1306,8 +1410,8 @@ def run_desktop() -> None:
         APP_TITLE,
         url=index.as_uri(),
         js_api=api,
-        width=600,
-        height=760,
+        width=680,
+        height=860,
         min_size=(560, 680),
         background_color="#F3F3F3",
         text_select=False,
