@@ -656,46 +656,39 @@ class ProvisionEngine:
         session.location_id = location_id
         session.username = username
 
-        runtime_setup.ensure_runtime(session.root, on_status)
+        # Terminal/CLI path: only cloudflared (no portable Python / device-gw stack).
+        runtime_setup.ensure_tunnel_tools(session.root, on_status)
         bundle = runtime_setup.ServiceBundle()
         bundle.root = session.root
         try:
-            # GW needs long-lived punch key; prefer link.key (may arrive via pairing bind).
-            gw_key = key or pairing
             _progress(
                 session,
                 status="configuring",
-                step="gateway",
+                step="tunnel",
                 percent=40,
-                message="Gateway",
+                message="Tunnel",
             )
-            _emit(on_status, "2/4 Открытие gateway + tunnel...")
+            _emit(on_status, "2/4 Tunnel → terminal...")
             local_api = _is_local_api(str(session.api_url or ""))
+            host = session.chosen.host
+            port = int(session.chosen.port or 80)
             if local_api:
-                # Local API on same LAN: no Cloudflare, device GW optional.
-                url = _lan_device_url(
-                    session.chosen.host,
-                    int(session.chosen.port or 80),
-                )
+                # Local API on same LAN: no Cloudflare.
+                url = _lan_device_url(host, port)
                 bundle.gw = None
                 bundle.tunnel = None
                 bundle.tunnel_url = url
                 _emit(
                     on_status,
-                    f"2/4 Lokal API — Cloudflare/GW kerak emas, LAN: {url}",
+                    f"2/4 Lokal API — Cloudflare kerak emas, LAN: {url}",
                 )
             else:
-                bundle.gw = runtime_setup.start_gateway(
-                    session.api_url, gw_key, session.root, on_status
+                # Device-direct tunnel (same as reconnect) — no local :8800 GW.
+                target = f"http://{host}:{port}"
+                proc, url = runtime_setup.start_tunnel(
+                    session.root, on_status, target_url=target
                 )
-                _progress(
-                    session,
-                    status="configuring",
-                    step="tunnel",
-                    percent=55,
-                    message="Tunnel",
-                )
-                proc, url = runtime_setup.start_tunnel(session.root, on_status)
+                bundle.gw = None
                 bundle.tunnel = proc
                 bundle.tunnel_url = url
             _progress(
@@ -760,7 +753,7 @@ class ProvisionEngine:
                 url,
                 pairing_token=pairing or None,
                 # First Ulash: local GW tunnel → tenant gwUrl; LAN → device reach below.
-                reach_mode="device" if local_api else "gw",
+                reach_mode="device",
             )
             if not api_client.is_success(code):
                 bundle.stop()
@@ -832,8 +825,7 @@ class ProvisionEngine:
                     ),
                 )
 
-            # Bind reach only for LAN device-direct. GW tunnel stays on tenant gwUrl
-            # (DeviceGwClient /devices/*) — never as meta.reach ISAPI base.
+            # Bind device-direct reach after register (faces / sync use this URL).
             try:
                 did = str(
                     ((linked.get("device") if isinstance(linked, dict) else {}) or {}).get(
@@ -841,7 +833,7 @@ class ProvisionEngine:
                     )
                     or ""
                 )
-                if did and (url or "").strip() and local_api:
+                if did and (url or "").strip():
                     api_client.announce(
                         session.api_url,
                         key,

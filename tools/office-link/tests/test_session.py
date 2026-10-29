@@ -132,9 +132,9 @@ class MockedLinkTests(unittest.TestCase):
             serialNumber="SN",
             model="DS",
         )
-        with patch("runtime_setup.ensure_runtime"), patch(
+        with patch("runtime_setup.ensure_tunnel_tools"), patch(
             "runtime_setup.ServiceBundle", return_value=dummy
-        ), patch("runtime_setup.start_gateway", return_value=object()), patch(
+        ), patch(
             "runtime_setup.start_tunnel", return_value=(object(), "https://abc.trycloudflare.com")
         ), patch("api_client.ping", return_value=(200, {"ok": True})), patch(
             "api_client.announce", return_value=(200, {"ok": True})
@@ -163,10 +163,16 @@ class MockedLinkTests(unittest.TestCase):
         ):
             r = sess.link_to_cloud()
         self.assertEqual(r.kind, "linked")
-        self.assertIn("Пароль", r.message)
-        ann.assert_called_once()
+        self.assertTrue(
+            ("Пароль" in r.message) or ("Parol" in r.message) or ("parol" in r.message.lower()),
+            r.message,
+        )
+        self.assertGreaterEqual(ann.call_count, 1)
         reg.assert_called_once()
         self.assertNotIn("dummy-key", json.dumps(r.device))
+        # device-direct: at least one announce uses reach_mode=device
+        modes = [c.kwargs.get("reach_mode") for c in ann.call_args_list]
+        self.assertIn("device", modes)
 
 
 class LocalHttpApiTests(unittest.TestCase):

@@ -1,7 +1,10 @@
-& {
+﻿& {
 param(
+  # NOT named -Command — conflicts with powershell.exe -Command
+  [Parameter(Position = 0)]
   [ValidateSet("install", "connect", "sync", "status", "logs", "all", "help")]
-  [string]$Command = "all",
+  [Alias("Command")]
+  [string]$Action = "all",
   [string]$Silka = "",
   [string]$AdminParol = "",
   [string]$Location = "",
@@ -16,31 +19,54 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$Dest = if ($InstallDir) { $InstallDir } else { Join-Path $env:LOCALAPPDATA "Programs\HRHUB-Link" }
+# Terminal CLI — yengil papka (GUI portable emas)
+$Dest = if ($InstallDir) { $InstallDir } else { Join-Path $env:LOCALAPPDATA "HRHUB-Link" }
 $BinDir = Join-Path $env:LOCALAPPDATA "HRHUB-Link\bin"
-$ZipUrl = "https://github.com/$Repo/raw/$Branch/apps/api/assets/office-link/HRHUB-Link-portable.zip"
-$CacheZip = Join-Path $env:TEMP "HRHUB-Link-portable.zip"
+$CliZipUrl = "https://github.com/$Repo/raw/$Branch/apps/api/assets/office-link/HRHUB-Link-CLI.zip"
+$CacheZip = Join-Path $env:TEMP "HRHUB-Link-CLI.zip"
+$PyEmbedUrl = "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip"
+$GetPipUrl = "https://bootstrap.pypa.io/get-pip.py"
 
 function Say([string]$m, [string]$c = "Cyan") { Write-Host $m -ForegroundColor $c }
 function Ok([string]$m) { Write-Host "  OK  $m" -ForegroundColor Green }
 function Warn([string]$m) { Write-Host "  !   $m" -ForegroundColor Yellow }
 function Err([string]$m) { Write-Host "  XATO $m" -ForegroundColor Red }
 
+function Get-SystemPython {
+  # Prefer `python` (often 3.12), then py -3.12 / py -3 — avoid bare `py` (may be 3.14+)
+  $candidates = @()
+  $pyCmd = Get-Command python -EA SilentlyContinue
+  if ($pyCmd) { $candidates += @{ Exe = $pyCmd.Source; Args = @() } }
+  $launcher = Get-Command py -EA SilentlyContinue
+  if ($launcher) {
+    $candidates += @{ Exe = $launcher.Source; Args = @("-3.12") }
+    $candidates += @{ Exe = $launcher.Source; Args = @("-3") }
+  }
+  foreach ($c in $candidates) {
+    try {
+      $out = & $c.Exe @($c.Args + @("-c", "import sys; assert sys.version_info[:2] >= (3, 10); print(sys.executable)")) 2>$null
+      if ($LASTEXITCODE -eq 0 -and $out) { return ($out | Select-Object -Last 1).ToString().Trim() }
+    } catch { }
+  }
+  return $null
+}
+
 function Get-Python([string]$root) {
+  $sysPy = Get-SystemPython
+  if ($sysPy) { return $sysPy }
   foreach ($p in @(
     (Join-Path $root "runtime\python\python.exe"),
-    (Join-Path $root "runtime\python\pythonw.exe")
+    (Join-Path $env:LOCALAPPDATA "Programs\HRHUB-Link\runtime\python\python.exe")
   )) { if (Test-Path $p) { return $p } }
-  $c = Get-Command python -EA SilentlyContinue
-  if ($c) { return $c.Source }
   return $null
 }
 
 function Install-Shim([string]$root) {
   New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
+  $ps1 = Join-Path $root "worklyn.ps1"
   @"
 @echo off
-powershell -NoProfile -ExecutionPolicy Bypass -File "$root\worklyn.ps1" %*
+powershell -NoProfile -ExecutionPolicy Bypass -File "$ps1" %*
 "@ | Set-Content (Join-Path $BinDir "worklyn.cmd") -Encoding ASCII
   $up = [Environment]::GetEnvironmentVariable("Path", "User")
   if (-not $up) { $up = "" }
@@ -52,102 +78,139 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$root\worklyn.ps1" %*
   Ok "worklyn buyrugi tayyor"
 }
 
-function Download-Zip {
-  if ((Test-Path $CacheZip) -and (Get-Item $CacheZip).Length -gt 20MB) {
-    Ok ("Keshdan: {0:N0} MB" -f ((Get-Item $CacheZip).Length / 1MB))
-    return $CacheZip
-  }
-  Say "Yuklanmoqda (~50 MB, bir marta)..."
-  Say "  $ZipUrl" "DarkGray"
+function Download-File([string]$url, [string]$out, [string]$label) {
+  Say "Yuklanmoqda: $label" "DarkGray"
+  Say "  $url" "DarkGray"
   $curl = Get-Command curl.exe -EA SilentlyContinue
   if ($curl) {
-    & curl.exe -L --fail --retry 3 --retry-delay 2 -o $CacheZip --progress-bar $ZipUrl
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $CacheZip)) {
-      throw "curl yuklab bolmadi (kod $LASTEXITCODE)"
+    & curl.exe -L --fail --retry 3 --retry-delay 1 -o $out --progress-bar $url
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out)) {
+      throw "Yuklab bolmadi: $label (kod $LASTEXITCODE)"
     }
   } else {
-    try {
-      Start-BitsTransfer -Source $ZipUrl -Destination $CacheZip -ErrorAction Stop
-    } catch {
-      Invoke-WebRequest -Uri $ZipUrl -OutFile $CacheZip -UseBasicParsing -TimeoutSec 900
+    Invoke-WebRequest -Uri $url -OutFile $out -UseBasicParsing -TimeoutSec 300
+  }
+}
+
+function Ensure-EmbedPython([string]$root) {
+  $pyDir = Join-Path $root "runtime\python"
+  $pyExe = Join-Path $pyDir "python.exe"
+  if (Test-Path $pyExe) { return $pyExe }
+
+  Say "Tizimda Python yoq — engil embed (~12 MB) yuklanadi..."
+  $rt = Join-Path $root "runtime"
+  New-Item -ItemType Directory -Force -Path $rt | Out-Null
+  $z = Join-Path $env:TEMP "python-embed-worklyn.zip"
+  Download-File $PyEmbedUrl $z "Python embed"
+  if (Test-Path $pyDir) { Remove-Item $pyDir -Recurse -Force -EA SilentlyContinue }
+  New-Item -ItemType Directory -Force -Path $pyDir | Out-Null
+  Expand-Archive -Path $z -DestinationPath $pyDir -Force
+  Remove-Item $z -Force -EA SilentlyContinue
+
+  $pth = Get-ChildItem $pyDir -Filter "python*._pth" | Select-Object -First 1
+  if ($pth) {
+    Set-Content $pth.FullName -Value "python312.zip`r`n.`r`nLib\site-packages`r`nimport site`r`n" -Encoding ASCII
+  }
+  $getPip = Join-Path $rt "get-pip.py"
+  Download-File $GetPipUrl $getPip "get-pip"
+  & $pyExe $getPip --no-warn-script-location 2>&1 | Out-Null
+  Remove-Item $getPip -Force -EA SilentlyContinue
+  if (-not (Test-Path $pyExe)) { throw "Python embed o‘rnatilmadi" }
+  Ok "Python embed tayyor"
+  return $pyExe
+}
+
+function Ensure-Deps([string]$py, [string]$root) {
+  $prev = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    $probe = & $py -c "import httpx,PIL; print('ok')" 2>$null
+    if (($probe | Out-String).Trim() -eq "ok") { Ok "Kutubxonalar bor (httpx, Pillow)"; return }
+    Say "Kerakli kutubxonalar (httpx, Pillow)..."
+    $req = Join-Path $root "requirements-cli.txt"
+    if (Test-Path $req) {
+      & $py -m pip install --disable-pip-version-check -q -r $req 2>&1 | Out-Null
+    } else {
+      & $py -m pip install --disable-pip-version-check -q "httpx>=0.27" "Pillow>=10" 2>&1 | Out-Null
     }
+    if ($LASTEXITCODE -ne 0) { throw "pip install muvaffaqiyatsiz" }
+    $probe2 = & $py -c "import httpx,PIL; print('ok')" 2>$null
+    if (($probe2 | Out-String).Trim() -ne "ok") { throw "httpx/Pillow import tekshiruvi yiqildi" }
+    Ok "Kutubxonalar o‘rnatildi"
+  } finally {
+    $ErrorActionPreference = $prev
   }
-  if (-not (Test-Path $CacheZip) -or (Get-Item $CacheZip).Length -lt 5MB) {
-    throw "Zip yuklanmadi yoki juda kichik"
-  }
-  Ok ("Yuklandi: {0:N0} MB" -f ((Get-Item $CacheZip).Length / 1MB))
-  return $CacheZip
 }
 
 function Install-Package {
   Say ""
-  Say "=== Worklyn Link - ornatish ==="
+  Say "=== Worklyn Link (terminal, yengil) ==="
   Say "Papka: $Dest"
 
+  New-Item -ItemType Directory -Force -Path $Dest | Out-Null
+  New-Item -ItemType Directory -Force -Path (Join-Path $Dest "data") | Out-Null
+  New-Item -ItemType Directory -Force -Path (Join-Path $Dest "runtime") | Out-Null
+
   $cli = Join-Path $Dest "office_link_cli.py"
-  $app = Join-Path $Dest "office_link_app.py"
-  if ((Test-Path $app) -and (Test-Path (Join-Path $Dest "runtime\python\python.exe"))) {
-    Say "Paket bor - faqat CLI yangilanadi..." "DarkGray"
-    foreach ($f in @("worklyn.ps1", "office_link_cli.py", "face_sync.py", "link_diag.py")) {
-      try {
-        $u = "https://raw.githubusercontent.com/$Repo/$Branch/tools/office-link/$f"
-        Invoke-WebRequest -Uri $u -OutFile (Join-Path $Dest $f) -UseBasicParsing -TimeoutSec 60
-      } catch { }
-    }
-    Install-Shim $Dest
-    Ok "Yangilandi"
-    return $Dest
+  $needZip = -not (Test-Path $cli)
+  if (-not $needZip) {
+    Say "Skriptlar bor — yangilanmoqda..." "DarkGray"
   }
 
-  $zip = Download-Zip
-  $tmp = Join-Path $env:TEMP ("wl-" + [guid]::NewGuid().ToString("n"))
-  New-Item -ItemType Directory -Force -Path $tmp | Out-Null
-  Say "Ochilmoqda..."
-  Expand-Archive -Path $zip -DestinationPath $tmp -Force
+  # ~200 KB CLI zip (GUI/portable 50 MB emas)
+  if ((Test-Path $CacheZip) -and (Get-Item $CacheZip).Length -gt 10KB -and (Get-Item $CacheZip).Length -lt 5MB) {
+    Ok ("Kesh: {0:N0} KB" -f ((Get-Item $CacheZip).Length / 1KB))
+  } else {
+    Download-File $CliZipUrl $CacheZip "CLI paket (~200 KB)"
+  }
+  if (-not (Test-Path $CacheZip) -or (Get-Item $CacheZip).Length -lt 5KB) {
+    throw "CLI zip yuklanmadi"
+  }
+  Ok ("CLI zip: {0:N0} KB" -f ((Get-Item $CacheZip).Length / 1KB))
 
+  $tmp = Join-Path $env:TEMP ("wl-cli-" + [guid]::NewGuid().ToString("n"))
+  New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+  Expand-Archive -Path $CacheZip -DestinationPath $tmp -Force
   $payload = $tmp
-  if (Test-Path (Join-Path $tmp "HRHUB-Link\office_link_app.py")) {
+  if (Test-Path (Join-Path $tmp "HRHUB-Link\office_link_cli.py")) {
     $payload = Join-Path $tmp "HRHUB-Link"
-  } elseif (-not (Test-Path (Join-Path $tmp "office_link_app.py"))) {
-    $hit = Get-ChildItem $tmp -Recurse -Filter "office_link_app.py" -EA SilentlyContinue | Select-Object -First 1
+  } elseif (-not (Test-Path (Join-Path $tmp "office_link_cli.py"))) {
+    $hit = Get-ChildItem $tmp -Recurse -Filter "office_link_cli.py" -EA SilentlyContinue | Select-Object -First 1
     if ($hit) { $payload = $hit.Directory.FullName }
   }
-  if (-not (Test-Path (Join-Path $payload "office_link_app.py"))) {
-    throw "Paket buzilgan - office_link_app.py yoq"
+  if (-not (Test-Path (Join-Path $payload "office_link_cli.py"))) {
+    throw "CLI paket buzilgan"
   }
 
-  foreach ($f in @("worklyn.ps1", "office_link_cli.py", "face_sync.py", "link_diag.py")) {
-    try {
-      $u = "https://raw.githubusercontent.com/$Repo/$Branch/tools/office-link/$f"
-      Invoke-WebRequest -Uri $u -OutFile (Join-Path $payload $f) -UseBasicParsing -TimeoutSec 60
-    } catch { }
-  }
-
-  $dataBackup = $null
-  if (Test-Path (Join-Path $Dest "data")) {
-    $dataBackup = Join-Path $tmp "data-bak"
-    Copy-Item (Join-Path $Dest "data") $dataBackup -Recurse -Force
-  }
-  New-Item -ItemType Directory -Force -Path $Dest | Out-Null
-  Get-ChildItem $Dest -Force -EA SilentlyContinue | Where-Object { $_.Name -ne "data" } | ForEach-Object {
-    Remove-Item $_.FullName -Recurse -Force -EA SilentlyContinue
-  }
-  Copy-Item (Join-Path $payload "*") $Dest -Recurse -Force
-  if ($dataBackup) {
-    New-Item -ItemType Directory -Force -Path (Join-Path $Dest "data") | Out-Null
-    Copy-Item (Join-Path $dataBackup "*") (Join-Path $Dest "data") -Recurse -Force -EA SilentlyContinue
+  # data/ va runtime/ saqlab qolamiz (credential, cloudflared)
+  Get-ChildItem $payload -Force | ForEach-Object {
+    Copy-Item $_.FullName $Dest -Recurse -Force
   }
   Remove-Item $tmp -Recurse -Force -EA SilentlyContinue
+
+  $py = Get-Python $Dest
+  if (-not $py) { $py = Ensure-EmbedPython $Dest }
+  else { Ok "Python: $py" }
+  Ensure-Deps $py $Dest
+
+  # Mavjud cloudflared bo‘lsa — qayta yuklamaymiz
+  $cf = Join-Path $Dest "runtime\cloudflared.exe"
+  if (Test-Path $cf) {
+    Ok ("Tunnel dasturi bor ({0:N0} MB) — qayta yuklanmaydi" -f ((Get-Item $cf).Length / 1MB))
+  } else {
+    Warn "Tunnel (cloudflared) connect paytida bir marta yuklanadi (~50 MB)"
+  }
+
   Install-Shim $Dest
-  Ok "Ornatildi: $Dest"
+  Ok "Tayyor (yengil CLI)"
   return $Dest
 }
 
 function Invoke-Cli([string]$root, [string]$cmd) {
   $py = Get-Python $root
-  if (-not $py) { throw "Python topilmadi - worklyn install" }
+  if (-not $py) { throw "Python topilmadi — worklyn install" }
   $cli = Join-Path $root "office_link_cli.py"
-  if (-not (Test-Path $cli)) { throw "office_link_cli.py yoq" }
+  if (-not (Test-Path $cli)) { throw "office_link_cli.py yoq — worklyn install" }
   $a = @($cli, $cmd, "--root", $root)
   if ($cmd -eq "connect") {
     Say ""
@@ -164,37 +227,57 @@ function Invoke-Cli([string]$root, [string]$cmd) {
     if ($Clock) { $a += "--clock" }
     if ($NoQueue) { $a += "--no-queue" }
   }
-  & $py @a
-  return $LASTEXITCODE
+  # Native stderr (pip/python) must not abort the script under Stop
+  $prev = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    $env:PYTHONIOENCODING = "utf-8"
+    $env:PYTHONUTF8 = "1"
+    # Capture then replay — PS 5.1 often drops native UTF-8 console output
+    $out = & $py @a 2>&1
+    $code = [int]$LASTEXITCODE
+    foreach ($line in @($out)) {
+      if ($null -eq $line) { continue }
+      if ($line -is [System.Management.Automation.ErrorRecord]) {
+        Write-Host $line.ToString()
+      } else {
+        Write-Host ([string]$line)
+      }
+    }
+    return $code
+  } finally {
+    $ErrorActionPreference = $prev
+  }
 }
 
-if ($Command -eq "help") {
+if ($Action -eq "help") {
   Write-Host @"
-worklyn - oddiy ornatish
+worklyn — terminal (yengil, ~100 KB skriptlar)
 
   iex ((iwr -useb https://raw.githubusercontent.com/Unknown0223/HR_HUB/main/tools/office-link/worklyn.ps1).Content.TrimStart([char]0xFEFF))
 
   worklyn
-  worklyn connect | sync | status | logs | install
+  worklyn install | connect | sync | status | logs
 
-Birinchi marta ~50 MB bir marta yuklanadi (kesh: %TEMP%). Keyin tez.
-Ulashdan keyin Webda tasdiqlash + bildirishnoma keladi.
+Birinchi o‘rnatish: faqat CLI skriptlar + httpx/Pillow.
+GUI 50 MB portable YUKLANMAYDI.
+Tunnel (cloudflared) faqat connect da, agar yo‘q bo‘lsa.
 "@
   return
 }
 
 try {
   $root = $Dest
-  $need = ($Command -in @("install", "all")) -or -not (Test-Path (Join-Path $Dest "office_link_app.py"))
+  $need = ($Action -in @("install", "all")) -or -not (Test-Path (Join-Path $Dest "office_link_cli.py"))
   if ($need) { $root = Install-Package }
   else { Install-Shim $Dest }
 
-  if ($Command -eq "install") {
+  if ($Action -eq "install") {
     Ok "Tayyor. Keyin: worklyn   yoki   worklyn connect"
     return
   }
 
-  $cmd = switch ($Command) {
+  $cmd = switch ($Action) {
     "sync" { "sync" }
     "status" { "status" }
     "logs" { "logs" }

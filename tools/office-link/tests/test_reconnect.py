@@ -156,11 +156,9 @@ class ReconnectNetworkTests(unittest.TestCase):
         ), patch(
             "credential_store.read_device_credential", return_value=None
         ), patch(
-            "runtime_setup.ensure_runtime"
+            "runtime_setup.ensure_tunnel_tools"
         ), patch(
             "runtime_setup.ServiceBundle", return_value=dummy
-        ), patch(
-            "runtime_setup.start_gateway", return_value=object()
         ), patch(
             "runtime_setup.start_tunnel",
             return_value=(object(), "https://abc.trycloudflare.com"),
