@@ -426,6 +426,29 @@ def run_connect(
         did = result.device.get("id") or result.device.get("deviceId")
         if did:
             _ok(f"Device id: {did}")
+        needs = bool(result.device.get("needsAdminConfirm"))
+        notified = bool(result.device.get("notificationSent"))
+        confirm_path = str(result.device.get("confirmUrl") or "").strip()
+        if needs:
+            _info("")
+            _info("╔══════════════════════════════════════════════════╗")
+            _info("║  WEB TASDIQLASH KERAK                            ║")
+            _info("╚══════════════════════════════════════════════════╝")
+            if notified:
+                _ok("Adminlarga bildirishnoma YUBORILDI (Web → 🔔 Bildirishnomalar)")
+            else:
+                _warn("Bildirishnoma yuborilmadi — Webda qo‘lda oching")
+            web = session.web_url.rstrip("/")
+            if confirm_path:
+                link = (
+                    confirm_path
+                    if confirm_path.startswith("http")
+                    else f"{web}{confirm_path}"
+                )
+                _info(f"  Tasdiqlash: {link}")
+            else:
+                _info(f"  Web: {web}/catalog/devices → «Подтвердить привязку»")
+            _info("  Tasdiqlaguncha yuz sync to‘liq yoqilmaydi.")
 
     # ── 6) Tunnel + background ────────────────────────────────
     _info("")

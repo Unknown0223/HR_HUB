@@ -1053,6 +1053,8 @@ class LinkApi:
         if kind == "linked" or linked:
             sealed = bool((result.device or {}).get("sealed"))
             needs_confirm = bool((result.device or {}).get("needsAdminConfirm"))
+            notified = bool((result.device or {}).get("notificationSent"))
+            confirm_url = str((result.device or {}).get("confirmUrl") or "").strip()
             self._last_device = dict(result.device or {})
             try:
                 self.session.write_service_handoff()
@@ -1067,6 +1069,29 @@ class LinkApi:
                 if needs_confirm
                 else ("Привязка закреплена" if sealed else "Подключено")
             )
+            if needs_confirm:
+                alert_text = (
+                    "Webga tasdiqlash so‘rovi yuborildi"
+                    if notified
+                    else "Webda «Подтвердить привязку» kerak"
+                )
+                alert_detail = (
+                    "Adminlarga bildirishnoma YUBORILDI (Web → 🔔). "
+                    "Qurilma kartasida «Подтвердить привязку» ni bosing — "
+                    "keyin yuz sync yoqiladi."
+                    if notified
+                    else "Bildirishnoma yuborilmagan bo‘lishi mumkin. "
+                    "Web → Qurilmalar → shu terminal → «Подтвердить привязку»."
+                )
+                alert_hint = (
+                    f"Havola: {confirm_url}"
+                    if confirm_url
+                    else "Web bildirishnomalar panelini oching."
+                )
+            else:
+                alert_text = "Настройка завершена — окно можно закрыть."
+                alert_detail = "Лица только через Web «Синхронизировать» или Link Sync."
+                alert_hint = ""
             return {
                 "clearPassword": True,
                 "status": {
@@ -1076,12 +1101,15 @@ class LinkApi:
                     "sub": f"Устройство: {(result.device or {}).get('host') or host or '—'}",
                 },
                 "alert": {
-                    "text": (
-                        "Пароль установлен. Подтвердите привязку в Web."
-                        if needs_confirm
-                        else "Настройка завершена — окно можно закрыть. Лица только через Web «Синхронизировать»."
-                    ),
+                    "text": alert_text,
+                    "detail": alert_detail,
+                    "hint": alert_hint,
                     "kind": "warn" if needs_confirm else "ok",
+                },
+                "webConfirm": {
+                    "needed": needs_confirm,
+                    "notificationSent": notified,
+                    "confirmUrl": confirm_url,
                 },
                 "device": {
                     "name": (result.device or {}).get("name") or "Hikvision",

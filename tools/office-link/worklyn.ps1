@@ -1,325 +1,221 @@
-﻿#Requires -Version 5.1
-<#
+﻿<#
 .SYNOPSIS
-  Worklyn Link — GitHubdan yuklash + terminal orqali bir martalik ulash.
-
-.DESCRIPTION
-  Foydalanuvchidan faqat 3 ta narsa so‘raladi:
-    1) Silka (Web URL / connection.hrhub / pairing token)
-    2) Admin parol (qurilma; ping uchun link-key ham bo‘lishi mumkin)
-    3) Lokatsiya (ro‘yxatdan)
-
-  Qolgani avtomatik: paket → config → LAN qidiruv → ulash → tunnel.
-
-  MUHIM: irm|iex uchun param() scriptblock ichida (pastdagi & { } @args).
+  Worklyn Link — oddiy o‘rnatish + ulash (irm | iex).
 
 .EXAMPLE
   irm https://raw.githubusercontent.com/Unknown0223/HR_HUB/main/tools/office-link/worklyn.ps1 | iex
-
-.EXAMPLE
-  worklyn
-  worklyn -Silka "https://hr-hubweb-production.up.railway.app" -Tenant demo
 #>
 
-# irm | iex: top-level param() xato beradi — hammasi scriptblock ichida.
+# irm|iex: param faqat scriptblock ichida (top-level #Requires/#param YO‘Q).
 & {
-[CmdletBinding()]
 param(
   [ValidateSet("install", "connect", "sync", "status", "logs", "all", "help")]
   [string]$Command = "all",
-
   [string]$Silka = "",
   [string]$AdminParol = "",
   [string]$Location = "",
   [string]$Tenant = "",
-
   [switch]$Force,
   [switch]$FailedOnly,
   [switch]$Clock,
   [switch]$NoQueue,
-
   [string]$InstallDir = "",
   [string]$Repo = "Unknown0223/HR_HUB",
   [string]$Branch = "main"
 )
 
 $ErrorActionPreference = "Stop"
+$Dest = if ($InstallDir) { $InstallDir } else { Join-Path $env:LOCALAPPDATA "Programs\HRHUB-Link" }
+$BinDir = Join-Path $env:LOCALAPPDATA "HRHUB-Link\bin"
+$ZipUrl = "https://github.com/$Repo/raw/$Branch/apps/api/assets/office-link/HRHUB-Link-portable.zip"
+$CacheZip = Join-Path $env:TEMP "HRHUB-Link-portable.zip"
 
-# -File orqali chaqirilganda PSScriptRoot bor; irm|iex da bo‘sh.
-$scriptDir = $PSScriptRoot
-if (-not $scriptDir -and $MyInvocation.MyCommand.Path) {
-  $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-}
+function Say([string]$m, [string]$c = "Cyan") { Write-Host $m -ForegroundColor $c }
+function Ok([string]$m) { Write-Host "  OK  $m" -ForegroundColor Green }
+function Warn([string]$m) { Write-Host "  !   $m" -ForegroundColor Yellow }
+function Err([string]$m) { Write-Host "  XATO $m" -ForegroundColor Red }
 
-$Script:AppName = "Worklyn Link"
-$Script:DefaultInstall = Join-Path $env:LOCALAPPDATA "Programs\HRHUB-Link"
-$Script:BinDir = Join-Path $env:LOCALAPPDATA "HRHUB-Link\bin"
-
-function Write-Step([string]$msg) {
-  Write-Host $msg -ForegroundColor Cyan
-}
-function Write-Ok([string]$msg) {
-  Write-Host "  OK  $msg" -ForegroundColor Green
-}
-function Write-Warn([string]$msg) {
-  Write-Host "  !   $msg" -ForegroundColor Yellow
-}
-function Write-Err([string]$msg) {
-  Write-Host "  XATO $msg" -ForegroundColor Red
-}
-
-function Get-InstallRoot {
-  if ($InstallDir) { return $InstallDir }
-  $pf = Join-Path ${env:ProgramFiles} "HRHUB-Link"
-  if (Test-Path (Join-Path $pf "office_link_cli.py")) { return $pf }
-  if (Test-Path (Join-Path $Script:DefaultInstall "office_link_cli.py")) {
-    return $Script:DefaultInstall
-  }
-  if ($scriptDir -and (Test-Path (Join-Path $scriptDir "office_link_cli.py"))) {
-    return $scriptDir
-  }
-  return $Script:DefaultInstall
-}
-
-function Get-BundlePython([string]$root) {
-  $cand = @(
+function Get-Python([string]$root) {
+  foreach ($p in @(
     (Join-Path $root "runtime\python\python.exe"),
     (Join-Path $root "runtime\python\pythonw.exe")
-  )
-  foreach ($p in $cand) {
-    if (Test-Path $p) { return $p }
-  }
-  $sys = Get-Command python -ErrorAction SilentlyContinue
-  if ($sys) { return $sys.Source }
+  )) { if (Test-Path $p) { return $p } }
+  $c = Get-Command python -EA SilentlyContinue
+  if ($c) { return $c.Source }
   return $null
 }
 
-function Get-DownloadUrls {
-  $base = "https://github.com/$Repo"
-  $raw = "https://raw.githubusercontent.com/$Repo/$Branch"
-  $githubRaw = "https://github.com/$Repo/raw/$Branch"
-  return @(
-    "$githubRaw/apps/api/assets/office-link/HRHUB-Link-portable.zip",
-    "$base/releases/latest/download/HRHUB-Link-portable.zip",
-    "$raw/apps/api/assets/office-link/HRHUB-Link-portable.zip"
-  )
+function Install-Shim([string]$root) {
+  New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
+  @"
+@echo off
+powershell -NoProfile -ExecutionPolicy Bypass -File "$root\worklyn.ps1" %*
+"@ | Set-Content (Join-Path $BinDir "worklyn.cmd") -Encoding ASCII
+  $up = [Environment]::GetEnvironmentVariable("Path", "User")
+  if (-not $up) { $up = "" }
+  $parts = @($up -split ";" | Where-Object { $_ -and $_.Trim() })
+  if ($parts -notcontains $BinDir) {
+    [Environment]::SetEnvironmentVariable("Path", (($parts + $BinDir) -join ";"), "User")
+    $env:Path = "$BinDir;$env:Path"
+  }
+  Ok "worklyn buyrug'i tayyor"
 }
 
-function Install-WorklynPackage {
-  $dest = if ($InstallDir) { $InstallDir } else { $Script:DefaultInstall }
-  Write-Step ""
-  Write-Step "=== $Script:AppName — o'rnatish ==="
-  Write-Step "Papka: $dest"
-
-  $tmp = Join-Path $env:TEMP ("worklyn-pack-" + [guid]::NewGuid().ToString("n"))
-  New-Item -ItemType Directory -Force -Path $tmp | Out-Null
-  $zip = Join-Path $tmp "HRHUB-Link-portable.zip"
-
-  $downloaded = $false
-  foreach ($url in Get-DownloadUrls) {
+function Download-Zip {
+  # Kesh: allaqachon yuklangan katta zip bo‘lsa — qayta yuklamaymiz
+  if ((Test-Path $CacheZip) -and (Get-Item $CacheZip).Length -gt 20MB) {
+    Ok ("Keshdan: {0:N0} MB" -f ((Get-Item $CacheZip).Length / 1MB))
+    return $CacheZip
+  }
+  Say "Yuklanmoqda (~50 MB, bir marta)…"
+  Say "  $ZipUrl" "DarkGray"
+  # curl — tezroq va progress ko‘rinadi (Windows 10+).
+  $curl = Get-Command curl.exe -EA SilentlyContinue
+  if ($curl) {
+    & curl.exe -L --fail --retry 3 --retry-delay 2 -o $CacheZip --progress-bar $ZipUrl
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $CacheZip)) {
+      throw "curl yuklab bo‘lmadi (kod $LASTEXITCODE)"
+    }
+  } else {
+    # Fallback: BITS yoki IWR
     try {
-      Write-Step "Yuklanmoqda: $url"
-      Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing -TimeoutSec 600
-      if ((Get-Item $zip).Length -lt 1MB) { throw "Fayl juda kichik" }
-      $downloaded = $true
-      Write-Ok ("Yuklandi ({0:N1} MB)" -f ((Get-Item $zip).Length / 1MB))
-      break
+      Start-BitsTransfer -Source $ZipUrl -Destination $CacheZip -ErrorAction Stop
     } catch {
-      Write-Warn "O'tkazib yuborildi: $($_.Exception.Message)"
+      Invoke-WebRequest -Uri $ZipUrl -OutFile $CacheZip -UseBasicParsing -TimeoutSec 900
     }
   }
-  if (-not $downloaded) {
-    throw "GitHubdan paket yuklanmadi. Internet / repo manzilini tekshiring."
+  if (-not (Test-Path $CacheZip) -or (Get-Item $CacheZip).Length -lt 5MB) {
+    throw "Zip yuklanmadi yoki juda kichik"
+  }
+  Ok ("Yuklandi: {0:N0} MB" -f ((Get-Item $CacheZip).Length / 1MB))
+  return $CacheZip
+}
+
+function Install-Package {
+  Say ""
+  Say "=== Worklyn Link — o‘rnatish ==="
+  Say "Papka: $Dest"
+
+  # Allaqachon o‘rnatilgan bo‘lsa — faqat nozik skriptlarni yangilaymiz (tez)
+  $cli = Join-Path $Dest "office_link_cli.py"
+  $app = Join-Path $Dest "office_link_app.py"
+  if ((Test-Path $app) -and (Test-Path (Join-Path $Dest "runtime\python\python.exe"))) {
+    Say "Paket bor — faqat CLI yangilanadi…" "DarkGray"
+    foreach ($f in @("worklyn.ps1", "office_link_cli.py", "face_sync.py", "link_diag.py")) {
+      try {
+        $u = "https://raw.githubusercontent.com/$Repo/$Branch/tools/office-link/$f"
+        Invoke-WebRequest -Uri $u -OutFile (Join-Path $Dest $f) -UseBasicParsing -TimeoutSec 60
+      } catch { }
+    }
+    Install-Shim $Dest
+    Ok "Yangilandi (to‘liq qayta yuklash shart emas)"
+    return $Dest
   }
 
-  $extract = Join-Path $tmp "extract"
-  New-Item -ItemType Directory -Force -Path $extract | Out-Null
-  Expand-Archive -Path $zip -DestinationPath $extract -Force
+  $zip = Download-Zip
+  $tmp = Join-Path $env:TEMP ("wl-" + [guid]::NewGuid().ToString("n"))
+  New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+  Say "Ochilmoqda…"
+  Expand-Archive -Path $zip -DestinationPath $tmp -Force
 
-  $payload = $extract
-  $inner = Join-Path $extract "HRHUB-Link"
-  if (Test-Path (Join-Path $inner "office_link_app.py")) {
-    $payload = $inner
-  } elseif (-not (Test-Path (Join-Path $extract "office_link_app.py"))) {
-    $hit = Get-ChildItem $extract -Recurse -Filter "office_link_app.py" -ErrorAction SilentlyContinue |
-      Select-Object -First 1
+  $payload = $tmp
+  if (Test-Path (Join-Path $tmp "HRHUB-Link\office_link_app.py")) {
+    $payload = Join-Path $tmp "HRHUB-Link"
+  } elseif (-not (Test-Path (Join-Path $tmp "office_link_app.py"))) {
+    $hit = Get-ChildItem $tmp -Recurse -Filter "office_link_app.py" -EA SilentlyContinue | Select-Object -First 1
     if ($hit) { $payload = $hit.Directory.FullName }
   }
   if (-not (Test-Path (Join-Path $payload "office_link_app.py"))) {
-    throw "Paket ichida office_link_app.py topilmadi."
+    throw "Paket buzilgan — office_link_app.py yo‘q"
   }
 
-  # Bootstrap skript + CLI har doim GitHub raw dan yangilanadi (zip eski bo‘lishi mumkin)
-  foreach ($extra in @("office_link_cli.py", "worklyn.ps1", "face_sync.py", "link_diag.py", "api_client.py")) {
-    $local = Join-Path $payload $extra
+  # Eng yangi CLI (kichik fayllar)
+  foreach ($f in @("worklyn.ps1", "office_link_cli.py", "face_sync.py", "link_diag.py")) {
     try {
-      $u = "https://raw.githubusercontent.com/$Repo/$Branch/tools/office-link/$extra"
-      Write-Step "Yangilanmoqda: $extra"
-      Invoke-WebRequest -Uri $u -OutFile $local -UseBasicParsing -TimeoutSec 120
-    } catch {
-      if (-not (Test-Path $local)) {
-        Write-Warn "$extra yuklanmadi"
-      }
-    }
+      $u = "https://raw.githubusercontent.com/$Repo/$Branch/tools/office-link/$f"
+      Invoke-WebRequest -Uri $u -OutFile (Join-Path $payload $f) -UseBasicParsing -TimeoutSec 60
+    } catch { }
   }
 
-  if (Test-Path $dest) {
-    Write-Step "Eski nusxa yangilanmoqda..."
-    $keepData = Join-Path $dest "data"
-    $dataBackup = $null
-    if (Test-Path $keepData) {
-      $dataBackup = Join-Path $tmp "data-backup"
-      Copy-Item $keepData $dataBackup -Recurse -Force
-    }
-    Get-ChildItem $dest -Force | Where-Object { $_.Name -ne "data" } | ForEach-Object {
-      Remove-Item $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
-    }
+  $dataBackup = $null
+  if (Test-Path (Join-Path $Dest "data")) {
+    $dataBackup = Join-Path $tmp "data-bak"
+    Copy-Item (Join-Path $Dest "data") $dataBackup -Recurse -Force
   }
-  New-Item -ItemType Directory -Force -Path $dest | Out-Null
-  Copy-Item (Join-Path $payload "*") $dest -Recurse -Force
-  if ($dataBackup -and (Test-Path $dataBackup)) {
-    $dataDest = Join-Path $dest "data"
-    New-Item -ItemType Directory -Force -Path $dataDest | Out-Null
-    Copy-Item (Join-Path $dataBackup "*") $dataDest -Recurse -Force -ErrorAction SilentlyContinue
+  New-Item -ItemType Directory -Force -Path $Dest | Out-Null
+  Get-ChildItem $Dest -Force -EA SilentlyContinue | Where-Object { $_.Name -ne "data" } | ForEach-Object {
+    Remove-Item $_.FullName -Recurse -Force -EA SilentlyContinue
   }
-
-  Install-WorklynShim -Root $dest
-  Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
-  Write-Ok "O'rnatildi: $dest"
-  return $dest
+  Copy-Item (Join-Path $payload "*") $Dest -Recurse -Force
+  if ($dataBackup) {
+    New-Item -ItemType Directory -Force -Path (Join-Path $Dest "data") | Out-Null
+    Copy-Item (Join-Path $dataBackup "*") (Join-Path $Dest "data") -Recurse -Force -EA SilentlyContinue
+  }
+  Remove-Item $tmp -Recurse -Force -EA SilentlyContinue
+  Install-Shim $Dest
+  Ok "O‘rnatildi: $Dest"
+  return $Dest
 }
 
-function Install-WorklynShim([string]$Root) {
-  New-Item -ItemType Directory -Force -Path $Script:BinDir | Out-Null
-  $cmd = Join-Path $Script:BinDir "worklyn.cmd"
-  @"
-@echo off
-setlocal
-set "ROOT=$Root"
-powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\worklyn.ps1" %*
-"@ | Set-Content -Path $cmd -Encoding ASCII
-
-  $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
-  if (-not $userPath) { $userPath = "" }
-  $parts = $userPath -split ";" | Where-Object { $_ -and $_.Trim() }
-  if ($parts -notcontains $Script:BinDir) {
-    $newPath = ($parts + $Script:BinDir) -join ";"
-    [Environment]::SetEnvironmentVariable("Path", $newPath, "User")
-    $env:Path = $Script:BinDir + ";" + $env:Path
-    Write-Ok "PATH ga qo'shildi: worklyn"
-  } else {
-    Write-Ok "worklyn buyrug'i tayyor"
+function Invoke-Cli([string]$root, [string]$cmd) {
+  $py = Get-Python $root
+  if (-not $py) { throw "Python topilmadi — worklyn install" }
+  $cli = Join-Path $root "office_link_cli.py"
+  if (-not (Test-Path $cli)) { throw "office_link_cli.py yo‘q" }
+  $a = @($cli, $cmd, "--root", $root)
+  if ($cmd -eq "connect") {
+    Say "`n=== Ulash: silka → parol → lokatsiya ==="
+    if ($Silka) { $a += @("--silka", $Silka) }
+    if ($AdminParol) { $a += @("--admin-parol", $AdminParol) }
+    if ($Location) { $a += @("--location", $Location) }
+    if ($Tenant) { $a += @("--tenant", $Tenant) }
+  } elseif ($cmd -eq "sync") {
+    Say "`n=== Sinhron ==="
+    if ($Force) { $a += "--force" }
+    if ($FailedOnly) { $a += "--failed-only" }
+    if ($Clock) { $a += "--clock" }
+    if ($NoQueue) { $a += "--no-queue" }
   }
-}
-
-function Invoke-WorklynCli([string]$Root, [string]$CliCommand) {
-  $py = Get-BundlePython $Root
-  if (-not $py) {
-    throw "Python topilmadi. Avval: worklyn install"
-  }
-  $cli = Join-Path $Root "office_link_cli.py"
-  if (-not (Test-Path $cli) -and $scriptDir) {
-    $alt = Join-Path $scriptDir "office_link_cli.py"
-    if (Test-Path $alt) { $cli = $alt }
-  }
-  if (-not (Test-Path $cli)) {
-    throw "office_link_cli.py yo'q — worklyn install qiling."
-  }
-
-  $pyArgs = @($cli, $CliCommand, "--root", $Root)
-  if ($CliCommand -eq "connect") {
-    Write-Step ""
-    Write-Step "=== Ulash (avtomatik ketma-ketlik) ==="
-    Write-Host "  So'raladi: silka → admin parol → lokatsiya" -ForegroundColor DarkGray
-    Write-Host "  Avto:      server → LAN → ulash → tunnel → sync" -ForegroundColor DarkGray
-    Write-Step ""
-    if ($Silka) { $pyArgs += @("--silka", $Silka) }
-    if ($AdminParol) { $pyArgs += @("--admin-parol", $AdminParol) }
-    if ($Location) { $pyArgs += @("--location", $Location) }
-    if ($Tenant) { $pyArgs += @("--tenant", $Tenant) }
-  } elseif ($CliCommand -eq "sync") {
-    Write-Step ""
-    Write-Step "=== Sinhron (yuzlar / vaqt) ==="
-    Write-Host "  Link yoki worker bilan tezroq; usiz ham LAN orqali ishlaydi" -ForegroundColor DarkGray
-    Write-Step ""
-    if ($Force) { $pyArgs += "--force" }
-    if ($FailedOnly) { $pyArgs += "--failed-only" }
-    if ($Clock) { $pyArgs += "--clock" }
-    if ($NoQueue) { $pyArgs += "--no-queue" }
-  }
-
-  & $py @pyArgs
+  & $py @a
   return $LASTEXITCODE
 }
 
-function Show-Help {
+if ($Command -eq "help") {
   @"
-Worklyn Link — terminal
+worklyn — oddiy o‘rnatish
 
-O'rnatish + ulash (birinchi marta):
   irm https://raw.githubusercontent.com/Unknown0223/HR_HUB/main/tools/office-link/worklyn.ps1 | iex
 
-Keyin:
   worklyn
-  worklyn install
-  worklyn connect
-  worklyn sync
-  worklyn sync -Clock -Force
-  worklyn status
-  worklyn logs
+  worklyn connect | sync | status | logs | install
 
-Parametrlar:
-  -Silka "https://..."     Web / connection.hrhub / pairing
-  -AdminParol "****"       Qurilma admin paroli
-  -Location "Ofis"         Lokatsiya nomi yoki id
-  -Tenant demo
-  -InstallDir "C:\..."
-  -Force / -FailedOnly / -Clock / -NoQueue   (sync)
-
-connect: silka → admin parol → lokatsiya (qolgani avto).
-sync: yuzlar loader + LAN agent (Link bilan yoki usiz).
+Birinchi marta ~50 MB bir marta yuklanadi (kesh: %TEMP%). Keyin tez.
+Ulashdan keyin Webda «Подтвердить привязку» + bildirishnoma keladi.
 "@ | Write-Host
+  return
 }
 
 try {
-  if ($Command -eq "help") {
-    Show-Help
-    return
-  }
-
-  $root = Get-InstallRoot
-  $needInstall = ($Command -eq "install") -or ($Command -eq "all" -and -not (Test-Path (Join-Path $root "office_link_cli.py")))
-
-  # irm | iex: scriptDir bo'sh — paket yo'q bo'lsa o'rnatamiz
-  if (-not $scriptDir -and -not (Test-Path (Join-Path $root "office_link_app.py"))) {
-    $needInstall = $true
-  }
-
-  if ($needInstall -or $Command -eq "install") {
-    $root = Install-WorklynPackage
-  } else {
-    if (Test-Path (Join-Path $root "office_link_app.py")) {
-      Install-WorklynShim -Root $root
-    }
-  }
+  $root = $Dest
+  $need = ($Command -in @("install", "all")) -or -not (Test-Path (Join-Path $Dest "office_link_app.py"))
+  if ($need) { $root = Install-Package }
+  else { Install-Shim $Dest }
 
   if ($Command -eq "install") {
-    Write-Ok "O'rnatish tugadi. Ulash: worklyn connect"
+    Ok "Tayyor. Keyin: worklyn   yoki   worklyn connect"
     return
   }
 
-  $cliCmd = switch ($Command) {
+  $cmd = switch ($Command) {
     "sync" { "sync" }
     "status" { "status" }
     "logs" { "logs" }
-    "connect" { "connect" }
     default { "connect" }
   }
-  $code = Invoke-WorklynCli -Root $root -CliCommand $cliCmd
-  if ($null -eq $code) { $code = 0 }
-  if ($code -ne 0) { exit $code }
+  $code = Invoke-Cli $root $cmd
+  if ($code -and $code -ne 0) { exit $code }
 } catch {
-  Write-Err $_.Exception.Message
+  Err $_.Exception.Message
   exit 1
 }
 } @args

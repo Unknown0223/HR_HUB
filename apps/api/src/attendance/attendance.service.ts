@@ -4202,6 +4202,7 @@ export class AttendanceService {
 
     const href = `/catalog/devices/${device.id}`;
     const hostLabel = device.host || '—';
+    let notificationSent = false;
     try {
       await this.notifications.notifyTenantAdmins(tenant.id, {
         kind: NotificationKind.approval,
@@ -4216,6 +4217,7 @@ export class AttendanceService {
         entityId: device.id,
         href,
       });
+      notificationSent = true;
     } catch (e) {
       this.logger.warn(
         `Notify tenant admins failed for device ${device.id}: ${
@@ -4255,6 +4257,8 @@ export class AttendanceService {
       ok: true,
       sealed: false,
       needsAdminConfirm: true,
+      notificationSent,
+      confirmUrl: href,
       gwVerified: gwOk,
       hikPush: await this.ensureHikPushConfig(device.id, tenant.id),
       device: {

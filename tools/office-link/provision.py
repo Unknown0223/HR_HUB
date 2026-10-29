@@ -980,11 +980,25 @@ class ProvisionEngine:
             )
 
             name = (dev or {}).get("name") or session.verified.get("name")
+            notification_sent = bool(
+                isinstance(linked, dict) and linked.get("notificationSent")
+            )
+            confirm_url = ""
+            if isinstance(linked, dict):
+                confirm_url = str(linked.get("confirmUrl") or "").strip()
             if needs_confirm:
-                _emit(
-                    on_status,
-                    "4/4 Пароль установлен на терминале и отправлен на Web — подтвердите в уведомлении admin",
-                )
+                if notification_sent:
+                    _emit(
+                        on_status,
+                        "4/4 Webga tasdiqlash so‘rovi va admin bildirishnomasi YUBORILDI — "
+                        "Web → bildirishnomalar / qurilma kartasi «Подтвердить привязку»",
+                    )
+                else:
+                    _emit(
+                        on_status,
+                        "4/4 Parol o‘rnatildi — Webda «Подтвердить привязку» ni bosing "
+                        "(bildirishnoma yuborilmagan bo‘lishi mumkin)",
+                    )
             elif sealed:
                 _emit(
                     on_status,
@@ -995,11 +1009,11 @@ class ProvisionEngine:
                     on_status,
                     "4/4 Подключено (пароль записан на сервер). В Web нажмите «Синхронизировать».",
                 )
-            return SubmitResult(
-                kind="linked",
-                message=(
-                    "Пароль установлен. Отметки → web (HttpHost). "
-                    "Подтвердите в Web. Лица — только Web «Синхронизировать» (приложение не нужно)."
+            msg = (
+                "Parol o‘rnatildi. Webga tasdiqlash so‘rovi yuborildi — admin bildirishnomasini oching."
+                if needs_confirm and notification_sent
+                else (
+                    "Parol o‘rnatildi. Webda «Подтвердить привязку» ni bosing."
                     if needs_confirm
                     else (
                         "Подключено. Отметки → web. "
@@ -1007,7 +1021,11 @@ class ProvisionEngine:
                         if sealed
                         else "Подключено. Отметки → web; лица — Web sync."
                     )
-                ),
+                )
+            )
+            return SubmitResult(
+                kind="linked",
+                message=msg,
                 device={
                     "name": name,
                     "host": session.verified.get("host"),
@@ -1015,6 +1033,8 @@ class ProvisionEngine:
                     "locationId": location_id,
                     "sealed": sealed,
                     "needsAdminConfirm": needs_confirm,
+                    "notificationSent": notification_sent,
+                    "confirmUrl": confirm_url,
                     "id": device_id,
                     "ownedByPlatform": True,
                     "hikPush": linked.get("hikPush") if isinstance(linked, dict) else None,
