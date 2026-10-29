@@ -1,5 +1,6 @@
 import { Button, Card } from "./ui";
 import { WifiIcon, CloudIcon, RefreshIcon } from "./icons";
+import { SyncPanel } from "./SyncPanel";
 import type { LinkSession } from "../hooks/useLinkSession";
 
 function InfoRow({ label, value, mono }: { label: string; value: React.ReactNode; mono?: boolean }) {
@@ -25,6 +26,8 @@ export function RecoveryTab({ session }: { session: LinkSession }) {
 
   return (
     <div className="flex flex-col gap-4">
+      <SyncPanel session={s} />
+
       <Card
         title="Сеть терминала"
         description="Если терминал перестал отправлять отметки после смены Wi-Fi или роутера — найдём его в сети и заново пропишем адрес сервера."

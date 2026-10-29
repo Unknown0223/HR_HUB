@@ -180,4 +180,50 @@ export class OfficeLinkController {
         .then((hikPush) => ({ ok: true, hikPush })),
     );
   }
+
+  /** Face sync progress for Link UI / worklyn CLI (same as Web sync-progress). */
+  @Get('devices/:deviceId/sync-progress')
+  syncProgress(
+    @Param('deviceId') deviceId: string,
+    @Query('tenantCode') tenantCode?: string,
+    @CurrentOfficeLinkAuth() auth?: OfficeLinkAuthContext,
+  ) {
+    if (auth?.pairing?.tenantId) {
+      return this.attendance.getDevicePersonsSyncProgress(
+        auth.pairing.tenantId,
+        deviceId,
+      );
+    }
+    return this.attendance.resolveTenantByCode(tenantCode || 'demo').then((t) =>
+      this.attendance.getDevicePersonsSyncProgress(t.id, deviceId),
+    );
+  }
+
+  /**
+   * Queue face sync from office PC (Link / terminal).
+   * Works with or without the GUI — agent/tunnel drains the queue.
+   */
+  @Post('devices/:deviceId/sync')
+  @HttpCode(200)
+  syncPersons(
+    @Param('deviceId') deviceId: string,
+    @Body() body: { force?: boolean; failedOnly?: boolean } | undefined,
+    @Query('tenantCode') tenantCode?: string,
+    @CurrentOfficeLinkAuth() auth?: OfficeLinkAuthContext,
+  ) {
+    const opts = {
+      force: Boolean(body?.force),
+      failedOnly: Boolean(body?.failedOnly),
+    };
+    if (auth?.pairing?.tenantId) {
+      return this.attendance.syncDevicePersons(
+        auth.pairing.tenantId,
+        deviceId,
+        opts,
+      );
+    }
+    return this.attendance.resolveTenantByCode(tenantCode || 'demo').then((t) =>
+      this.attendance.syncDevicePersons(t.id, deviceId, opts),
+    );
+  }
 }

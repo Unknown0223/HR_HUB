@@ -76,6 +76,7 @@ class LinkApi:
         self._last_device: dict[str, Any] = {}
         self._events: list[dict[str, Any]] = []
         self._events_lock = threading.Lock()
+        self._sync_busy = False
 
     def _window(self):
         return self._holder.get("window")
@@ -1294,6 +1295,109 @@ class LinkApi:
             if row.get("id") == lid:
                 return row.get("label") or lid
         return lid or "—"
+
+    def sync_status(self) -> dict[str, Any]:
+        """Current face sync progress (Web + local agent)."""
+        try:
+            from face_sync import snapshot_progress
+
+            return snapshot_progress(self.session.root)
+        except Exception as exc:
+            return {"ok": False, "message": str(exc)[:200], "running": False, "percent": 0}
+
+    def sync_faces(self, force: bool = False, failed_only: bool = False) -> bool:
+        """Start face sync in background — emits onSyncProgress / onSyncDone."""
+        if getattr(self, "_sync_busy", False):
+            self._emit(
+                "onSyncProgress",
+                {**self.sync_status(), "message": "Синхронизация уже идёт…"},
+            )
+            return False
+        self._sync_busy = True
+        threading.Thread(
+            target=self._sync_faces_worker,
+            args=(bool(force), bool(failed_only)),
+            daemon=True,
+        ).start()
+        return True
+
+    def _sync_faces_worker(self, force: bool, failed_only: bool) -> None:
+        try:
+            from face_sync import run_face_sync
+
+            def on_progress(payload: dict[str, Any]) -> None:
+                self._emit("onSyncProgress", payload)
+
+            result = run_face_sync(
+                self.session.root,
+                force=force,
+                failed_only=failed_only,
+                queue=True,
+                on_progress=on_progress,
+            )
+            prog = result.get("progress") if isinstance(result.get("progress"), dict) else {}
+            ok = bool(result.get("ok"))
+            self._emit(
+                "onSyncDone",
+                {
+                    "ok": ok,
+                    "result": result,
+                    "progress": prog,
+                    "alert": {
+                        "text": result.get("message")
+                        or ("Синхронизация завершена" if ok else "Синхронизация с ошибкой"),
+                        "kind": "ok" if ok else "warn",
+                    },
+                    "status": {
+                        "title": "Синхронизация лиц",
+                        "sub": result.get("message") or "",
+                        "kind": "ok" if ok else "warn",
+                        "badge": "SYNC",
+                    },
+                },
+            )
+        except Exception as exc:
+            self._emit(
+                "onSyncDone",
+                {
+                    "ok": False,
+                    "alert": {"text": str(exc)[:240], "kind": "danger"},
+                    "status": {
+                        "title": "Ошибка синхронизации",
+                        "sub": str(exc)[:160],
+                        "kind": "danger",
+                        "badge": "SYNC",
+                    },
+                },
+            )
+        finally:
+            self._sync_busy = False
+
+    def sync_clock(self) -> dict[str, Any]:
+        """LAN clock sync on the bound terminal."""
+        try:
+            from face_sync import sync_clock_local
+
+            result = sync_clock_local(self.session.root)
+            self._emit(
+                "onSyncClockDone",
+                {
+                    "ok": bool(result.get("ok")),
+                    "result": result,
+                    "alert": {
+                        "text": result.get("message") or "",
+                        "kind": "ok" if result.get("ok") else "danger",
+                    },
+                },
+            )
+            return result
+        except Exception as exc:
+            out = {"ok": False, "message": str(exc)[:200]}
+            self._emit(
+                "onSyncClockDone",
+                {"ok": False, "result": out, "alert": {"text": out["message"], "kind": "danger"}},
+            )
+            return out
 
     def window_minimize(self) -> bool:
         hwnd = self._hwnd()

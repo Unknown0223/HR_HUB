@@ -62,6 +62,7 @@ PACKAGE_FILES = [
     "link.ps1",
     "worklyn.ps1",
     "office_link_cli.py",
+    "face_sync.py",
 ]
 
 

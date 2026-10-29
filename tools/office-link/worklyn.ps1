@@ -21,13 +21,18 @@
 #>
 [CmdletBinding()]
 param(
-  [ValidateSet("install", "connect", "all", "help")]
+  [ValidateSet("install", "connect", "sync", "status", "all", "help")]
   [string]$Command = "all",
 
   [string]$Silka = "",
   [string]$AdminParol = "",
   [string]$Location = "",
   [string]$Tenant = "",
+
+  [switch]$Force,
+  [switch]$FailedOnly,
+  [switch]$Clock,
+  [switch]$NoQueue,
 
   [string]$InstallDir = "",
   [string]$Repo = "Unknown0223/HR_HUB",
@@ -204,27 +209,42 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\worklyn.ps1" %*
   }
 }
 
-function Invoke-WorklynConnect([string]$Root) {
+function Invoke-WorklynCli([string]$Root, [string]$CliCommand) {
   $py = Get-BundlePython $Root
   if (-not $py) {
     throw "Python topilmadi. Avval: worklyn install"
   }
   $cli = Join-Path $Root "office_link_cli.py"
   if (-not (Test-Path $cli)) {
+    # Dev / raw bootstrap: tools papkasidagi CLI
+    $alt = Join-Path $PSScriptRoot "office_link_cli.py"
+    if (Test-Path $alt) { $cli = $alt }
+  }
+  if (-not (Test-Path $cli)) {
     throw "office_link_cli.py yo'q — worklyn install qiling."
   }
 
-  Write-Step ""
-  Write-Step "=== Ulash (avtomatik ketma-ketlik) ==="
-  Write-Host "  So'raladi: silka → admin parol → lokatsiya" -ForegroundColor DarkGray
-  Write-Host "  Avto:      server → LAN → ulash → tunnel" -ForegroundColor DarkGray
-  Write-Step ""
-
-  $args = @($cli, "--root", $Root)
-  if ($Silka) { $args += @("--silka", $Silka) }
-  if ($AdminParol) { $args += @("--admin-parol", $AdminParol) }
-  if ($Location) { $args += @("--location", $Location) }
-  if ($Tenant) { $args += @("--tenant", $Tenant) }
+  $args = @($cli, $CliCommand, "--root", $Root)
+  if ($CliCommand -eq "connect") {
+    Write-Step ""
+    Write-Step "=== Ulash (avtomatik ketma-ketlik) ==="
+    Write-Host "  So'raladi: silka → admin parol → lokatsiya" -ForegroundColor DarkGray
+    Write-Host "  Avto:      server → LAN → ulash → tunnel → sync" -ForegroundColor DarkGray
+    Write-Step ""
+    if ($Silka) { $args += @("--silka", $Silka) }
+    if ($AdminParol) { $args += @("--admin-parol", $AdminParol) }
+    if ($Location) { $args += @("--location", $Location) }
+    if ($Tenant) { $args += @("--tenant", $Tenant) }
+  } elseif ($CliCommand -eq "sync") {
+    Write-Step ""
+    Write-Step "=== Sinhron (yuzlar / vaqt) ==="
+    Write-Host "  Link yoki worker bilan tezroq; usiz ham LAN orqali ishlaydi" -ForegroundColor DarkGray
+    Write-Step ""
+    if ($Force) { $args += "--force" }
+    if ($FailedOnly) { $args += "--failed-only" }
+    if ($Clock) { $args += "--clock" }
+    if ($NoQueue) { $args += "--no-queue" }
+  }
 
   & $py @args
   return $LASTEXITCODE
@@ -241,6 +261,9 @@ Keyin:
   worklyn
   worklyn install
   worklyn connect
+  worklyn sync
+  worklyn sync -Clock -Force
+  worklyn status
 
 Parametrlar:
   -Silka "https://..."     Web / connection.hrhub / pairing
@@ -248,8 +271,10 @@ Parametrlar:
   -Location "Ofis"         Lokatsiya nomi yoki id
   -Tenant demo
   -InstallDir "C:\..."
+  -Force / -FailedOnly / -Clock / -NoQueue   (sync)
 
-Faqat 3 ta savol: silka, admin parol, lokatsiya. Qolgani avtomatik.
+connect: silka → admin parol → lokatsiya (qolgani avto).
+sync: yuzlar loader + LAN agent (Link bilan yoki usiz).
 "@ | Write-Host
 }
 
@@ -282,7 +307,13 @@ try {
     return
   }
 
-  $code = Invoke-WorklynConnect -Root $root
+  $cliCmd = switch ($Command) {
+    "sync" { "sync" }
+    "status" { "status" }
+    "connect" { "connect" }
+    default { "connect" }
+  }
+  $code = Invoke-WorklynCli -Root $root -CliCommand $cliCmd
   if ($null -eq $code) { $code = 0 }
   if ($code -ne 0) { exit $code }
 } catch {

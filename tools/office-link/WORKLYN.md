@@ -23,7 +23,16 @@ Ketma-ketlik (avtomatik tartiblanadi):
 worklyn
 worklyn connect
 worklyn install
+worklyn sync              # yuzlar (loader terminalda)
+worklyn sync -Clock       # + terminal vaqti
+worklyn status            # sync progress JSON
 ```
+
+### Sinhron
+
+- **Web** «Синхронизировать» yoki **Link** → «2. Восстановление» → «Синхронизировать лица»
+- **Terminal** `worklyn sync` — Link/worker ishlasa tezroq (LAN drain), ishlamasa ham o‘zi enroll qiladi
+- Loader: Web `sync-progress` bilan bir xil foiz / navbat
 
 Parametrlar (ixtiyoriy):
 

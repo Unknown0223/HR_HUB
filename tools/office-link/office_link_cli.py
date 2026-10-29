@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -429,19 +430,107 @@ def run_connect(
     if session.chosen:
         _info(f"  Qurilma:  {session.chosen.host}")
     _info("")
+
+    # Optional face sync right after Ulash (same helper as `worklyn sync`).
+    ans = _prompt("Yuzlarni hozir sync qilaymi? (y/n)", default="y").lower()
+    if ans in ("y", "yes", "ha", "1"):
+        return run_sync(root=root, clock=True)
     return 0
 
 
+def run_sync(
+    *,
+    root: Path | None = None,
+    force: bool = False,
+    failed_only: bool = False,
+    clock: bool = False,
+    no_queue: bool = False,
+) -> int:
+    from face_sync import run_face_sync, snapshot_progress, sync_clock_local
+    from paths import find_root
+
+    root = root or find_root()
+    _info("")
+    _info("══ Worklyn Link — sinhron ══")
+    snap = snapshot_progress(root)
+    if not snap.get("deviceId"):
+        _err(snap.get("message") or "Avval ulash (worklyn / Ulash) qiling.")
+        return 2
+    _ok(f"Device: {snap.get('deviceId')} · {snap.get('host') or '—'}")
+
+    if clock:
+        _info("[vaqt] Terminal soati…")
+        cr = sync_clock_local(root)
+        if cr.get("ok"):
+            _ok(cr.get("message") or "Vaqt OK")
+        else:
+            _err(cr.get("message") or "Vaqt xato")
+            return 3
+
+    def on_progress(p: dict) -> None:
+        pct = int(p.get("percent") or 0)
+        syn = int(p.get("synced") or 0)
+        tot = int(p.get("total") or 0)
+        pend = int(p.get("pending") or 0) + int(p.get("syncing") or 0)
+        msg = str(p.get("message") or "")[:80]
+        mode = str(p.get("mode") or "")
+        line = f"\r  [{pct:3d}%] {syn}/{tot or '?'}  navbat={pend}  {mode}  {msg}    "
+        print(line, end="", flush=True)
+        if p.get("done"):
+            print("", flush=True)
+
+    _info("[yuzlar] Navbat + LAN agent…")
+    result = run_face_sync(
+        root,
+        force=force,
+        failed_only=failed_only,
+        queue=not no_queue,
+        on_progress=on_progress,
+    )
+    print("", flush=True)
+    if result.get("ok"):
+        _ok(result.get("message") or "Sync tayyor")
+        return 0
+    _err(result.get("message") or "Sync xato")
+    return 1
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="worklyn", description="Worklyn Link terminal ulash")
+    parser = argparse.ArgumentParser(prog="worklyn", description="Worklyn Link terminal")
+    parser.add_argument(
+        "command",
+        nargs="?",
+        default="connect",
+        choices=["connect", "sync", "status"],
+        help="connect | sync | status",
+    )
     parser.add_argument("--silka", default="", help="Web URL / connection.hrhub / pairing token")
     parser.add_argument("--admin-parol", default="", help="Qurilma admin paroli (va/yoki link key)")
     parser.add_argument("--location", default="", help="Lokatsiya id yoki nomi")
     parser.add_argument("--tenant", default="", help="Tenant kodi")
     parser.add_argument("--root", default="", help="O‘rnatish papkasi")
+    parser.add_argument("--force", action="store_true", help="sync: barcha yuzlarni qayta")
+    parser.add_argument("--failed-only", action="store_true", help="sync: faqat xatolar")
+    parser.add_argument("--clock", action="store_true", help="sync: terminal vaqtini ham")
+    parser.add_argument("--no-queue", action="store_true", help="sync: faqat mavjud navbatni drain")
     args = parser.parse_args(argv)
     root = Path(args.root) if args.root else None
     try:
+        if args.command == "status":
+            from face_sync import snapshot_progress
+            from paths import find_root
+
+            p = snapshot_progress(root or find_root())
+            print(json.dumps(p, ensure_ascii=False, indent=2))
+            return 0 if p.get("ok") or p.get("deviceId") else 1
+        if args.command == "sync":
+            return run_sync(
+                root=root,
+                force=args.force,
+                failed_only=args.failed_only,
+                clock=args.clock,
+                no_queue=args.no_queue,
+            )
         return run_connect(
             root=root,
             silka=args.silka,

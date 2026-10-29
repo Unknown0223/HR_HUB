@@ -274,27 +274,46 @@ def run_forever(poll_sec: float = 8.0) -> int:
                     },
                 )
 
-        if now - last_face >= face_every:
+        # Active face queue → tick faster (helps Web «Синхронизировать»).
+        active_face = False
+        try:
+            from face_sync import snapshot_progress
+
+            sp = snapshot_progress(root)
+            rem = int(sp.get("pending") or 0) + int(sp.get("syncing") or 0)
+            active_face = bool(sp.get("running")) or rem > 0 or str(
+                sp.get("phase") or ""
+            ) in ("awaiting_office_agent", "uploading", "purging", "queuing")
+        except Exception:
+            active_face = False
+        face_interval = 2.5 if active_face else face_every
+
+        if now - last_face >= face_interval:
             last_face = now
             fr = _face_tick(root)
             punch_st = _start_punch_proxy(root, api_url)
-            write_status(
-                root,
-                {
-                    "ok": True,
-                    "state": "face_agent" if not tunnel_ok else "running",
-                    "tunnelMode": mode if tunnel_ok else "off",
-                    "tunnelUrl": url if tunnel_ok else "",
-                    "apiUrl": api_url,
-                    "tenantCode": tenant,
-                    "faceAgent": True,
-                    "faceLast": fr,
-                    "punchProxy": punch_st,
-                    "autoResume": True,
-                    "autoHeal": True,
-                    "message": fr.get("message") or "face agent tick",
-                },
-            )
+            face_status: dict = {
+                "ok": True,
+                "state": "face_agent" if not tunnel_ok else "running",
+                "tunnelMode": mode if tunnel_ok else "off",
+                "tunnelUrl": url if tunnel_ok else "",
+                "apiUrl": api_url,
+                "tenantCode": tenant,
+                "faceAgent": True,
+                "faceLast": fr,
+                "faceSyncBoost": active_face,
+                "punchProxy": punch_st,
+                "autoResume": True,
+                "autoHeal": True,
+                "message": fr.get("message") or "face agent tick",
+            }
+            try:
+                from face_sync import snapshot_progress
+
+                face_status["faceSync"] = snapshot_progress(root)
+            except Exception:
+                pass
+            write_status(root, face_status)
 
         # Never spam Cloudflare while rate-limited — keep LAN announce + face agent.
         cool_left = tunnel_cooldown_remaining(root)

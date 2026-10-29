@@ -380,3 +380,52 @@ def ensure_push(
         None,
         pairing_token=pairing_token,
     )
+
+
+def sync_progress(
+    api: str,
+    key: str,
+    tenant: str,
+    *,
+    device_id: str,
+    pairing_token: str | None = None,
+) -> tuple[int, Any]:
+    """GET devices/:id/sync-progress — Web + Link shared face sync loader."""
+    did = (device_id or "").strip()
+    if not did:
+        return 0, {"error": "deviceId required"}
+    q = urlencode({"tenantCode": tenant})
+    return api_req(
+        api,
+        "GET",
+        f"/api/attendance/office-link/devices/{did}/sync-progress?{q}",
+        key,
+        pairing_token=pairing_token,
+        timeout=30.0,
+    )
+
+
+def queue_face_sync(
+    api: str,
+    key: str,
+    tenant: str,
+    *,
+    device_id: str,
+    force: bool = False,
+    failed_only: bool = False,
+    pairing_token: str | None = None,
+) -> tuple[int, Any]:
+    """POST devices/:id/sync — enqueue faces (server waves and/or office agent)."""
+    did = (device_id or "").strip()
+    if not did:
+        return 0, {"error": "deviceId required"}
+    q = urlencode({"tenantCode": tenant})
+    return api_req(
+        api,
+        "POST",
+        f"/api/attendance/office-link/devices/{did}/sync?{q}",
+        key,
+        {"force": bool(force), "failedOnly": bool(failed_only)},
+        pairing_token=pairing_token,
+        timeout=120.0,
+    )

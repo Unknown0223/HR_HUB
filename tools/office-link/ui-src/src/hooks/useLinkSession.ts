@@ -13,10 +13,28 @@ import {
 
 export type ConnectStepState = "idle" | "running" | "done" | "error";
 
+export type SyncProgress = {
+  ok?: boolean;
+  running?: boolean;
+  phase?: string;
+  percent?: number;
+  synced?: number;
+  total?: number;
+  pending?: number;
+  syncing?: number;
+  failed?: number;
+  message?: string;
+  mode?: string;
+  currentNames?: string[];
+  done?: boolean;
+};
+
 export function useLinkSession() {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [busyText, setBusyText] = useState("");
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncProgress, setSyncProgress] = useState<SyncProgress | null>(null);
   const [token, setTokenRaw] = useState("");
   const [tokenSaved, setTokenSaved] = useState(false);
   const [ip, setIp] = useState("");
@@ -54,6 +72,7 @@ export function useLinkSession() {
   const [scanMeta, setScanMeta] = useState("");
   const busyTimer = useRef<number | null>(null);
   const pollTimer = useRef<number | null>(null);
+  const localSyncRef = useRef(false);
 
   const locationLabel = useMemo(() => {
     const row = locations.find((l) => l.id === locationId);
@@ -174,6 +193,9 @@ export function useLinkSession() {
     onReconnectDone: (result: any) => void;
     onTunnelDone: (result: any) => void;
     onLocations: (result: any) => void;
+    onSyncProgress: (result: any) => void;
+    onSyncDone: (result: any) => void;
+    onSyncClockDone: (result: any) => void;
   }>(null as any);
 
   handlersRef.current = {
@@ -281,6 +303,26 @@ export function useLinkSession() {
       if (result.locationId) setLocationId(result.locationId);
       if (result.alert) setAlert(result.alert);
     },
+    onSyncProgress(result: any) {
+      if (!result) return;
+      localSyncRef.current = true;
+      setSyncBusy(true);
+      setSyncProgress(result);
+      if (result.status) setStatus(result.status);
+    },
+    onSyncDone(result: any) {
+      localSyncRef.current = false;
+      setSyncBusy(false);
+      if (!result) return;
+      if (result.progress) setSyncProgress(result.progress);
+      if (result.alert) setAlert(result.alert);
+      if (result.status) setStatus(result.status);
+    },
+    onSyncClockDone(result: any) {
+      stopBusy();
+      if (!result) return;
+      if (result.alert) setAlert(result.alert);
+    },
   };
 
   useEffect(() => {
@@ -304,6 +346,9 @@ export function useLinkSession() {
       onReconnectDone: (p) => handlersRef.current.onReconnectDone(p),
       onTunnelDone: (p) => handlersRef.current.onTunnelDone(p),
       onLocations: (p) => handlersRef.current.onLocations(p),
+      onSyncProgress: (p) => handlersRef.current.onSyncProgress(p),
+      onSyncDone: (p) => handlersRef.current.onSyncDone(p),
+      onSyncClockDone: (p) => handlersRef.current.onSyncClockDone(p),
     };
     window.__hrhub = map;
 
@@ -330,6 +375,25 @@ export function useLinkSession() {
       setReady(true);
       await drain();
       pollTimer.current = window.setInterval(drain, 200);
+      // Face sync loader — same progress as Web, even if sync started from Web.
+      const syncPoll = window.setInterval(() => {
+        void (async () => {
+          const sp = await callApi<SyncProgress>("sync_status");
+          if (sp && typeof sp === "object") {
+            setSyncProgress(sp);
+            const active =
+              localSyncRef.current ||
+              !!sp.running ||
+              (sp.pending || 0) > 0 ||
+              (sp.syncing || 0) > 0 ||
+              ["uploading", "purging", "queuing", "awaiting_office_agent"].includes(
+                String(sp.phase || ""),
+              );
+            setSyncBusy(active);
+          }
+        })();
+      }, 2000);
+      (window as any).__hrhubSyncPoll = syncPoll;
     })();
 
     const onReady = () => {
@@ -346,6 +410,8 @@ export function useLinkSession() {
       cancelled = true;
       window.removeEventListener("pywebviewready", onReady);
       if (pollTimer.current) window.clearInterval(pollTimer.current);
+      const sp = (window as any).__hrhubSyncPoll;
+      if (sp) window.clearInterval(sp);
       clearBusyTimer();
     };
   }, [applyBootstrap, applyDevices, startBusy, stopBusy]);
@@ -492,6 +558,33 @@ export function useLinkSession() {
     await callApi("restore_tunnel");
   };
 
+  const refreshSyncStatus = async () => {
+    const sp = await callApi<SyncProgress>("sync_status");
+    if (sp) setSyncProgress(sp);
+  };
+
+  const syncFaces = async (force = false) => {
+    localSyncRef.current = true;
+    setSyncBusy(true);
+    setAlert(null);
+    setStatus({
+      title: "Синхронизация лиц",
+      sub: "Очередь + LAN agent…",
+      kind: "accent",
+      badge: "SYNC",
+    });
+    const ok = await callApi<boolean>("sync_faces", force, false);
+    if (ok === false) {
+      // already running — keep polling
+      return;
+    }
+  };
+
+  const syncClock = async () => {
+    startBusy("Синхронизация времени…");
+    await callApi("sync_clock");
+  };
+
   const windowMinimize = () => void callApi("window_minimize");
   const windowToggleMaximize = () => void callApi("window_toggle_maximize");
   const windowClose = () => void callApi("window_close");
@@ -565,6 +658,11 @@ export function useLinkSession() {
     reconnectSteps,
     checkTunnel,
     restoreTunnel,
+    syncProgress,
+    syncBusy,
+    refreshSyncStatus,
+    syncFaces,
+    syncClock,
     windowMinimize,
     windowToggleMaximize,
     windowClose,
