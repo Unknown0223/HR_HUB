@@ -95,8 +95,7 @@ class Test1PasswordNeverLost(unittest.TestCase):
                 "passwords.change_admin_password",
                 return_value={"ok": True, "reason": "changed"},
             ),
-            patch("runtime_setup.ensure_runtime"),
-            patch("runtime_setup.start_gateway", return_value=MagicMock()),
+            patch("runtime_setup.ensure_tunnel_tools"),
             patch(
                 "runtime_setup.start_tunnel",
                 return_value=(MagicMock(), "https://t.example"),
@@ -155,8 +154,7 @@ class Test1PasswordNeverLost(unittest.TestCase):
                 "passwords.change_admin_password",
                 return_value={"ok": True, "reason": "changed"},
             ),
-            patch("runtime_setup.ensure_runtime"),
-            patch("runtime_setup.start_gateway", return_value=MagicMock()),
+            patch("runtime_setup.ensure_tunnel_tools"),
             patch(
                 "runtime_setup.start_tunnel",
                 return_value=(MagicMock(), "https://t.example"),

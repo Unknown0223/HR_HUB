@@ -62,9 +62,9 @@ class Faza2LinkTests(unittest.TestCase):
             model="DS",
         )
         dummy = DummyBundle()
-        with patch("runtime_setup.ensure_runtime"), patch(
+        with patch("runtime_setup.ensure_tunnel_tools"), patch(
             "runtime_setup.ServiceBundle", return_value=dummy
-        ), patch("runtime_setup.start_gateway", return_value=object()), patch(
+        ), patch(
             "runtime_setup.start_tunnel",
             return_value=(object(), "https://abc.trycloudflare.com"),
         ), patch("api_client.ping", return_value=(200, {})), patch(
@@ -91,7 +91,10 @@ class Faza2LinkTests(unittest.TestCase):
         ):
             r = sess.link_to_cloud()
         self.assertEqual(r.kind, "linked")
-        self.assertIn("Пароль", r.message)
+        self.assertTrue(
+            ("Пароль" in r.message) or ("Parol" in r.message) or ("parol" in r.message.lower()),
+            r.message,
+        )
 
 
 if __name__ == "__main__":

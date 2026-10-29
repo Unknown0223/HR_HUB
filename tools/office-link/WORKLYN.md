@@ -1,21 +1,21 @@
-# `worklyn` — terminal orqali bir martalik o‘rnatish
+# `worklyn` — terminal orqali yengil o‘rnatish
 
 ## Birinchi marta (ofis PC)
 
 PowerShell (**Admin shart emas**):
 
 ```powershell
-irm https://raw.githubusercontent.com/Unknown0223/HR_HUB/main/tools/office-link/worklyn.ps1 | iex
+iex ((iwr -useb https://raw.githubusercontent.com/Unknown0223/HR_HUB/main/tools/office-link/worklyn.ps1).Content.TrimStart([char]0xFEFF))
 ```
 
-Ketma-ketlik (avtomatik tartiblanadi):
+Ketma-ketlik:
 
-1. GitHubdan `HRHUB-Link-portable.zip` yuklanadi → `%LOCALAPPDATA%\Programs\HRHUB-Link`
-2. `worklyn` buyrug‘i PATH ga qo‘shiladi
-3. **Silka** so‘raladi — Web URL, `connection.hrhub` yoki pairing token
-4. **Admin parol** — qurilma admin paroli (server `DEVICE_LINK_KEY` bo‘lsa, shu ham ishlaydi)
-5. **Lokatsiya** — ro‘yxatdan tanlash
-6. LAN qidiruv → ulash → tunnel / fon worker
+1. GitHubdan **`HRHUB-Link-CLI.zip` (~100 KB)** — faqat skriptlar (GUI 50 MB portable **emas**)
+2. Tizimdagi Python ishlatiladi (yo‘q bo‘lsa — ~12 MB embed)
+3. `httpx` + `Pillow` (`pip`)
+4. `worklyn` PATH ga qo‘shiladi
+5. **Silka** → **Admin parol** → **Lokatsiya**
+6. LAN → ulash → tunnel (cloudflared faqat kerak bo‘lsa, bir marta)
 
 ## Keyingi marta
 
@@ -23,36 +23,27 @@ Ketma-ketlik (avtomatik tartiblanadi):
 worklyn
 worklyn connect
 worklyn install
-worklyn sync              # yuzlar (loader terminalda)
+worklyn sync              # yuzlar
 worklyn sync -Clock       # + terminal vaqti
-worklyn status            # sync progress JSON (+ error detail)
-worklyn logs              # so‘nggi log qatorlari
+worklyn status
+worklyn logs
 ```
 
 ### Sinhron
 
-- **Web** «Синхронизировать» yoki **Link** → «2. Восстановление» → «Синхронизировать лица»
-- **Terminal** `worklyn sync` — Link/worker ishlasa tezroq (LAN drain), ishlamasa ham o‘zi enroll qiladi
-- Loader: Web `sync-progress` bilan bir xil foiz / navbat
-- **Xatolar**: title + nima bo‘ldi + nima qilish; log: `data\logs\worklyn-YYYY-MM-DD.log`
-- Link Sync panelida «Логи» tugmasi — oxirgi qatorlarni ko‘rsatadi
+- **Web** «Синхронизировать» yoki **Link** Sync panel
+- **Terminal** `worklyn sync`
+- Xatolar: title + detail; log: `data\logs\worklyn-YYYY-MM-DD.log`
 
 Parametrlar (ixtiyoriy):
 
 ```powershell
-worklyn connect -Silka "https://hr-hubweb-production.up.railway.app" -Tenant demo -Location "Ofis"
+worklyn connect -Silka "..." -AdminParol "..." -Location "..."
+worklyn sync -Force -FailedOnly
 ```
 
-## Silka formatlari
+### Papka
 
-| Kirish | Natija |
-|--------|--------|
-| `https://…web…` | `apiUrl` / `webUrl` avtomatik |
-| `connection.hrhub` matni | tenant + API/Web bog‘lanadi |
-| Pairing token | `data\pairing.token` |
+`%LOCALAPPDATA%\HRHUB-Link` — skriptlar, `data\`, `runtime\cloudflared.exe` (agar tunnel kerak bo‘lsa).
 
-## Eslatma
-
-- Qurilma va PC **bir LAN** da bo‘lishi kerak.
-- Yangi qurilmada Webda admin tasdiq kerak bo‘lishi mumkin.
-- Yuzlar: Web → «Синхронизировать».
+GUI ilova alohida: `HRHUB-Link-Setup.exe` / portable zip.

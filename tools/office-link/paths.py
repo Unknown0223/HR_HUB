@@ -41,6 +41,9 @@ def find_root() -> Path:
         if (p / "BOSHLASH.bat").is_file():
             return p
     for p in seen:
+        if (p / "office_link_cli.py").is_file() and (p / "config.json").is_file():
+            return p
+    for p in seen:
         if (p / "config.json").is_file():
             return p
     return starts[0]
