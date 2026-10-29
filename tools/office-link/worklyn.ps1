@@ -11,14 +11,18 @@
 
   Qolgani avtomatik: paket → config → LAN qidiruv → ulash → tunnel.
 
+  MUHIM: irm|iex uchun param() scriptblock ichida (pastdagi & { } @args).
+
 .EXAMPLE
-  # Birinchi marta (GitHubdan):
   irm https://raw.githubusercontent.com/Unknown0223/HR_HUB/main/tools/office-link/worklyn.ps1 | iex
 
 .EXAMPLE
   worklyn
   worklyn -Silka "https://hr-hubweb-production.up.railway.app" -Tenant demo
 #>
+
+# irm | iex: top-level param() xato beradi — hammasi scriptblock ichida.
+& {
 [CmdletBinding()]
 param(
   [ValidateSet("install", "connect", "sync", "status", "logs", "all", "help")]
@@ -40,6 +44,12 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+# -File orqali chaqirilganda PSScriptRoot bor; irm|iex da bo‘sh.
+$scriptDir = $PSScriptRoot
+if (-not $scriptDir -and $MyInvocation.MyCommand.Path) {
+  $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+}
 
 $Script:AppName = "Worklyn Link"
 $Script:DefaultInstall = Join-Path $env:LOCALAPPDATA "Programs\HRHUB-Link"
@@ -65,9 +75,8 @@ function Get-InstallRoot {
   if (Test-Path (Join-Path $Script:DefaultInstall "office_link_cli.py")) {
     return $Script:DefaultInstall
   }
-  # Dev: skript tools\office-link ichida
-  if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot "office_link_cli.py"))) {
-    return $PSScriptRoot
+  if ($scriptDir -and (Test-Path (Join-Path $scriptDir "office_link_cli.py"))) {
+    return $scriptDir
   }
   return $Script:DefaultInstall
 }
@@ -127,7 +136,6 @@ function Install-WorklynPackage {
   New-Item -ItemType Directory -Force -Path $extract | Out-Null
   Expand-Archive -Path $zip -DestinationPath $extract -Force
 
-  # Zip ichida HRHUB-Link\ yoki to'g'ridan fayllar
   $payload = $extract
   $inner = Join-Path $extract "HRHUB-Link"
   if (Test-Path (Join-Path $inner "office_link_app.py")) {
@@ -141,23 +149,22 @@ function Install-WorklynPackage {
     throw "Paket ichida office_link_app.py topilmadi."
   }
 
-  # Ensure CLI files exist (eski zipda bo'lmasa — raw dan)
-  foreach ($extra in @("office_link_cli.py", "worklyn.ps1")) {
+  # Bootstrap skript + CLI har doim GitHub raw dan yangilanadi (zip eski bo‘lishi mumkin)
+  foreach ($extra in @("office_link_cli.py", "worklyn.ps1", "face_sync.py", "link_diag.py", "api_client.py")) {
     $local = Join-Path $payload $extra
-    if (-not (Test-Path $local)) {
-      try {
-        $u = "https://raw.githubusercontent.com/$Repo/$Branch/tools/office-link/$extra"
-        Write-Step "Qo'shimcha: $extra"
-        Invoke-WebRequest -Uri $u -OutFile $local -UseBasicParsing -TimeoutSec 60
-      } catch {
-        Write-Warn "$extra yuklanmadi (keyinroq qo'shiladi)"
+    try {
+      $u = "https://raw.githubusercontent.com/$Repo/$Branch/tools/office-link/$extra"
+      Write-Step "Yangilanmoqda: $extra"
+      Invoke-WebRequest -Uri $u -OutFile $local -UseBasicParsing -TimeoutSec 120
+    } catch {
+      if (-not (Test-Path $local)) {
+        Write-Warn "$extra yuklanmadi"
       }
     }
   }
 
   if (Test-Path $dest) {
     Write-Step "Eski nusxa yangilanmoqda..."
-    # data/ saqlansin
     $keepData = Join-Path $dest "data"
     $dataBackup = $null
     if (Test-Path $keepData) {
@@ -185,10 +192,6 @@ function Install-WorklynPackage {
 function Install-WorklynShim([string]$Root) {
   New-Item -ItemType Directory -Force -Path $Script:BinDir | Out-Null
   $cmd = Join-Path $Script:BinDir "worklyn.cmd"
-  $ps1 = Join-Path $Root "worklyn.ps1"
-  if (-not (Test-Path $ps1)) {
-    $ps1 = Join-Path $PSScriptRoot "worklyn.ps1"
-  }
   @"
 @echo off
 setlocal
@@ -215,38 +218,37 @@ function Invoke-WorklynCli([string]$Root, [string]$CliCommand) {
     throw "Python topilmadi. Avval: worklyn install"
   }
   $cli = Join-Path $Root "office_link_cli.py"
-  if (-not (Test-Path $cli)) {
-    # Dev / raw bootstrap: tools papkasidagi CLI
-    $alt = Join-Path $PSScriptRoot "office_link_cli.py"
+  if (-not (Test-Path $cli) -and $scriptDir) {
+    $alt = Join-Path $scriptDir "office_link_cli.py"
     if (Test-Path $alt) { $cli = $alt }
   }
   if (-not (Test-Path $cli)) {
     throw "office_link_cli.py yo'q — worklyn install qiling."
   }
 
-  $args = @($cli, $CliCommand, "--root", $Root)
+  $pyArgs = @($cli, $CliCommand, "--root", $Root)
   if ($CliCommand -eq "connect") {
     Write-Step ""
     Write-Step "=== Ulash (avtomatik ketma-ketlik) ==="
     Write-Host "  So'raladi: silka → admin parol → lokatsiya" -ForegroundColor DarkGray
     Write-Host "  Avto:      server → LAN → ulash → tunnel → sync" -ForegroundColor DarkGray
     Write-Step ""
-    if ($Silka) { $args += @("--silka", $Silka) }
-    if ($AdminParol) { $args += @("--admin-parol", $AdminParol) }
-    if ($Location) { $args += @("--location", $Location) }
-    if ($Tenant) { $args += @("--tenant", $Tenant) }
+    if ($Silka) { $pyArgs += @("--silka", $Silka) }
+    if ($AdminParol) { $pyArgs += @("--admin-parol", $AdminParol) }
+    if ($Location) { $pyArgs += @("--location", $Location) }
+    if ($Tenant) { $pyArgs += @("--tenant", $Tenant) }
   } elseif ($CliCommand -eq "sync") {
     Write-Step ""
     Write-Step "=== Sinhron (yuzlar / vaqt) ==="
     Write-Host "  Link yoki worker bilan tezroq; usiz ham LAN orqali ishlaydi" -ForegroundColor DarkGray
     Write-Step ""
-    if ($Force) { $args += "--force" }
-    if ($FailedOnly) { $args += "--failed-only" }
-    if ($Clock) { $args += "--clock" }
-    if ($NoQueue) { $args += "--no-queue" }
+    if ($Force) { $pyArgs += "--force" }
+    if ($FailedOnly) { $pyArgs += "--failed-only" }
+    if ($Clock) { $pyArgs += "--clock" }
+    if ($NoQueue) { $pyArgs += "--no-queue" }
   }
 
-  & $py @args
+  & $py @pyArgs
   return $LASTEXITCODE
 }
 
@@ -279,7 +281,6 @@ sync: yuzlar loader + LAN agent (Link bilan yoki usiz).
 "@ | Write-Host
 }
 
-# ── entry ─────────────────────────────────────────────────────
 try {
   if ($Command -eq "help") {
     Show-Help
@@ -289,15 +290,14 @@ try {
   $root = Get-InstallRoot
   $needInstall = ($Command -eq "install") -or ($Command -eq "all" -and -not (Test-Path (Join-Path $root "office_link_cli.py")))
 
-  # irm | iex: PSScriptRoot bo'sh — doim o'rnatishga urinish agar paket yo'q
-  if (-not $PSScriptRoot -and -not (Test-Path (Join-Path $root "office_link_app.py"))) {
+  # irm | iex: scriptDir bo'sh — paket yo'q bo'lsa o'rnatamiz
+  if (-not $scriptDir -and -not (Test-Path (Join-Path $root "office_link_app.py"))) {
     $needInstall = $true
   }
 
   if ($needInstall -or $Command -eq "install") {
     $root = Install-WorklynPackage
   } else {
-    # Shim yangilash
     if (Test-Path (Join-Path $root "office_link_app.py")) {
       Install-WorklynShim -Root $root
     }
@@ -322,3 +322,4 @@ try {
   Write-Err $_.Exception.Message
   exit 1
 }
+} @args
