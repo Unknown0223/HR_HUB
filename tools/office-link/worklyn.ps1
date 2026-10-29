@@ -1,13 +1,4 @@
-﻿<#
-.SYNOPSIS
-  Worklyn Link — oddiy o‘rnatish + ulash (irm | iex).
-
-.EXAMPLE
-  irm https://raw.githubusercontent.com/Unknown0223/HR_HUB/main/tools/office-link/worklyn.ps1 | iex
-#>
-
-# irm|iex: param faqat scriptblock ichida (top-level #Requires/#param YO‘Q).
-& {
+﻿& {
 param(
   [ValidateSet("install", "connect", "sync", "status", "logs", "all", "help")]
   [string]$Command = "all",
@@ -58,26 +49,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$root\worklyn.ps1" %*
     [Environment]::SetEnvironmentVariable("Path", (($parts + $BinDir) -join ";"), "User")
     $env:Path = "$BinDir;$env:Path"
   }
-  Ok "worklyn buyrug'i tayyor"
+  Ok "worklyn buyrugi tayyor"
 }
 
 function Download-Zip {
-  # Kesh: allaqachon yuklangan katta zip bo‘lsa — qayta yuklamaymiz
   if ((Test-Path $CacheZip) -and (Get-Item $CacheZip).Length -gt 20MB) {
     Ok ("Keshdan: {0:N0} MB" -f ((Get-Item $CacheZip).Length / 1MB))
     return $CacheZip
   }
-  Say "Yuklanmoqda (~50 MB, bir marta)…"
+  Say "Yuklanmoqda (~50 MB, bir marta)..."
   Say "  $ZipUrl" "DarkGray"
-  # curl — tezroq va progress ko‘rinadi (Windows 10+).
   $curl = Get-Command curl.exe -EA SilentlyContinue
   if ($curl) {
     & curl.exe -L --fail --retry 3 --retry-delay 2 -o $CacheZip --progress-bar $ZipUrl
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $CacheZip)) {
-      throw "curl yuklab bo‘lmadi (kod $LASTEXITCODE)"
+      throw "curl yuklab bolmadi (kod $LASTEXITCODE)"
     }
   } else {
-    # Fallback: BITS yoki IWR
     try {
       Start-BitsTransfer -Source $ZipUrl -Destination $CacheZip -ErrorAction Stop
     } catch {
@@ -93,14 +81,13 @@ function Download-Zip {
 
 function Install-Package {
   Say ""
-  Say "=== Worklyn Link — o‘rnatish ==="
+  Say "=== Worklyn Link - ornatish ==="
   Say "Papka: $Dest"
 
-  # Allaqachon o‘rnatilgan bo‘lsa — faqat nozik skriptlarni yangilaymiz (tez)
   $cli = Join-Path $Dest "office_link_cli.py"
   $app = Join-Path $Dest "office_link_app.py"
   if ((Test-Path $app) -and (Test-Path (Join-Path $Dest "runtime\python\python.exe"))) {
-    Say "Paket bor — faqat CLI yangilanadi…" "DarkGray"
+    Say "Paket bor - faqat CLI yangilanadi..." "DarkGray"
     foreach ($f in @("worklyn.ps1", "office_link_cli.py", "face_sync.py", "link_diag.py")) {
       try {
         $u = "https://raw.githubusercontent.com/$Repo/$Branch/tools/office-link/$f"
@@ -108,14 +95,14 @@ function Install-Package {
       } catch { }
     }
     Install-Shim $Dest
-    Ok "Yangilandi (to‘liq qayta yuklash shart emas)"
+    Ok "Yangilandi"
     return $Dest
   }
 
   $zip = Download-Zip
   $tmp = Join-Path $env:TEMP ("wl-" + [guid]::NewGuid().ToString("n"))
   New-Item -ItemType Directory -Force -Path $tmp | Out-Null
-  Say "Ochilmoqda…"
+  Say "Ochilmoqda..."
   Expand-Archive -Path $zip -DestinationPath $tmp -Force
 
   $payload = $tmp
@@ -126,10 +113,9 @@ function Install-Package {
     if ($hit) { $payload = $hit.Directory.FullName }
   }
   if (-not (Test-Path (Join-Path $payload "office_link_app.py"))) {
-    throw "Paket buzilgan — office_link_app.py yo‘q"
+    throw "Paket buzilgan - office_link_app.py yoq"
   }
 
-  # Eng yangi CLI (kichik fayllar)
   foreach ($f in @("worklyn.ps1", "office_link_cli.py", "face_sync.py", "link_diag.py")) {
     try {
       $u = "https://raw.githubusercontent.com/$Repo/$Branch/tools/office-link/$f"
@@ -153,24 +139,26 @@ function Install-Package {
   }
   Remove-Item $tmp -Recurse -Force -EA SilentlyContinue
   Install-Shim $Dest
-  Ok "O‘rnatildi: $Dest"
+  Ok "Ornatildi: $Dest"
   return $Dest
 }
 
 function Invoke-Cli([string]$root, [string]$cmd) {
   $py = Get-Python $root
-  if (-not $py) { throw "Python topilmadi — worklyn install" }
+  if (-not $py) { throw "Python topilmadi - worklyn install" }
   $cli = Join-Path $root "office_link_cli.py"
-  if (-not (Test-Path $cli)) { throw "office_link_cli.py yo‘q" }
+  if (-not (Test-Path $cli)) { throw "office_link_cli.py yoq" }
   $a = @($cli, $cmd, "--root", $root)
   if ($cmd -eq "connect") {
-    Say "`n=== Ulash: silka → parol → lokatsiya ==="
+    Say ""
+    Say "=== Ulash: silka -> parol -> lokatsiya ==="
     if ($Silka) { $a += @("--silka", $Silka) }
     if ($AdminParol) { $a += @("--admin-parol", $AdminParol) }
     if ($Location) { $a += @("--location", $Location) }
     if ($Tenant) { $a += @("--tenant", $Tenant) }
   } elseif ($cmd -eq "sync") {
-    Say "`n=== Sinhron ==="
+    Say ""
+    Say "=== Sinhron ==="
     if ($Force) { $a += "--force" }
     if ($FailedOnly) { $a += "--failed-only" }
     if ($Clock) { $a += "--clock" }
@@ -181,8 +169,8 @@ function Invoke-Cli([string]$root, [string]$cmd) {
 }
 
 if ($Command -eq "help") {
-  @"
-worklyn — oddiy o‘rnatish
+  Write-Host @"
+worklyn - oddiy ornatish
 
   irm https://raw.githubusercontent.com/Unknown0223/HR_HUB/main/tools/office-link/worklyn.ps1 | iex
 
@@ -190,8 +178,8 @@ worklyn — oddiy o‘rnatish
   worklyn connect | sync | status | logs | install
 
 Birinchi marta ~50 MB bir marta yuklanadi (kesh: %TEMP%). Keyin tez.
-Ulashdan keyin Webda «Подтвердить привязку» + bildirishnoma keladi.
-"@ | Write-Host
+Ulashdan keyin Webda tasdiqlash + bildirishnoma keladi.
+"@
   return
 }
 
