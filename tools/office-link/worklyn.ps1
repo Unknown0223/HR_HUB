@@ -227,13 +227,17 @@ function Invoke-Cli([string]$root, [string]$cmd) {
     if ($Clock) { $a += "--clock" }
     if ($NoQueue) { $a += "--no-queue" }
   }
-  # Native stderr (pip/python) must not abort the script under Stop
   $prev = $ErrorActionPreference
   $ErrorActionPreference = "Continue"
   try {
     $env:PYTHONIOENCODING = "utf-8"
     $env:PYTHONUTF8 = "1"
-    # Capture then replay — PS 5.1 often drops native UTF-8 console output
+    # connect = interaktiv (input ko‘rinsin). Capture QILMAYMIZ — aks holda oyna “o‘lik”.
+    if ($cmd -eq "connect") {
+      & $py @a
+      return [int]$LASTEXITCODE
+    }
+    # status/sync/logs — UTF-8 chiqishni ushlab qayta yozamiz
     $out = & $py @a 2>&1
     $code = [int]$LASTEXITCODE
     foreach ($line in @($out)) {
