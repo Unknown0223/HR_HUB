@@ -1,12 +1,11 @@
 """
-Worklyn Link — terminal one-shot (silka → admin parol → lokatsiya → avto).
+Worklyn Link — terminal one-shot (silka → lokatsiya → qurilma/parol → avto).
 
-Faqat 3 ta so‘rov; qolgani ketma-ket avtomatik.
+Har bir savol alohida; yozuv ko‘rinadi; Enter — qabul.
 """
 from __future__ import annotations
 
 import argparse
-import getpass
 import json
 import sys
 from pathlib import Path
@@ -19,15 +18,15 @@ def _info(msg: str) -> None:
 
 
 def _ok(msg: str) -> None:
-    print(f"  ✓ {msg}", flush=True)
+    print(f"  OK  {msg}", flush=True)
 
 
 def _warn(msg: str) -> None:
-    print(f"  ! {msg}", flush=True)
+    print(f"  !   {msg}", flush=True)
 
 
 def _err(msg: str) -> None:
-    print(f"  ✗ {msg}", flush=True)
+    print(f"  XATO {msg}", flush=True)
 
 
 def _print_explained(payload: dict | None) -> None:
@@ -43,27 +42,51 @@ def _print_explained(payload: dict | None) -> None:
         for line in str(detail).splitlines():
             print(f"      {line}", flush=True)
     if hint:
-        print(f"  →  {hint}", flush=True)
+        print(f"  ->  {hint}", flush=True)
     try:
         from link_diag import log_file_path
 
-        print(f"  ☰  Log: {log_file_path()}", flush=True)
+        print(f"  Log: {log_file_path()}", flush=True)
     except Exception:
         pass
 
 
-def _prompt(label: str, *, secret: bool = False, default: str = "") -> str:
+class _EofInput(Exception):
+    """stdin closed — cannot ask interactively."""
+
+
+def _prompt(label: str, *, default: str = "", allow_empty: bool = False) -> str:
+    """Visible input (not hidden). Enter accepts; empty → default if set."""
     suffix = f" [{default}]" if default else ""
-    text = f"{label}{suffix}: "
-    if secret:
-        raw = getpass.getpass(text)
-    else:
-        try:
-            raw = input(text)
-        except EOFError:
-            raw = ""
+    text = f"\n>>> {label}{suffix}\n    (yozing, Enter): "
+    sys.stdout.flush()
+    sys.stderr.flush()
+    try:
+        raw = input(text)
+    except EOFError as exc:
+        if default:
+            return default
+        if allow_empty:
+            return ""
+        raise _EofInput(f"Kirish yopildi — «{label}» kiritilmadi") from exc
     value = (raw or "").strip()
-    return value or default
+    if value:
+        return value
+    if default:
+        return default
+    if allow_empty:
+        return ""
+    return ""
+
+
+def _pause_exit(code: int = 0) -> int:
+    """Keep window open when launched by double-click / some hosts."""
+    if sys.stdin is not None and sys.stdin.isatty():
+        try:
+            input("\n>>> Tayyor. Chiqish uchun Enter...\n")
+        except EOFError:
+            pass
+    return code
 
 
 def _derive_api_web(silka: str) -> tuple[str, str]:
@@ -198,92 +221,263 @@ def _list_locations(session) -> list[dict[str, Any]]:
     return items
 
 
+def _norm_loc(s: str) -> str:
+    """Normalize for fuzzy location match (tashkent↔toshkent, office↔ofis)."""
+    t = (s or "").lower().replace("ё", "е")
+    for a, b in (
+        ("tashkent", "toshkent"),
+        ("ташкент", "toshkent"),
+        ("тошкент", "toshkent"),
+        ("office", "ofis"),
+        ("офис", "ofis"),
+        ("оффис", "ofis"),
+    ):
+        t = t.replace(a, b)
+    return t
+
+
+def _match_location(items: list[dict[str, Any]], preset: str) -> str | None:
+    """Exact id/name, then substring (e.g. 'tashkent salom' → Toshkent Office salom)."""
+    p = (preset or "").strip()
+    if not p:
+        return None
+    low = _norm_loc(p)
+    for it in items:
+        if it["id"] == p or _norm_loc(it["name"]) == low:
+            return it["id"]
+    tokens = [t for t in low.replace(",", " ").split() if t]
+    if tokens:
+        scored: list[tuple[int, str]] = []
+        for it in items:
+            name = _norm_loc(it["name"])
+            if all(t in name for t in tokens):
+                scored.append((sum(name.find(t) for t in tokens), it["id"]))
+        if scored:
+            scored.sort()
+            return scored[0][1]
+    hits = [it for it in items if low in _norm_loc(it["name"])]
+    if hits:
+        return hits[0]["id"]
+    return None
+
+
 def _pick_location(items: list[dict[str, Any]], preset: str = "") -> str:
     if not items:
         raise RuntimeError("Lokatsiya ro‘yxati bo‘sh — Webda lokatsiya yarating.")
     if preset:
-        for it in items:
-            if it["id"] == preset or it["name"].lower() == preset.lower():
-                return it["id"]
+        hit = _match_location(items, preset)
+        if hit:
+            return hit
         raise RuntimeError(f"Lokatsiya topilmadi: {preset}")
     _info("")
     _info("Lokatsiyalar:")
     for i, it in enumerate(items, 1):
         print(f"  {i}) {it['name']}", flush=True)
     while True:
-        raw = _prompt("Lokatsiya raqami", default="1")
+        raw = _prompt("Lokatsiya raqami yoki nomi", default="1")
         try:
             idx = int(raw)
         except ValueError:
-            # name match
-            for it in items:
-                if it["name"].lower() == raw.lower() or it["id"] == raw:
-                    return it["id"]
-            _warn("Raqam yoki nom kiriting.")
+            hit = _match_location(items, raw)
+            if hit:
+                return hit
+            _warn("Raqam yoki nom (masalan: tashkent salom) kiriting.")
             continue
         if 1 <= idx <= len(items):
             return items[idx - 1]["id"]
         _warn("Noto‘g‘ri raqam.")
 
 
-def _pick_device(session, password: str) -> None:
-    devices = session.scan()
-    if not devices:
-        raise RuntimeError("LAN da Hikvision topilmadi. Qurilma va kompyuter bir tarmoqda bo‘lsin.")
-    _ok(f"Topildi: {len(devices)} ta qurilma")
-    results, match, reason = session.match_password_on_lan(password, devices=devices)
-    if match is not None:
-        _ok(f"Parol mos: {match.host}")
+def _show_probe_results(results: list) -> None:
+    if not results:
         return
-    # Show probes and let user pick a matching host if several
-    ok_hosts = [r for r in results if r.ok]
+    _info("Parol tekshiruvi:")
+    for r in results:
+        mark = "OK" if getattr(r, "ok", False) else "yoq"
+        label = r.label() if hasattr(r, "label") else f"{r.host}:{r.port}"
+        print(f"  [{mark}] {label}", flush=True)
+
+
+def _pick_from_matches(ok_hosts: list) -> Any:
     if len(ok_hosts) == 1:
-        session.select_scanned_host(ok_hosts[0].host, ok_hosts[0].port)
-        session.password = password
-        _ok(f"Tanlandi: {ok_hosts[0].host}")
-        return
-    if len(ok_hosts) > 1:
-        _info("Bir nechta qurilmada parol mos keldi:")
-        for i, r in enumerate(ok_hosts, 1):
-            print(f"  {i}) {r.label()}", flush=True)
+        return ok_hosts[0]
+    _info("")
+    _info("Bir nechta qurilmada parol TO‘G‘RI — qaysi birini ulaymiz?")
+    for i, r in enumerate(ok_hosts, 1):
+        label = r.label() if hasattr(r, "label") else f"{r.host}"
+        print(f"  {i}) {label}", flush=True)
+    while True:
         raw = _prompt("Qurilma raqami", default="1")
         try:
             idx = int(raw)
         except ValueError:
-            idx = 1
-        if not (1 <= idx <= len(ok_hosts)):
-            idx = 1
-        chosen = ok_hosts[idx - 1]
-        session.select_scanned_host(chosen.host, chosen.port)
-        session.password = password
-        return
-    # No password match — if exactly one device, still select and verify explicitly
-    if len(devices) == 1:
-        session.chosen = devices[0]
-        from discovery import OK
+            _warn("Raqam kiriting.")
+            continue
+        if 1 <= idx <= len(ok_hosts):
+            return ok_hosts[idx - 1]
+        _warn("Noto‘g‘ri raqam.")
 
-        res = session.submit_password(password)
-        if res.kind != OK:
-            raise RuntimeError(res.message or "Admin parol qurilmaga mos kelmadi.")
-        _ok(f"Tasdiqlandi: {devices[0].host}")
-        return
-    _info("Qurilmalar (parol mos kelmadi — raqam tanlang, keyin qayta uriniladi):")
-    for i, d in enumerate(devices, 1):
-        print(f"  {i}) {d.host}  {getattr(d, 'name', '') or ''}", flush=True)
-    raw = _prompt("Qurilma raqami", default="1")
+
+def _candidate_passwords(session, password: str) -> list[tuple[str, str]]:
+    """Ordered (label, password) to try on LAN devices."""
+    out: list[tuple[str, str]] = []
+    seen: set[str] = set()
+
+    def add(label: str, pwd: str) -> None:
+        p = (pwd or "").strip()
+        if not p or p in seen:
+            return
+        seen.add(p)
+        out.append((label, p))
+
+    add("kiritilgan", password)
     try:
-        idx = int(raw)
-    except ValueError:
-        idx = 1
-    if not (1 <= idx <= len(devices)):
-        idx = 1
-    session.chosen = devices[idx - 1]
+        from credential_store import read_device_credential
+
+        cred = read_device_credential(session.root)
+        if isinstance(cred, dict):
+            add("lokal saqlangan", str(cred.get("password") or ""))
+    except Exception:
+        pass
+    try:
+        import api_client
+        from paths import read_link_key
+
+        code, data = api_client.list_office_link_devices(
+            session.api_url,
+            read_link_key(session.root),
+            session.tenant,
+            pairing_token=session.pairing_token() or None,
+        )
+        if api_client.is_success(code) and isinstance(data, dict):
+            items = data.get("devices") or data.get("items") or []
+            if isinstance(items, list):
+                for row in items:
+                    if not isinstance(row, dict):
+                        continue
+                    add(
+                        f"server vault ({row.get('name') or row.get('host') or 'device'})",
+                        str(row.get("password") or row.get("adminPassword") or ""),
+                    )
+    except Exception:
+        pass
+    return out
+
+
+def _apply_password_match(session, pwd: str, devices: list, label: str) -> str | None:
+    """Try one password on all devices. Returns pwd if accepted, else None."""
+    _info(f"Sinov: {label}…")
+    results, match, reason = session.pick_password_match(
+        pwd, devices=devices, on_status=_status
+    )
+    _show_probe_results(results)
+    ok_hosts = [r for r in results if r.ok]
+
+    if match is not None and reason == "ok":
+        _ok(f"Parol mos ({label}): {match.host}")
+        return pwd
+    if reason == "need_pick" or len(ok_hosts) > 1:
+        chosen = _pick_from_matches(ok_hosts)
+        session.select_scanned_host(chosen.host, chosen.port)
+        session.password = pwd
+        _ok(f"Tanlandi ({label}): {chosen.host}")
+        return pwd
+    if len(ok_hosts) == 1:
+        session.select_scanned_host(ok_hosts[0].host, ok_hosts[0].port)
+        session.password = pwd
+        _ok(f"Tanlandi ({label}): {ok_hosts[0].host}")
+        return pwd
+    return None
+
+
+def _pick_device(session, password: str, *, interactive: bool | None = None) -> str:
+    """Scan LAN, try passwords on every device, pick the matching one.
+
+    Returns the password that worked (may be vault/local if typed one is stale).
+    """
     from discovery import OK
 
-    res = session.submit_password(password)
-    if res.kind != OK:
-        raise RuntimeError(res.message or "Admin parol qurilmaga mos kelmadi.")
-    _ok(f"Tasdiqlandi: {session.chosen.host}")
+    if interactive is None:
+        interactive = sys.stdin is not None and sys.stdin.isatty()
+    _info("LAN da Hikvision qidirilmoqda...")
+    devices = session.scan()
+    if not devices:
+        raise RuntimeError(
+            "LAN da Hikvision topilmadi. Qurilma va kompyuter bir tarmoqda bo‘lsin."
+        )
+    _ok(f"Topildi: {len(devices)} ta qurilma")
+    for i, d in enumerate(devices, 1):
+        hint = getattr(d, "hint_name", "") or getattr(d, "name", "") or ""
+        print(f"  {i}) {d.host}:{int(d.port or 80)}  {hint}", flush=True)
+
+    # First wave: typed + local + server vault (platform often already rotated pwd)
+    candidates = _candidate_passwords(session, password)
+    if not candidates and interactive:
+        typed = _prompt("Admin parol (qurilma)")
+        candidates = _candidate_passwords(session, typed)
+
+    for label, pwd in candidates:
+        got = _apply_password_match(session, pwd, devices, label)
+        if got:
+            if label != "kiritilgan":
+                _warn(
+                    "Kiritilgan parol eski bo‘lishi mumkin — "
+                    f"ishlagani: {label}."
+                )
+            return got
+
+    if not interactive:
+        raise RuntimeError(
+            "Parol hech qaysi qurilmaga mos kelmadi "
+            "(kiritilgan / lokal / server vault). "
+            "To‘g‘ri admin parolni tekshiring."
+        )
+
+    # Interactive retries
+    attempts = 0
+    while attempts < 5:
+        attempts += 1
+        _warn("Bu parollar hech qaysi qurilmaga mos kelmadi.")
+        _info("  1) Boshqa parol yozish")
+        _info("  2) Qurilmani qo‘lda tanlash")
+        try:
+            choice = _prompt("Tanlov", default="1")
+        except _EofInput as exc:
+            raise RuntimeError(str(exc)) from exc
+
+        if choice.strip() in ("2", "q", "qo‘lda", "qolda"):
+            for i, d in enumerate(devices, 1):
+                hint = getattr(d, "hint_name", "") or ""
+                print(f"  {i}) {d.host}  {hint}", flush=True)
+            raw = _prompt("Qurilma raqami", default="1")
+            try:
+                idx = int(raw)
+            except ValueError:
+                idx = 1
+            if not (1 <= idx <= len(devices)):
+                idx = 1
+            pwd = _prompt("Admin parol (shu qurilma)")
+            session.chosen = devices[idx - 1]
+            res = session.submit_password(pwd)
+            if res.kind != OK:
+                _err(res.message or "Parol bu qurilmaga mos kelmadi.")
+                continue
+            session.password = pwd
+            _ok(f"Tasdiqlandi: {session.chosen.host}")
+            return pwd
+
+        try:
+            pwd = _prompt("Admin parol (qurilma)")
+        except _EofInput as exc:
+            raise RuntimeError(str(exc)) from exc
+        if not pwd:
+            _warn("Parol bo‘sh — qayta yozing.")
+            continue
+        got = _apply_password_match(session, pwd, devices, "kiritilgan")
+        if got:
+            return got
+
+    raise RuntimeError("Parol topilmadi (juda ko‘p urinish).")
 
 
 def _status(msg: str) -> None:
@@ -298,100 +492,101 @@ def run_connect(
     location: str = "",
     tenant: str = "",
 ) -> int:
-    from paths import find_root, load_config, write_config_urls, write_link_key
+    from paths import find_root, load_config, read_link_key, write_config_urls, write_link_key
     from session import OfficeLinkSession
     import api_client
 
     root = root or find_root()
+    silka_from_arg = bool((silka or "").strip())
+    parol_from_arg = bool((admin_parol or "").strip())
+    loc_from_arg = bool((location or "").strip())
+    # Barcha asosiy arg berilgan bo‘lsa — so‘ramaydi (test / one-shot)
+    batch = silka_from_arg and parol_from_arg and loc_from_arg
+    interactive = (sys.stdin is not None and sys.stdin.isatty()) and not batch
     _info("")
-    _info("══ Worklyn Link — terminal ulash ══")
+    _info("=== Worklyn Link — terminal ulash ===")
+    if interactive:
+        _info("Har bir savol alohida. Yozuv KO‘RINADI. Enter = qabul.")
     _info("")
 
     # ── 1) Silka ──────────────────────────────────────────────
-    _info("[1/6] Server silka")
+    _info("——— 1/5  Server silka ———")
     if not silka:
-        silka = _prompt(
-            "Silka (Web URL, connection.hrhub yoki pairing token)"
-        )
+        silka = _prompt("Silka (Web URL yoki pairing token)")
+    if not silka:
+        _err("Silka kerak.")
+        return _pause_exit(2) if interactive else 2
     cfg = _apply_silka(root, silka)
     if tenant:
         cfg = write_config_urls(tenant_code=tenant, root=root)
-    if not str(cfg.get("tenantCode") or "").strip() or cfg.get("tenantCode") == "demo":
-        # Soft prompt only when still demo / empty after silka
-        if not tenant and not cfg.get("bound"):
-            t = _prompt("Tenant kodi", default=str(cfg.get("tenantCode") or "demo"))
-            if t:
-                cfg = write_config_urls(tenant_code=t, root=root)
+    # Tenant: faqat qo‘lda (arg yo‘q) interaktivda
+    if (
+        interactive
+        and not tenant
+        and not silka_from_arg
+        and not cfg.get("bound")
+        and (not str(cfg.get("tenantCode") or "").strip() or cfg.get("tenantCode") == "demo")
+    ):
+        t = _prompt("Tenant kodi", default=str(cfg.get("tenantCode") or "demo"))
+        if t:
+            cfg = write_config_urls(tenant_code=t, root=root)
 
-    # ── 2) Admin parol ────────────────────────────────────────
-    _info("")
-    _info("[2/6] Admin parol")
-    if not admin_parol:
-        admin_parol = _prompt(
-            "Admin parol (qurilma + ixtiyoriy ulanish kaliti)",
-            secret=True,
-        )
-    if not admin_parol:
-        _err("Admin parol kerak.")
-        return 2
-
-    # Admin parol = qurilma paroli. Agar server ping qabul qilsa — link.key ham.
     session = OfficeLinkSession(root=root)
     session.cfg = load_config(root)
-    session.password = admin_parol
 
+    # Server auth: mavjud link.key / pairing. Qurilma parolini link.key qilib YOZMANG.
     code, data = api_client.ping(
         session.api_url,
-        admin_parol,
+        read_link_key(root),
         session.tenant,
         pairing_token=session.pairing_token() or None,
     )
     if api_client.is_success(code):
-        write_link_key(admin_parol, root)
-        session = OfficeLinkSession(root=root)
-        session.cfg = load_config(root)
-        session.password = admin_parol
-        _ok("Server ulanishi OK (admin kaliti / pairing)")
+        _ok("Server ulanishi OK (link.key / pairing)")
     else:
-        from paths import read_link_key
-
-        if session.pairing_token() or read_link_key(root):
-            _warn("Yangi kalit bilan ping yo‘q — mavjud pairing/link.key bilan davom.")
-        else:
-            # Last resort: still store so locations API can try X-Device-Link-Key
-            write_link_key(admin_parol, root)
-            session = OfficeLinkSession(root=root)
-            session.cfg = load_config(root)
-            session.password = admin_parol
-            msg = ""
-            if isinstance(data, dict):
-                msg = str(data.get("message") or data.get("error") or "")
-            _warn(
-                f"Server ping: HTTP {code} {msg}. "
-                "Lokatsiya uchun DEVICE_LINK_KEY yoki pairing token kerak bo‘lishi mumkin."
+        msg = ""
+        if isinstance(data, dict):
+            msg = str(data.get("message") or data.get("error") or "")
+        _warn(f"Server ping: HTTP {code} {msg}")
+        if interactive and not (session.pairing_token() or read_link_key(root)):
+            key_try = _prompt(
+                "Server DEVICE_LINK_KEY (ixtiyoriy, Enter = o‘tkazib yuborish)",
+                allow_empty=True,
             )
+            if key_try:
+                code2, data2 = api_client.ping(
+                    session.api_url, key_try, session.tenant
+                )
+                if api_client.is_success(code2):
+                    write_link_key(key_try, root)
+                    session = OfficeLinkSession(root=root)
+                    session.cfg = load_config(root)
+                    _ok("Server kaliti saqlandi")
+                else:
+                    _warn("Kalit qabul qilinmadi — lokatsiya ochilmasligi mumkin")
 
-    # ── 3) Lokatsiya ──────────────────────────────────────────
+    # ── 2) Lokatsiya ──────────────────────────────────────────
     _info("")
-    _info("[3/6] Lokatsiya")
+    _info("——— 2/5  Lokatsiya ———")
     try:
         locs = _list_locations(session)
     except Exception as e:
         _err(str(e))
-        return 3
+        return _pause_exit(3) if interactive else 3
     loc_id = _pick_location(locs, preset=location)
     session.set_location_id(loc_id)
     loc_name = next((x["name"] for x in locs if x["id"] == loc_id), loc_id)
     _ok(f"Lokatsiya: {loc_name}")
 
-    # ── 4) LAN + parol ────────────────────────────────────────
+    # ── 3) LAN + parol (har bir topilganga sinash) ────────────
     _info("")
-    _info("[4/6] Qurilmani qidirish")
+    _info("——— 3/5  Qurilma + admin parol ———")
     try:
-        _pick_device(session, admin_parol)
+        admin_parol = _pick_device(session, admin_parol, interactive=interactive)
+        session.password = admin_parol
     except Exception as e:
         _err(str(e))
-        return 4
+        return _pause_exit(4) if interactive else 4
 
     # Pairing bind (may receive link.key from server)
     if session.pairing_token():
@@ -401,9 +596,9 @@ def run_connect(
         else:
             _warn(msg or "Pairing bind o‘tmadi — davom etiladi")
 
-    # ── 5) Provision ──────────────────────────────────────────
+    # ── 4) Provision ──────────────────────────────────────────
     _info("")
-    _info("[5/6] Platformaga ulash")
+    _info("——— 4/5  Platformaga ulash ———")
     result = session.link_to_cloud(on_status=_status)
     success_kinds = {
         "linked",
@@ -420,7 +615,7 @@ def run_connect(
         isinstance(result.device, dict) and (result.device.get("id") or result.device.get("host"))
     ):
         _err(result.message or f"Ulash xatosi ({result.kind})")
-        return 5
+        return _pause_exit(5) if interactive else 5
     _ok(result.message or "Ulash yakunlandi")
     if result.device:
         did = result.device.get("id") or result.device.get("deviceId")
@@ -431,11 +626,9 @@ def run_connect(
         confirm_path = str(result.device.get("confirmUrl") or "").strip()
         if needs:
             _info("")
-            _info("╔══════════════════════════════════════════════════╗")
-            _info("║  WEB TASDIQLASH KERAK                            ║")
-            _info("╚══════════════════════════════════════════════════╝")
+            _info("=== WEB TASDIQLASH KERAK ===")
             if notified:
-                _ok("Adminlarga bildirishnoma YUBORILDI (Web → 🔔 Bildirishnomalar)")
+                _ok("Adminlarga bildirishnoma YUBORILDI (Web → Bildirishnomalar)")
             else:
                 _warn("Bildirishnoma yuborilmadi — Webda qo‘lda oching")
             web = session.web_url.rstrip("/")
@@ -447,39 +640,41 @@ def run_connect(
                 )
                 _info(f"  Tasdiqlash: {link}")
             else:
-                _info(f"  Web: {web}/catalog/devices → «Подтвердить привязку»")
+                _info(f"  Web: {web}/catalog/devices → Подтвердить привязку")
             _info("  Tasdiqlaguncha yuz sync to‘liq yoqilmaydi.")
 
-    # ── 6) Tunnel + background ────────────────────────────────
+    # ── 5) Tunnel + background ────────────────────────────────
     _info("")
-    _info("[6/6] Tunnel va fon xizmati")
+    _info("——— 5/5  Tunnel va fon xizmati ———")
     try:
         session.write_service_handoff()
         tun = session.restore_tunnel(on_status=_status)
         if tun.kind == "tunnel_ok":
             _ok(tun.message or "Tunnel OK")
         else:
-            _warn(tun.message or "Tunnel hozir ochilmadi — keyinroq GUI dan tiklanadi")
+            _warn(tun.message or "Tunnel hozir ochilmadi — keyinroq tiklanadi")
         if session.ensure_tunnel_supervisor():
             _ok("Fon worker ishga tushdi")
         else:
-            _warn("Fon worker yoqilmadi — BOSHLASH.bat yoki xizmatni tekshiring")
+            _warn("Fon worker yoqilmadi")
     except Exception as e:
         _warn(f"Tunnel: {e}")
 
     _info("")
-    _info("══ Tayyor ══")
-    _info(f"  Web:      {session.web_url}")
-    _info(f"  Tenant:   {session.tenant}")
-    _info(f"  Lokatsiya:{loc_name}")
+    _info("=== Tayyor ===")
+    _info(f"  Web:       {session.web_url}")
+    _info(f"  Tenant:    {session.tenant}")
+    _info(f"  Lokatsiya: {loc_name}")
     if session.chosen:
-        _info(f"  Qurilma:  {session.chosen.host}")
+        _info(f"  Qurilma:   {session.chosen.host}")
     _info("")
 
-    # Optional face sync right after Ulash (same helper as `worklyn sync`).
-    ans = _prompt("Yuzlarni hozir sync qilaymi? (y/n)", default="y").lower()
-    if ans in ("y", "yes", "ha", "1"):
-        return run_sync(root=root, clock=True)
+    if interactive:
+        ans = _prompt("Yuzlarni hozir sync qilaymi? (y/n)", default="n").lower()
+        if ans in ("y", "yes", "ha", "1"):
+            code = run_sync(root=root, clock=True)
+            return _pause_exit(code)
+        return _pause_exit(0)
     return 0
 
 
