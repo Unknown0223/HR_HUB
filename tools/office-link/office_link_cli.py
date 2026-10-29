@@ -30,6 +30,28 @@ def _err(msg: str) -> None:
     print(f"  ✗ {msg}", flush=True)
 
 
+def _print_explained(payload: dict | None) -> None:
+    """Print title / detail / hint / log path from link_diag attach_error result."""
+    if not payload:
+        return
+    err = payload.get("error") if isinstance(payload.get("error"), dict) else None
+    title = (err or {}).get("title") or payload.get("message") or "Xato"
+    detail = (err or {}).get("detail") or payload.get("detail") or ""
+    hint = (err or {}).get("hint") or payload.get("hint") or ""
+    _err(str(title))
+    if detail:
+        for line in str(detail).splitlines():
+            print(f"      {line}", flush=True)
+    if hint:
+        print(f"  →  {hint}", flush=True)
+    try:
+        from link_diag import log_file_path
+
+        print(f"  ☰  Log: {log_file_path()}", flush=True)
+    except Exception:
+        pass
+
+
 def _prompt(label: str, *, secret: bool = False, default: str = "") -> str:
     suffix = f" [{default}]" if default else ""
     text = f"{label}{suffix}: "
@@ -447,14 +469,17 @@ def run_sync(
     no_queue: bool = False,
 ) -> int:
     from face_sync import run_face_sync, snapshot_progress, sync_clock_local
+    from link_diag import log_file_path, read_recent_logs, setup_logging
     from paths import find_root
 
     root = root or find_root()
+    log_path = setup_logging(root, also_console=False)
     _info("")
     _info("══ Worklyn Link — sinhron ══")
+    _info(f"  Log: {log_path}")
     snap = snapshot_progress(root)
     if not snap.get("deviceId"):
-        _err(snap.get("message") or "Avval ulash (worklyn / Ulash) qiling.")
+        _print_explained(snap)
         return 2
     _ok(f"Device: {snap.get('deviceId')} · {snap.get('host') or '—'}")
 
@@ -463,8 +488,10 @@ def run_sync(
         cr = sync_clock_local(root)
         if cr.get("ok"):
             _ok(cr.get("message") or "Vaqt OK")
+            if cr.get("detail"):
+                print(f"      {cr['detail']}", flush=True)
         else:
-            _err(cr.get("message") or "Vaqt xato")
+            _print_explained(cr)
             return 3
 
     def on_progress(p: dict) -> None:
@@ -490,8 +517,32 @@ def run_sync(
     print("", flush=True)
     if result.get("ok"):
         _ok(result.get("message") or "Sync tayyor")
+        if result.get("detail"):
+            print(f"      {result['detail']}", flush=True)
+        if result.get("hint"):
+            print(f"  →  {result['hint']}", flush=True)
+        fails = (result.get("progress") or {}).get("failures") or []
+        if fails:
+            _warn(f"Xato qatorlar: {len(fails)}")
+            for row in fails[:8]:
+                if not isinstance(row, dict):
+                    continue
+                name = row.get("name") or row.get("employeeId") or "?"
+                print(f"      • {name}: {row.get('error') or row.get('detail') or ''}", flush=True)
+                if row.get("hint"):
+                    print(f"        → {row['hint']}", flush=True)
+        _info(f"  Log: {log_file_path(root)}")
         return 0
-    _err(result.get("message") or "Sync xato")
+    _print_explained(result)
+    # Tail last log lines for operators
+    try:
+        tail = read_recent_logs(root, limit=12)
+        if tail.get("lines"):
+            _info("  So‘nggi loglar:")
+            for ln in tail["lines"][-8:]:
+                print(f"      {ln}", flush=True)
+    except Exception:
+        pass
     return 1
 
 
@@ -501,8 +552,8 @@ def main(argv: list[str] | None = None) -> int:
         "command",
         nargs="?",
         default="connect",
-        choices=["connect", "sync", "status"],
-        help="connect | sync | status",
+        choices=["connect", "sync", "status", "logs"],
+        help="connect | sync | status | logs",
     )
     parser.add_argument("--silka", default="", help="Web URL / connection.hrhub / pairing token")
     parser.add_argument("--admin-parol", default="", help="Qurilma admin paroli (va/yoki link key)")
@@ -516,12 +567,29 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     root = Path(args.root) if args.root else None
     try:
-        if args.command == "status":
-            from face_sync import snapshot_progress
+        if args.command == "logs":
+            from link_diag import read_recent_logs, setup_logging
             from paths import find_root
 
-            p = snapshot_progress(root or find_root())
+            r = root or find_root()
+            setup_logging(r)
+            data = read_recent_logs(r, limit=100)
+            print(f"Log: {data.get('path')}", flush=True)
+            for ln in data.get("lines") or []:
+                print(ln, flush=True)
+            return 0 if data.get("ok") else 1
+        if args.command == "status":
+            from face_sync import snapshot_progress
+            from link_diag import log_file_path, setup_logging
+            from paths import find_root
+
+            r = root or find_root()
+            setup_logging(r)
+            p = snapshot_progress(r)
+            p["logPath"] = str(log_file_path(r))
             print(json.dumps(p, ensure_ascii=False, indent=2))
+            if p.get("error"):
+                _print_explained(p)
             return 0 if p.get("ok") or p.get("deviceId") else 1
         if args.command == "sync":
             return run_sync(
@@ -531,6 +599,11 @@ def main(argv: list[str] | None = None) -> int:
                 clock=args.clock,
                 no_queue=args.no_queue,
             )
+        # connect — ensure logs from the start
+        from link_diag import setup_logging
+        from paths import find_root as _fr
+
+        setup_logging(root or _fr(), also_console=False)
         return run_connect(
             root=root,
             silka=args.silka,
@@ -541,6 +614,16 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         _err("Bekor qilindi.")
         return 130
+    except Exception as exc:
+        from link_diag import explain, setup_logging
+
+        try:
+            setup_logging(root)
+        except Exception:
+            pass
+        err = explain(str(exc), context="cli")
+        _print_explained({"error": err, "message": err["title"]})
+        return 1
 
 
 if __name__ == "__main__":

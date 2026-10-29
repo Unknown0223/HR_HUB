@@ -1300,17 +1300,41 @@ class LinkApi:
         """Current face sync progress (Web + local agent)."""
         try:
             from face_sync import snapshot_progress
+            from link_diag import log_file_path, setup_logging
 
-            return snapshot_progress(self.session.root)
+            setup_logging(self.session.root)
+            snap = snapshot_progress(self.session.root)
+            snap["logPath"] = str(log_file_path(self.session.root))
+            return snap
         except Exception as exc:
-            return {"ok": False, "message": str(exc)[:200], "running": False, "percent": 0}
+            from link_diag import attach_error, explain
+
+            err = explain(str(exc), context="sync_progress")
+            return attach_error(
+                {"ok": False, "running": False, "percent": 0, "message": err["title"]},
+                err,
+            )
+
+    def recent_logs(self, limit: int = 60) -> dict[str, Any]:
+        try:
+            from link_diag import read_recent_logs, setup_logging
+
+            setup_logging(self.session.root)
+            return read_recent_logs(self.session.root, limit=int(limit or 60))
+        except Exception as exc:
+            return {"ok": False, "lines": [], "message": str(exc)[:200]}
 
     def sync_faces(self, force: bool = False, failed_only: bool = False) -> bool:
         """Start face sync in background — emits onSyncProgress / onSyncDone."""
         if getattr(self, "_sync_busy", False):
             self._emit(
                 "onSyncProgress",
-                {**self.sync_status(), "message": "Синхронизация уже идёт…"},
+                {
+                    **self.sync_status(),
+                    "message": "Синхронизация уже идёт…",
+                    "detail": "Parallel sync bloklangan — joriy jarayon tugashini kuting.",
+                    "hint": "Progress bar yangilanishini kuzating yoki logni oching.",
+                },
             )
             return False
         self._sync_busy = True
@@ -1324,6 +1348,9 @@ class LinkApi:
     def _sync_faces_worker(self, force: bool, failed_only: bool) -> None:
         try:
             from face_sync import run_face_sync
+            from link_diag import alert_from_error, explain, log_file_path, setup_logging
+
+            setup_logging(self.session.root)
 
             def on_progress(payload: dict[str, Any]) -> None:
                 self._emit("onSyncProgress", payload)
@@ -1337,34 +1364,47 @@ class LinkApi:
             )
             prog = result.get("progress") if isinstance(result.get("progress"), dict) else {}
             ok = bool(result.get("ok"))
+            if ok:
+                alert = {
+                    "text": result.get("message") or "Синхронизация завершена",
+                    "detail": result.get("detail") or "",
+                    "hint": result.get("hint") or "",
+                    "logPath": str(log_file_path(self.session.root)),
+                    "kind": "ok" if not int((prog or {}).get("failed") or 0) else "warn",
+                }
+            else:
+                err = result.get("error") or explain(
+                    str(result.get("message") or "Sync xato"),
+                    context="sync_failed",
+                )
+                alert = alert_from_error(err if isinstance(err, dict) else explain(str(err)), kind="danger")
             self._emit(
                 "onSyncDone",
                 {
                     "ok": ok,
                     "result": result,
                     "progress": prog,
-                    "alert": {
-                        "text": result.get("message")
-                        or ("Синхронизация завершена" if ok else "Синхронизация с ошибкой"),
-                        "kind": "ok" if ok else "warn",
-                    },
+                    "alert": alert,
                     "status": {
-                        "title": "Синхронизация лиц",
-                        "sub": result.get("message") or "",
-                        "kind": "ok" if ok else "warn",
+                        "title": alert.get("text") or "Синхронизация лиц",
+                        "sub": (alert.get("detail") or "")[:120],
+                        "kind": alert.get("kind") or ("ok" if ok else "danger"),
                         "badge": "SYNC",
                     },
                 },
             )
         except Exception as exc:
+            from link_diag import alert_from_error, explain
+
+            err = explain(str(exc), context="sync_failed")
             self._emit(
                 "onSyncDone",
                 {
                     "ok": False,
-                    "alert": {"text": str(exc)[:240], "kind": "danger"},
+                    "alert": alert_from_error(err),
                     "status": {
-                        "title": "Ошибка синхронизации",
-                        "sub": str(exc)[:160],
+                        "title": err["title"],
+                        "sub": err.get("detail", "")[:160],
                         "kind": "danger",
                         "badge": "SYNC",
                     },
@@ -1377,25 +1417,34 @@ class LinkApi:
         """LAN clock sync on the bound terminal."""
         try:
             from face_sync import sync_clock_local
+            from link_diag import alert_from_error, log_file_path, setup_logging
 
+            setup_logging(self.session.root)
             result = sync_clock_local(self.session.root)
+            if result.get("ok"):
+                alert = {
+                    "text": result.get("message") or "Время обновлено",
+                    "detail": result.get("detail") or "",
+                    "hint": result.get("hint") or "",
+                    "logPath": str(log_file_path(self.session.root)),
+                    "kind": "ok",
+                }
+            else:
+                err = result.get("error") or {"title": result.get("message"), "detail": "", "hint": ""}
+                alert = alert_from_error(err if isinstance(err, dict) else {"title": str(err), "detail": "", "hint": ""})
             self._emit(
                 "onSyncClockDone",
-                {
-                    "ok": bool(result.get("ok")),
-                    "result": result,
-                    "alert": {
-                        "text": result.get("message") or "",
-                        "kind": "ok" if result.get("ok") else "danger",
-                    },
-                },
+                {"ok": bool(result.get("ok")), "result": result, "alert": alert},
             )
             return result
         except Exception as exc:
-            out = {"ok": False, "message": str(exc)[:200]}
+            from link_diag import alert_from_error, explain
+
+            err = explain(str(exc), context="clock")
+            out = {"ok": False, "message": err["title"], "error": err}
             self._emit(
                 "onSyncClockDone",
-                {"ok": False, "result": out, "alert": {"text": out["message"], "kind": "danger"}},
+                {"ok": False, "result": out, "alert": alert_from_error(err)},
             )
             return out
 

@@ -13,6 +13,15 @@ import {
 
 export type ConnectStepState = "idle" | "running" | "done" | "error";
 
+export type SyncFailure = {
+  employeeId?: string;
+  name?: string;
+  error?: string;
+  detail?: string;
+  hint?: string;
+  code?: string;
+};
+
 export type SyncProgress = {
   ok?: boolean;
   running?: boolean;
@@ -24,8 +33,18 @@ export type SyncProgress = {
   syncing?: number;
   failed?: number;
   message?: string;
+  detail?: string;
+  hint?: string;
   mode?: string;
   currentNames?: string[];
+  failures?: SyncFailure[];
+  logPath?: string;
+  error?: {
+    code?: string;
+    title?: string;
+    detail?: string;
+    hint?: string;
+  };
   done?: boolean;
 };
 
@@ -563,6 +582,18 @@ export function useLinkSession() {
     if (sp) setSyncProgress(sp);
   };
 
+  const fetchRecentLogs = async () => {
+    const res = await callApi<{ ok?: boolean; path?: string; lines?: string[]; message?: string }>(
+      "recent_logs",
+      80,
+    );
+    return {
+      path: res?.path || "",
+      lines: Array.isArray(res?.lines) ? res!.lines! : [],
+      message: res?.message || "",
+    };
+  };
+
   const syncFaces = async (force = false) => {
     localSyncRef.current = true;
     setSyncBusy(true);
@@ -661,6 +692,7 @@ export function useLinkSession() {
     syncProgress,
     syncBusy,
     refreshSyncStatus,
+    fetchRecentLogs,
     syncFaces,
     syncClock,
     windowMinimize,

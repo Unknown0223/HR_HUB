@@ -25,7 +25,8 @@ worklyn connect
 worklyn install
 worklyn sync              # yuzlar (loader terminalda)
 worklyn sync -Clock       # + terminal vaqti
-worklyn status            # sync progress JSON
+worklyn status            # sync progress JSON (+ error detail)
+worklyn logs              # so‘nggi log qatorlari
 ```
 
 ### Sinhron
@@ -33,6 +34,8 @@ worklyn status            # sync progress JSON
 - **Web** «Синхронизировать» yoki **Link** → «2. Восстановление» → «Синхронизировать лица»
 - **Terminal** `worklyn sync` — Link/worker ishlasa tezroq (LAN drain), ishlamasa ham o‘zi enroll qiladi
 - Loader: Web `sync-progress` bilan bir xil foiz / navbat
+- **Xatolar**: title + nima bo‘ldi + nima qilish; log: `data\logs\worklyn-YYYY-MM-DD.log`
+- Link Sync panelida «Логи» tugmasi — oxirgi qatorlarni ko‘rsatadi
 
 Parametrlar (ixtiyoriy):
 

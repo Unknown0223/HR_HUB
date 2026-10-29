@@ -73,6 +73,15 @@ def run_forever(poll_sec: float = 8.0) -> int:
         user_root / "data" / "device-credential.json"
     ).is_file():
         root = user_root
+    try:
+        import logging as _logging
+
+        from link_diag import setup_logging
+
+        setup_logging(root)
+        _logging.getLogger("service_worker").info("worker start root=%s", root)
+    except Exception:
+        pass
     cfg = load_config(root)
     svc = load_service_config(root)
     if svc and svc.get("enabled") is False:

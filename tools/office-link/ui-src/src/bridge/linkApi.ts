@@ -9,7 +9,14 @@ export type StatusPayload = {
   badge?: string;
 };
 
-export type AlertPayload = { text: string; kind?: StatusKind };
+export type AlertPayload = {
+  text: string;
+  kind?: StatusKind;
+  detail?: string;
+  hint?: string;
+  logPath?: string;
+  code?: string;
+};
 
 export type LocationRow = { id: string; label: string };
 

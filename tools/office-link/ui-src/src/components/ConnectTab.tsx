@@ -137,7 +137,16 @@ export function ConnectTab({ session }: { session: LinkSession }) {
                 : "border-[#F0D78C] bg-[#FFF4CE] text-[#835C00]"
           }`}
         >
-          {s.alert.text}
+          <div className="font-medium">{s.alert.text}</div>
+          {s.alert.detail ? (
+            <div className="mt-1 whitespace-pre-wrap opacity-90">{s.alert.detail}</div>
+          ) : null}
+          {s.alert.hint ? (
+            <div className="mt-1 opacity-80">→ {s.alert.hint}</div>
+          ) : null}
+          {s.alert.logPath ? (
+            <div className="mt-1 font-mono text-[11px] opacity-70">Log: {s.alert.logPath}</div>
+          ) : null}
           {s.locked && (
             <button
               type="button"

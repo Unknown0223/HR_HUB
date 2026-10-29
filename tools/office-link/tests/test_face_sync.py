@@ -25,7 +25,8 @@ def test_derive_snapshot_idle_without_device(tmp_path: Path):
     }):
         snap = face_sync.snapshot_progress(tmp_path)
     assert snap["ok"] is False
-    assert "deviceId" in snap["message"] or "Ulash" in snap["message"]
+    blob = f"{snap.get('message')} {snap.get('detail')} {(snap.get('error') or {})}"
+    assert "ulanmagan" in blob.lower() or "ulash" in blob.lower() or "device" in blob.lower()
 
 
 def test_snapshot_maps_server_progress(tmp_path: Path):
@@ -141,4 +142,5 @@ def test_queue_sync_http_error(tmp_path: Path):
     ):
         out = face_sync.queue_sync(tmp_path)
     assert out["ok"] is False
-    assert "bad key" in out["message"]
+    blob = f"{out.get('message')} {out.get('detail')} {out.get('messageFull')} {(out.get('error') or {})}"
+    assert "bad key" in blob.lower() or "ruxsat" in blob.lower() or "401" in blob

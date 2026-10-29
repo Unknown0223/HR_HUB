@@ -21,7 +21,7 @@
 #>
 [CmdletBinding()]
 param(
-  [ValidateSet("install", "connect", "sync", "status", "all", "help")]
+  [ValidateSet("install", "connect", "sync", "status", "logs", "all", "help")]
   [string]$Command = "all",
 
   [string]$Silka = "",
@@ -264,6 +264,7 @@ Keyin:
   worklyn sync
   worklyn sync -Clock -Force
   worklyn status
+  worklyn logs
 
 Parametrlar:
   -Silka "https://..."     Web / connection.hrhub / pairing
@@ -310,6 +311,7 @@ try {
   $cliCmd = switch ($Command) {
     "sync" { "sync" }
     "status" { "status" }
+    "logs" { "logs" }
     "connect" { "connect" }
     default { "connect" }
   }
