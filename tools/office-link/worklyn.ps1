@@ -1,4 +1,4 @@
-﻿& {
+& {
 param(
   [ValidateSet("install", "connect", "sync", "status", "logs", "all", "help")]
   [string]$Command = "all",
@@ -172,7 +172,7 @@ if ($Command -eq "help") {
   Write-Host @"
 worklyn - oddiy ornatish
 
-  irm https://raw.githubusercontent.com/Unknown0223/HR_HUB/main/tools/office-link/worklyn.ps1 | iex
+  iex ((iwr -useb https://raw.githubusercontent.com/Unknown0223/HR_HUB/main/tools/office-link/worklyn.ps1).Content.TrimStart([char]0xFEFF))
 
   worklyn
   worklyn connect | sync | status | logs | install
