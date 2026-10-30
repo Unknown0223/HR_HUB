@@ -139,6 +139,10 @@ class LivenessChallenge {
 
   HeadDirection? get current => index < steps.length ? steps[index] : null;
 
+  /// Head angles after the first straight look is learned. Null until then, so a phone
+  /// held below the face does not look like an upward turn.
+  HeadPose? get relativePose => phase == LivenessPhase.center ? null : _lastPose;
+
   /// Progress of the current turn (0–1) for the on-screen hint.
   double get turnProgress {
     final d = current;

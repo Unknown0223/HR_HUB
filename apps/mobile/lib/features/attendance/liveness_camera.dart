@@ -263,7 +263,8 @@ class _LivenessCameraState extends State<LivenessCamera>
     }
     _yaw += ((face.headEulerAngleY ?? 0) - _yaw) * k;
     _pitch += ((face.headEulerAngleX ?? 0) - _pitch) * k;
-    markFaceSectors(_sectors, _yaw, _pitch);
+    final rel = _challenge.relativePose;
+    if (rel != null) markFaceSectors(_sectors, rel.yaw, rel.pitch);
   }
 
   Future<void> _captureSelfie() async {
@@ -357,7 +358,7 @@ class _LivenessCameraState extends State<LivenessCamera>
         : _faces == 1
             ? AppColors.accent
             : AppColors.warn;
-    final turning = phase == LivenessPhase.turn && _faces == 1 ? _challenge.current : null;
+    final rel = _challenge.relativePose;
 
     return Column(
       children: [
@@ -394,19 +395,13 @@ class _LivenessCameraState extends State<LivenessCamera>
                       builder: (_, _) => AnimeFaceGuide(
                         t: _anim.value,
                         tracked: _faces == 1 && !failed,
-                        yaw: _yaw,
-                        pitch: _pitch,
+                        yaw: rel?.yaw ?? 0,
+                        pitch: rel?.pitch ?? 0,
                         sectors: _sectors,
                         failed: failed,
                       ),
                     ),
                   ),
-                  if (turning != null)
-                    _DirectionArrow(
-                      direction: turning,
-                      anim: _anim,
-                      progress: _challenge.turnProgress,
-                    ),
                   Positioned(
                     top: 12,
                     left: 12,
@@ -472,21 +467,6 @@ class _LivenessCameraState extends State<LivenessCamera>
   }
 }
 
-/// Screen-space unit vector for a head direction. The front preview is
-/// mirrored, so the user's left is on the left of the screen.
-Offset _vectorOf(HeadDirection d) {
-  const k = 0.7071;
-  return switch (d) {
-    HeadDirection.left => const Offset(-1, 0),
-    HeadDirection.right => const Offset(1, 0),
-    HeadDirection.up => const Offset(0, -1),
-    HeadDirection.down => const Offset(0, 1),
-    HeadDirection.upLeft => const Offset(-k, -k),
-    HeadDirection.upRight => const Offset(k, -k),
-    HeadDirection.downLeft => const Offset(-k, k),
-    HeadDirection.downRight => const Offset(k, k),
-  };
-}
 
 class _StepRail extends StatelessWidget {
   const _StepRail({required this.challenge, required this.pulse});
@@ -610,75 +590,6 @@ class _StepDot extends StatelessWidget {
         return Transform.scale(scale: s, child: child);
       },
       child: dot,
-    );
-  }
-}
-
-class _DirectionArrow extends StatelessWidget {
-  const _DirectionArrow({
-    required this.direction,
-    required this.anim,
-    required this.progress,
-  });
-
-  final HeadDirection direction;
-  final Animation<double> anim;
-
-  /// 0–1: how far the head already moved toward [direction].
-  final double progress;
-
-  @override
-  Widget build(BuildContext context) {
-    final v = _vectorOf(direction);
-    return IgnorePointer(
-      child: AnimatedBuilder(
-        animation: anim,
-        builder: (_, _) {
-          final bounce = 10 * math.sin(anim.value * 2 * math.pi).abs();
-          return Align(
-            alignment: Alignment(v.dx * 0.82, -0.08 + v.dy * 0.78),
-            child: Transform.translate(
-              offset: v * bounce,
-              child: SizedBox(
-                width: 78,
-                height: 78,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    SizedBox.expand(
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(end: progress),
-                        duration: const Duration(milliseconds: 180),
-                        builder: (_, value, _) => CircularProgressIndicator(
-                          value: value,
-                          strokeWidth: 5,
-                          color: Colors.white,
-                          backgroundColor: Colors.white.withValues(alpha: 0.25),
-                        ),
-                      ),
-                    ),
-                    Container(
-                      width: 64,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: AppColors.accent,
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.accent.withValues(alpha: 0.6),
-                            blurRadius: 18,
-                          ),
-                        ],
-                      ),
-                      child: Icon(direction.icon, color: Colors.white, size: 36),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
     );
   }
 }
