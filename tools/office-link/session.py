@@ -278,11 +278,23 @@ class OfficeLinkSession:
             return results, None, "none"
         if len(matched) == 1:
             m = matched[0]
-            self.select_scanned_host(m.host, m.port)
-            self.password = (password or "").strip()
+            self.apply_password_probe(m, password)
             return results, m, "ok"
         # Multiple matches — caller must show picker.
         return results, None, "need_pick"
+
+    def apply_password_probe(self, probe: PasswordProbeResult, password: str) -> None:
+        """Select host + set verified dict so link_to_cloud can proceed."""
+        self.select_scanned_host(probe.host, int(probe.port or 80))
+        self.password = (password or "").strip()
+        self.verified = {
+            "host": probe.host,
+            "port": int(probe.port or 80),
+            "serialNumber": str(probe.serialNumber or ""),
+            "macAddress": str(probe.macAddress or ""),
+            "name": str(probe.name or probe.host),
+            "model": str(probe.model or "Hikvision"),
+        }
 
     def bind_pairing_session(self) -> tuple[bool, str]:
         """Bind office client to platform provision session; may receive link.key."""
