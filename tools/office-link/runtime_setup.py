@@ -644,4 +644,19 @@ def start_tunnel(
             root,
             cb,
         )
-    return start_quick_tunnel(root, cb, target_url=target_url)
+    last_err: Exception | None = None
+    for attempt in range(3):
+        try:
+            return start_quick_tunnel(root, cb, target_url=target_url)
+        except RuntimeError as exc:
+            last_err = exc
+            msg = str(exc)
+            if "429" not in msg and "limithi" not in msg.lower():
+                raise
+            if attempt >= 2:
+                raise
+            wait_s = 40 * (attempt + 1)
+            _status(cb, f"Cloudflare 429 — {wait_s}s kutib qayta urinish…")
+            time.sleep(wait_s)
+    assert last_err is not None
+    raise last_err

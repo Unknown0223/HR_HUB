@@ -68,17 +68,32 @@ function Err([string]$m) { Write-Host "  XATO $m" -ForegroundColor Red }
 
 function Get-SystemPython {
   $candidates = @()
+  # Prefer known installs over WindowsApps python stub (breaks nested -File)
+  foreach ($p in @(
+    "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe",
+    "$env:LOCALAPPDATA\Programs\Python\Python313\python.exe",
+    "$env:ProgramFiles\Python312\python.exe",
+    "$env:ProgramFiles\Python311\python.exe"
+  )) {
+    if ($p -and (Test-Path $p)) { $candidates += @{ Exe = $p; Args = @() } }
+  }
   $pyCmd = Get-Command python -EA SilentlyContinue
-  if ($pyCmd) { $candidates += @{ Exe = $pyCmd.Source; Args = @() } }
+  if ($pyCmd -and $pyCmd.Source -notmatch 'WindowsApps') {
+    $candidates += @{ Exe = $pyCmd.Source; Args = @() }
+  }
   $launcher = Get-Command py -EA SilentlyContinue
-  if ($launcher) {
+  if ($launcher -and $launcher.Source -notmatch 'WindowsApps') {
     $candidates += @{ Exe = $launcher.Source; Args = @("-3.12") }
     $candidates += @{ Exe = $launcher.Source; Args = @("-3") }
   }
   foreach ($c in $candidates) {
     try {
       $out = & $c.Exe @($c.Args + @("-c", "import sys; assert sys.version_info[:2] >= (3, 10); print(sys.executable)")) 2>$null
-      if ($LASTEXITCODE -eq 0 -and $out) { return ($out | Select-Object -Last 1).ToString().Trim() }
+      $exe = ($out | Select-Object -Last 1)
+      if ($LASTEXITCODE -eq 0 -and $exe) {
+        $path = $exe.ToString().Trim()
+        if ($path -and $path -notmatch 'WindowsApps' -and (Test-Path $path)) { return $path }
+      }
     } catch { }
   }
   return $null
@@ -265,11 +280,23 @@ function Invoke-Cli([string]$root, [string]$cmd) {
     $env:PYTHONIOENCODING = "utf-8"
     $env:PYTHONUTF8 = "1"
     if ($cmd -eq "connect") {
-      # Array splat keeps spaces inside one argument (do NOT Start-Process ArgumentList)
-      & $py @a
-      $code = $LASTEXITCODE
-      if ($null -eq $code) { $code = 0 }
-      return [int]$code
+      # Write a .bat and run it: reliable console IO + quoting under -File/cmd.
+      $bat = Join-Path $env:TEMP "worklyn-run.bat"
+      $quoted = foreach ($x in $a) {
+        '"' + (([string]$x) -replace '"', '""') + '"'
+      }
+      $pyQuoted = '"' + ($py -replace '"', '""') + '"'
+      @(
+        "@echo off"
+        "set PYTHONIOENCODING=utf-8"
+        "set PYTHONUTF8=1"
+        "$pyQuoted $($quoted -join ' ')"
+        "exit /b %ERRORLEVEL%"
+      ) | Set-Content -Path $bat -Encoding ASCII
+      $p = Start-Process -FilePath "cmd.exe" -ArgumentList @("/c", "`"$bat`"") -NoNewWindow -Wait -PassThru
+      $code = 0
+      if ($p -and $null -ne $p.ExitCode) { $code = [int]$p.ExitCode }
+      return $code
     }
     $out = & $py @a 2>&1
     $code = [int]$LASTEXITCODE
