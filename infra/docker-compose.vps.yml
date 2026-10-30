@@ -1,0 +1,153 @@
+# HR HUB — bitta VPS (Hetzner) to‘liq stack.
+# Sales Arena (salesarena.sale) dan ALOHIDA server.
+#
+# Usage (on VPS, /opt/hr-hub):
+#   cp .env.vps.example .env.vps   # fill secrets
+#   docker compose -f infra/docker-compose.vps.yml --env-file .env.vps up -d --build
+#
+# Public: Caddy :80/:443 → web:3000, api:3001
+# Postgres/Redis/NATS/MinIO — faqat ichki tarmoq.
+
+name: hr-hub
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-hrhub}
+    # PG 18+: mount parent dir (not .../data) — docker-library/postgres#1259
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - hr-hub
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "512mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks:
+      - hr-hub
+
+  nats:
+    image: nats:2.10-alpine
+    restart: unless-stopped
+    command: ["-js", "-m", "8222"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8222/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks:
+      - hr-hub
+
+  # MinIO Docker Hub/quay hozir pull bermayapti — API data-URL fallback ishlaydi.
+  # Keyinroq SeaweedFS/Garage yoki ishlaydigan MinIO mirror ulanadi.
+
+  api:
+    build:
+      context: ..
+      dockerfile: Dockerfile.api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-hrhub}?schema=public
+      REDIS_URL: redis://redis:6379
+      NATS_URL: nats://nats:4222
+      MINIO_ENDPOINT: 127.0.0.1
+      MINIO_PORT: "9000"
+      MINIO_ACCESS_KEY: unused
+      MINIO_SECRET_KEY: unused
+      MINIO_BUCKET: hrhub
+      MINIO_USE_SSL: "false"
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      CORS_ORIGIN: ${CORS_ORIGIN:?set CORS_ORIGIN}
+      PUNCH_INGEST_API_KEY: ${PUNCH_INGEST_API_KEY:-}
+      PUNCH_INGEST_RATE_LIMIT_PER_MIN: ${PUNCH_INGEST_RATE_LIMIT_PER_MIN:-120}
+      DEVICE_LINK_KEY: ${DEVICE_LINK_KEY:-}
+      DEVICE_CREDENTIAL_VAULT_KEY: ${DEVICE_CREDENTIAL_VAULT_KEY:-}
+      DEVICE_GW_URL: ${DEVICE_GW_URL:-}
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-}
+      WEB_PUBLIC_URL: ${WEB_PUBLIC_URL:-}
+      FACE_PURGE_DAYS: ${FACE_PURGE_DAYS:-90}
+      OFFICE_LINK_VERSION: ${OFFICE_LINK_VERSION:-}
+    expose:
+      - "3001"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 20s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    networks:
+      - hr-hub
+
+  web:
+    build:
+      context: ..
+      dockerfile: Dockerfile.web
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?set NEXT_PUBLIC_API_URL}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+    expose:
+      - "3000"
+    networks:
+      - hr-hub
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - web
+      - api
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      WEB_HOST: ${WEB_HOST:-localhost}
+      API_HOST: ${API_HOST:-api.localhost}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - hr-hub
+
+volumes:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  hr-hub:
+    driver: bridge

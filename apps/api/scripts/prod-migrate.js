@@ -76,14 +76,25 @@ async function main() {
         runPrisma(`migrate resolve --applied "${name}"`);
       }
     } else if (!hasTenants) {
-      console.log('[prod-migrate] Empty database — applying Prisma migrations.');
+      // Local migration SQL is a partial skeleton + drift patches (schema grew via
+      // db push on Railway). Fresh empty DBs cannot `migrate deploy` successfully.
+      console.log(
+        '[prod-migrate] Empty database — applying current schema via db push, then baselining migration history.',
+      );
+      await prisma.$disconnect();
+      runPrisma('db push --skip-generate --accept-data-loss');
+      for (const name of names) {
+        runPrisma(`migrate resolve --applied "${name}"`);
+      }
+      console.log('[prod-migrate] Done (empty DB bootstrap).');
+      return;
     } else {
       console.log(
         `[prod-migrate] Prisma history present (${applied} applied). Deploying pending migrations only.`,
       );
     }
   } finally {
-    await prisma.$disconnect();
+    await prisma.$disconnect().catch(() => {});
   }
 
   // F12: migrate plaintext password_enc → vault before DROP column migration.

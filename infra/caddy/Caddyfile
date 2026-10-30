@@ -1,0 +1,13 @@
+{
+	email {$ACME_EMAIL:admin@example.com}
+}
+
+{$WEB_HOST:localhost} {
+	encode gzip
+	reverse_proxy web:3000
+}
+
+{$API_HOST:api.localhost} {
+	encode gzip
+	reverse_proxy api:3001
+}

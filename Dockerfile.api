@@ -4,7 +4,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
-COPY packages/shared/package.json packages/shared/
+COPY packages/shared packages/shared
 # CPU inference only: skip onnxruntime-node's CUDA download (hundreds of MB from NuGet).
 ENV ONNXRUNTIME_NODE_INSTALL=skip
 RUN npm ci
@@ -25,11 +25,16 @@ COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
 COPY --from=build /app/apps/api/dist apps/api/dist
 COPY --from=build /app/apps/api/prisma apps/api/prisma
-COPY --from=build /app/apps/api/scripts/prod-migrate.js apps/api/scripts/prod-migrate.js
+COPY --from=build /app/apps/api/scripts apps/api/scripts
 COPY apps/api/assets apps/api/assets
+# Workspace package (npm ci symlink breaks without the real folder + dist)
+COPY --from=build /app/packages/shared ./packages/shared
+RUN mkdir -p node_modules/@hr-hub \
+  && rm -rf node_modules/@hr-hub/shared \
+  && ln -s ../../packages/shared node_modules/@hr-hub/shared
 COPY --from=build /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=build /app/node_modules/@prisma ./node_modules/@prisma
 
 EXPOSE 3001
-# Apply versioned migrations only (never db push / reset). See apps/api/scripts/prod-migrate.js
+# See apps/api/scripts/prod-migrate.js (empty DB → db push + baseline; else migrate deploy)
 CMD ["sh", "-c", "cd apps/api && node scripts/prod-migrate.js && node dist/main.js"]

@@ -6,7 +6,10 @@ node_modules/
 .env
 .env.local
 .env.*.local
+.env.prod
+.env.vps
 !.env.example
+!.env.vps.example
 
 # Build
 dist/

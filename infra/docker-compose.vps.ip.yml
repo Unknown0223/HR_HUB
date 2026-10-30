@@ -1,0 +1,18 @@
+# Overlay: domen yo‘q — bitta IP orqali ochish (TLS yo‘q).
+# Caddy o‘rniga to‘g‘ridan-to‘g‘ri portlar:
+#   http://IP/     → web :3000
+#   http://IP:3001 → api
+#
+#   docker compose -f infra/docker-compose.vps.yml -f infra/docker-compose.vps.ip.yml --env-file .env.vps up -d --build
+
+services:
+  caddy:
+    profiles: ["disabled-on-ip"]
+
+  web:
+    ports:
+      - "80:3000"
+
+  api:
+    ports:
+      - "3001:3001"
