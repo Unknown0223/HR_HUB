@@ -374,17 +374,16 @@ def _apply_password_match(session, pwd: str, devices: list, label: str) -> str |
     ok_hosts = [r for r in results if r.ok]
 
     if match is not None and reason == "ok":
+        # pick_password_match already set verified
         _ok(f"Parol mos ({label}): {match.host}")
         return pwd
     if reason == "need_pick" or len(ok_hosts) > 1:
         chosen = _pick_from_matches(ok_hosts)
-        session.select_scanned_host(chosen.host, chosen.port)
-        session.password = pwd
+        session.apply_password_probe(chosen, pwd)
         _ok(f"Tanlandi ({label}): {chosen.host}")
         return pwd
     if len(ok_hosts) == 1:
-        session.select_scanned_host(ok_hosts[0].host, ok_hosts[0].port)
-        session.password = pwd
+        session.apply_password_probe(ok_hosts[0], pwd)
         _ok(f"Tanlandi ({label}): {ok_hosts[0].host}")
         return pwd
     return None
