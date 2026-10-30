@@ -27,6 +27,7 @@ import { DeviceCredentialAuditService } from './device-credential-audit.service'
 import { AdminAuditService } from './admin-audit.service';
 import {
   AssignScheduleDto,
+  ApplyDeviceConnectivityDto,
   ApplyMarkSettingsDto,
   BulkDeviceIdsDto,
   BulkMarksDto,
@@ -269,6 +270,22 @@ export class AttendanceController {
         userId: user?.userId,
         ip: DeviceCredentialAuditService.clientIp(req),
       },
+    );
+  }
+
+  @ApiBearerAuth()
+  @ApiSecurity('tenant')
+  @Roles(Role.platform_admin, Role.tenant_admin)
+  @Post('devices/:id/apply-connectivity')
+  applyDeviceConnectivity(
+    @CurrentTenant() tenantId: string | null,
+    @Param('id') id: string,
+    @Body() dto: ApplyDeviceConnectivityDto = {},
+  ) {
+    return this.attendance.applyDeviceConnectivity(
+      this.attendance.requireTenant(tenantId),
+      id,
+      dto || {},
     );
   }
 

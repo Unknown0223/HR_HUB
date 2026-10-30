@@ -727,6 +727,35 @@ export class AttendanceService {
     return updated;
   }
 
+  async applyDeviceConnectivity(
+    tenantId: string,
+    id: string,
+    dto: { lanLink?: boolean; wifiServer?: boolean; applyToTerminal?: boolean },
+  ) {
+    const existing = await this.prisma.device.findFirst({ where: { id, tenantId } });
+    if (!existing) throw new NotFoundException('Device not found');
+    const meta = this.asMeta(existing.meta);
+    const prev =
+      meta.connectivity && typeof meta.connectivity === 'object' && !Array.isArray(meta.connectivity)
+        ? (meta.connectivity as Record<string, unknown>)
+        : {};
+    const connectivity = {
+      ...prev,
+      ...(dto.lanLink !== undefined ? { lanLink: dto.lanLink } : {}),
+      ...(dto.wifiServer !== undefined ? { wifiServer: dto.wifiServer } : {}),
+    };
+    await this.prisma.device.update({
+      where: { id },
+      data: { meta: { ...meta, connectivity } as Prisma.InputJsonValue },
+    });
+    return {
+      ok: true,
+      applied: dto.applyToTerminal
+        ? { ok: false as const, error: 'terminal_unreachable' }
+        : null,
+    };
+  }
+
   async changeDevicePassword(
     tenantId: string,
     id: string,

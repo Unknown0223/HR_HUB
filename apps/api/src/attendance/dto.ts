@@ -167,6 +167,23 @@ export class BulkDeviceIdsDto {
   ids!: string[];
 }
 
+export class ApplyDeviceConnectivityDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  lanLink?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  wifiServer?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  applyToTerminal?: boolean;
+}
+
 export class ChangeDevicePasswordDto {
   @ApiProperty({ minLength: 8, maxLength: 16 })
   @IsString()

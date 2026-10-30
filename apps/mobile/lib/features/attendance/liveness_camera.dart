@@ -8,6 +8,7 @@ import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 
 import '../../core/i18n/app_lang.dart';
 import '../../core/theme/app_theme.dart';
+import 'anime_face_guide.dart';
 import 'liveness.dart';
 
 /// Front-camera liveness check. Calls [onPassed] with the final selfie.
@@ -60,6 +61,9 @@ class _LivenessCameraState extends State<LivenessCamera>
   bool _processing = false;
   bool _capturing = false;
   int _faces = 0;
+  double _yaw = 0;
+  double _pitch = 0;
+  final List<bool> _sectors = List.filled(64, false);
   String? _error;
 
   @override
@@ -233,6 +237,7 @@ class _LivenessCameraState extends State<LivenessCamera>
         faces: faces.length,
         trackingId: face?.trackingId,
       );
+      _easePose(face);
       setState(() => _faces = faces.length);
       if (_challenge.phase == LivenessPhase.done) {
         await _captureSelfie();
@@ -247,6 +252,18 @@ class _LivenessCameraState extends State<LivenessCamera>
     } finally {
       _processing = false;
     }
+  }
+
+  void _easePose(Face? face) {
+    const k = 0.42;
+    if (face == null) {
+      _yaw *= 0.55;
+      _pitch *= 0.55;
+      return;
+    }
+    _yaw += ((face.headEulerAngleY ?? 0) - _yaw) * k;
+    _pitch += ((face.headEulerAngleX ?? 0) - _pitch) * k;
+    markFaceSectors(_sectors, _yaw, _pitch);
   }
 
   Future<void> _captureSelfie() async {
@@ -270,6 +287,9 @@ class _LivenessCameraState extends State<LivenessCamera>
     setState(() {
       _challenge = LivenessChallenge.random(directions: widget.directions);
       _error = null;
+      for (var i = 0; i < _sectors.length; i++) {
+        _sectors[i] = false;
+      }
     });
   }
 
@@ -371,12 +391,13 @@ class _LivenessCameraState extends State<LivenessCamera>
                   IgnorePointer(
                     child: AnimatedBuilder(
                       animation: _anim,
-                      builder: (_, _) => CustomPaint(
-                        painter: _FaceGuidePainter(
-                          color: tone,
-                          t: _anim.value,
-                          scanning: _faces == 1 && !failed,
-                        ),
+                      builder: (_, _) => AnimeFaceGuide(
+                        t: _anim.value,
+                        tracked: _faces == 1 && !failed,
+                        yaw: _yaw,
+                        pitch: _pitch,
+                        sectors: _sectors,
+                        failed: failed,
                       ),
                     ),
                   ),
@@ -591,83 +612,6 @@ class _StepDot extends StatelessWidget {
       child: dot,
     );
   }
-}
-
-class _FaceGuidePainter extends CustomPainter {
-  _FaceGuidePainter({required this.color, required this.t, required this.scanning});
-
-  final Color color;
-  final double t;
-  final bool scanning;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final oval = Rect.fromCenter(
-      center: Offset(size.width / 2, size.height * 0.46),
-      width: size.width * 0.64,
-      height: size.height * 0.6,
-    );
-    final shade = Path()
-      ..addRect(Offset.zero & size)
-      ..addOval(oval)
-      ..fillType = PathFillType.evenOdd;
-    canvas.drawPath(shade, Paint()..color = const Color(0x8C0B1A10));
-
-    canvas.drawOval(
-      oval.inflate(6),
-      Paint()
-        ..color = color.withValues(alpha: 0.35 + 0.25 * math.sin(t * 2 * math.pi).abs())
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 10
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
-    );
-    canvas.drawOval(
-      oval,
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.85)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
-    );
-
-    if (scanning) {
-      final sweep = Paint()
-        ..shader = SweepGradient(
-          colors: [color.withValues(alpha: 0), color, color.withValues(alpha: 0)],
-          stops: const [0.0, 0.5, 1.0],
-          transform: GradientRotation(t * 2 * math.pi),
-        ).createShader(oval)
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = 5;
-      canvas.drawArc(oval, t * 2 * math.pi, math.pi * 0.9, false, sweep);
-
-      canvas.save();
-      canvas.clipPath(Path()..addOval(oval));
-      final y = oval.top + oval.height * (0.5 + 0.5 * math.sin(t * 2 * math.pi));
-      canvas.drawRect(
-        Rect.fromLTWH(oval.left, y - 18, oval.width, 36),
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [color.withValues(alpha: 0), color.withValues(alpha: 0.28), color.withValues(alpha: 0)],
-          ).createShader(Rect.fromLTWH(oval.left, y - 18, oval.width, 36)),
-      );
-      canvas.restore();
-    } else {
-      canvas.drawOval(
-        oval,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 4,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_FaceGuidePainter old) =>
-      old.t != t || old.color != color || old.scanning != scanning;
 }
 
 class _DirectionArrow extends StatelessWidget {
