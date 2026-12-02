@@ -15,9 +15,10 @@ function covers(grant: string, prefix: string): boolean {
   return g === p || g.startsWith(`${p}/`) || p.startsWith(`${g}/`);
 }
 
+/** Sidebar persons page, or /employees (attach-picker / hire flows). */
 export function personsPageAllowed(access: MyAccess): boolean {
   if (access.bypass) return true;
-  return access.allowed.some((g) => covers(g, PERSONS_PAGE));
+  return access.allowed.some((g) => covers(g, PERSONS_PAGE) || covers(g, '/employees'));
 }
 
 export function isPersonsStaffRole(role?: string | null): boolean {

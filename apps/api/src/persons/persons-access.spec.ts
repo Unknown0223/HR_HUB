@@ -7,10 +7,11 @@ import {
   redactPersonPii,
 } from './persons-access';
 
-test('persons page grant: bypass or /catalog/persons', () => {
+test('persons page grant: bypass, /catalog/persons, or /employees', () => {
   assert.equal(personsPageAllowed({ bypass: true, allowed: [] }), true);
   assert.equal(personsPageAllowed({ bypass: false, allowed: ['/catalog/persons'] }), true);
-  assert.equal(personsPageAllowed({ bypass: false, allowed: ['/employees'] }), false);
+  assert.equal(personsPageAllowed({ bypass: false, allowed: ['/employees'] }), true);
+  assert.equal(personsPageAllowed({ bypass: false, allowed: ['/tenure'] }), false);
 });
 
 test('mutate: HR yes, manager no', () => {
