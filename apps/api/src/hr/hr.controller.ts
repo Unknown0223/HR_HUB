@@ -2,12 +2,14 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   Patch,
   Post,
   Query,
   Res,
+  ServiceUnavailableException,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -32,10 +34,12 @@ import {
 import { memoryStorage } from 'multer';
 import type { Response } from 'express';
 import { HrService } from './hr.service';
+import { canMutateHrDocuments, hrDocumentsPageAllowed } from './hr-documents-access';
 import { Roles } from '../auth/decorators';
 import { CurrentTenant } from '../tenant/current-tenant.decorator';
 import { AuthUser, CurrentUser } from '../auth/current-user.decorator';
 import { sendExcelAttachment } from '../common/excel';
+import { SettingsService } from '../settings/settings.service';
 
 export class CreateAbsenceTypeDto {
   @ApiPropertyOptional() @IsOptional() @IsString() code?: string;
@@ -248,7 +252,32 @@ export class UpdateDocumentDto {
 @ApiSecurity('tenant')
 @Controller('hr')
 export class HrController {
-  constructor(private readonly hr: HrService) {}
+  constructor(
+    private readonly hr: HrService,
+    private readonly settings: SettingsService,
+  ) {}
+
+  private async requireDocumentsPage(tenantId: string | null, user: AuthUser) {
+    const tid = this.hr.requireTenant(tenantId);
+    let access;
+    try {
+      access = await this.settings.getMyAccess(tid, user);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Не удалось проверить права доступа. Повторите позже.',
+      );
+    }
+    if (!hrDocumentsPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Кадровые документы»');
+    }
+    return tid;
+  }
+
+  private requireDocumentsMutate(user: AuthUser) {
+    if (!canMutateHrDocuments(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения кадровых документов');
+    }
+  }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee)
   @Get('absence-types')
@@ -691,8 +720,9 @@ export class HrController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('documents')
-  listDocuments(
+  async listDocuments(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('q') q?: string,
     @Query('type') type?: DocumentType,
     @Query('status') status?: string,
@@ -702,7 +732,8 @@ export class HrController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
-    return this.hr.listDocuments(this.hr.requireTenant(t), {
+    const tid = await this.requireDocumentsPage(t, user);
+    return this.hr.listDocuments(tid, {
       q,
       type,
       status,
@@ -718,6 +749,7 @@ export class HrController {
   @Get('documents/export.xlsx')
   async exportDocuments(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Res({ passthrough: true }) res: Response,
     @Query('q') q?: string,
     @Query('type') type?: DocumentType,
@@ -726,29 +758,49 @@ export class HrController {
     @Query('from') from?: string,
     @Query('to') to?: string,
   ) {
-    const { buffer, filename } = await this.hr.exportDocumentsXlsx(
-      this.hr.requireTenant(t),
-      { q, type, status, employeeId, from, to },
-    );
+    const tid = await this.requireDocumentsPage(t, user);
+    const { buffer, filename } = await this.hr.exportDocumentsXlsx(tid, {
+      q,
+      type,
+      status,
+      employeeId,
+      from,
+      to,
+    });
     sendExcelAttachment(res, buffer, filename);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('documents/:id')
-  getDocument(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.hr.getDocument(this.hr.requireTenant(t), id);
+  async getDocument(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requireDocumentsPage(t, user);
+    return this.hr.getDocument(tid, id);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('documents/:id/history')
-  documentHistory(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.hr.documentHistory(this.hr.requireTenant(t), id);
+  async documentHistory(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requireDocumentsPage(t, user);
+    return this.hr.documentHistory(tid, id);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('documents/:id/files')
-  listDocumentFiles(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.hr.listDocumentFiles(this.hr.requireTenant(t), id);
+  async listDocumentFiles(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requireDocumentsPage(t, user);
+    return this.hr.listDocumentFiles(tid, id);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
@@ -759,89 +811,78 @@ export class HrController {
       limits: { fileSize: 12 * 1024 * 1024 },
     }),
   )
-  addDocumentFile(
+  async addDocumentFile(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @UploadedFile() file: Express.Multer.File,
   ) {
-    return this.hr.addDocumentFile(
-      this.hr.requireTenant(t),
-      id,
-      file,
-      user?.userId,
-      user?.email,
-    );
+    const tid = await this.requireDocumentsPage(t, user);
+    this.requireDocumentsMutate(user);
+    return this.hr.addDocumentFile(tid, id, file, user?.userId, user?.email);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('documents/:id/files/:fileId')
-  getDocumentFile(
+  async getDocumentFile(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Param('fileId') fileId: string,
   ) {
-    return this.hr.getDocumentFileUrl(this.hr.requireTenant(t), id, fileId);
+    const tid = await this.requireDocumentsPage(t, user);
+    return this.hr.getDocumentFileUrl(tid, id, fileId);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Delete('documents/:id/files/:fileId')
-  deleteDocumentFile(
+  async deleteDocumentFile(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Param('fileId') fileId: string,
   ) {
-    return this.hr.deleteDocumentFile(
-      this.hr.requireTenant(t),
-      id,
-      fileId,
-      user?.userId,
-      user?.email,
-    );
+    const tid = await this.requireDocumentsPage(t, user);
+    this.requireDocumentsMutate(user);
+    return this.hr.deleteDocumentFile(tid, id, fileId, user?.userId, user?.email);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('documents')
-  createDocument(
+  async createDocument(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateDocumentDto,
   ) {
-    return this.hr.createDocument(
-      this.hr.requireTenant(t),
-      dto,
-      user?.userId,
-      user?.email,
-    );
+    const tid = await this.requireDocumentsPage(t, user);
+    this.requireDocumentsMutate(user);
+    return this.hr.createDocument(tid, dto, user?.userId, user?.email);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Patch('documents/:id')
-  updateDocument(
+  async updateDocument(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: UpdateDocumentDto,
   ) {
-    return this.hr.updateDocument(
-      this.hr.requireTenant(t),
-      id,
-      dto,
-      user?.userId,
-      user?.email,
-    );
+    const tid = await this.requireDocumentsPage(t, user);
+    this.requireDocumentsMutate(user);
+    return this.hr.updateDocument(tid, id, dto, user?.userId, user?.email);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('documents/:id/post')
-  postDocument(
+  async postDocument(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
+    const tid = await this.requireDocumentsPage(t, user);
+    this.requireDocumentsMutate(user);
     return this.hr.postDocument(
-      this.hr.requireTenant(t),
+      tid,
       id,
       user?.email ?? user?.userId,
       user?.userId,
@@ -850,28 +891,27 @@ export class HrController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('documents/:id/unpost')
-  unpostDocument(
+  async unpostDocument(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.hr.unpostDocument(
-      this.hr.requireTenant(t),
-      id,
-      user?.userId,
-      user?.email,
-    );
+    const tid = await this.requireDocumentsPage(t, user);
+    this.requireDocumentsMutate(user);
+    return this.hr.unpostDocument(tid, id, user?.userId, user?.email);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('documents/:id/cancel')
-  cancelDocument(
+  async cancelDocument(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
+    const tid = await this.requireDocumentsPage(t, user);
+    this.requireDocumentsMutate(user);
     return this.hr.cancelDocument(
-      this.hr.requireTenant(t),
+      tid,
       id,
       user?.email ?? user?.userId,
       user?.userId,

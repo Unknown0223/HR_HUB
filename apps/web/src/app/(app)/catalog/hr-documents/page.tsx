@@ -12,11 +12,12 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch, PageResult } from '@/lib/api';
+import { apiFetch, getSession, PageResult } from '@/lib/api';
 import type { ColumnDef } from '@/lib/catalog-columns';
 import { downloadCsv } from '@/lib/csv';
 import { confirm } from '@/lib/dialogs';
 import { downloadXlsxViaApi } from '@/lib/excel';
+import { canMutateHrDocuments } from '@/lib/role-access';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import styles from './page.module.css';
 import shared from '../../../page-shared.module.css';
@@ -121,6 +122,7 @@ function HrDocumentsPageInner() {
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const prefs = useTablePrefs(hrDocPrefsCfg);
+  const canWrite = canMutateHrDocuments(getSession()?.user?.role);
   const q = filters.q;
   const type = filters.type || searchParams.get('type') || '';
   const status = filters.status;
@@ -158,7 +160,7 @@ function HrDocumentsPageInner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : hrDocPrefsCfg.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
 
   const query = useMemo(() => {
     const p = new URLSearchParams();
@@ -265,11 +267,11 @@ function HrDocumentsPageInner() {
   }, [searchParams, router]);
 
   useEffect(() => {
-    if (searchParams.get('action') === 'create') {
+    if (canWrite && searchParams.get('action') === 'create') {
       setCreateType(searchParams.get('type') || 'hire');
       setPanel('create');
     }
-  }, [searchParams]);
+  }, [searchParams, canWrite]);
 
   useEffect(() => {
     apiFetch<{
@@ -535,25 +537,27 @@ function HrDocumentsPageInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <div className={styles.createWrap} ref={menuRef}>
-            <button
-              type="button"
-              className={styles.createBtn}
-              onClick={() => setMenuOpen((v) => !v)}
-            >
-              <i className="fas fa-plus" aria-hidden />
-              Создать
-            </button>
-            {menuOpen ? (
-              <div className={styles.createMenu}>
-                {DOC_TYPES.map((t) => (
-                  <button key={t.value} type="button" onClick={() => openCreate(t.value)}>
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </div>
+          {canWrite ? (
+            <div className={styles.createWrap} ref={menuRef}>
+              <button
+                type="button"
+                className={styles.createBtn}
+                onClick={() => setMenuOpen((v) => !v)}
+              >
+                <i className="fas fa-plus" aria-hidden />
+                Создать
+              </button>
+              {menuOpen ? (
+                <div className={styles.createMenu}>
+                  {DOC_TYPES.map((t) => (
+                    <button key={t.value} type="button" onClick={() => openCreate(t.value)}>
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           <FilterPanel
             inline
             open={filtersOpen}
@@ -620,7 +624,7 @@ function HrDocumentsPageInner() {
 
       {error && panel === 'none' ? <p className={styles.error}>{error}</p> : null}
 
-      {checkedIds.length > 0 ? (
+      {canWrite && checkedIds.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{checkedIds.length}</strong>
@@ -664,7 +668,7 @@ function HrDocumentsPageInner() {
       ) : null}
 
       <FormModal
-        open={panel === 'create'}
+        open={canWrite && panel === 'create'}
         title={`Создать: ${typeLabel(createType)}`}
         onClose={() => setPanel('none')}
         width="lg"
@@ -848,17 +852,19 @@ function HrDocumentsPageInner() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th className={styles.checkCol}>
-                  <input
-                    type="checkbox"
-                    checked={allPageChecked}
-                    ref={(el) => {
-                      if (el) el.indeterminate = somePageChecked;
-                    }}
-                    onChange={(e) => toggleAllPage(e.target.checked)}
-                    aria-label="Выбрать все"
-                  />
-                </th>
+                {canWrite ? (
+                  <th className={styles.checkCol}>
+                    <input
+                      type="checkbox"
+                      checked={allPageChecked}
+                      ref={(el) => {
+                        if (el) el.indeterminate = somePageChecked;
+                      }}
+                      onChange={(e) => toggleAllPage(e.target.checked)}
+                      aria-label="Выбрать все"
+                    />
+                  </th>
+                ) : null}
                 {visibleCols.map((key) => (
                   <th key={key}>{prefs.labelOf(key)}</th>
                 ))}
@@ -875,7 +881,7 @@ function HrDocumentsPageInner() {
               {!loading && displayRows.length === 0 ? (
                 <tr>
                   <td colSpan={colCount} className={styles.empty}>
-                    Нет данных — нажмите «Создать»
+                    {canWrite ? 'Нет данных — нажмите «Создать»' : 'Нет данных'}
                   </td>
                 </tr>
               ) : null}
@@ -889,15 +895,17 @@ function HrDocumentsPageInner() {
                       onClick={() => setSelectedId(open ? null : row.id)}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td className={styles.checkCol}>
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleCheck(row.id)}
-                          onClick={(e) => e.stopPropagation()}
-                          aria-label={`Выбрать ${row.number || row.id}`}
-                        />
-                      </td>
+                      {canWrite ? (
+                        <td className={styles.checkCol}>
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleCheck(row.id)}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Выбрать ${row.number || row.id}`}
+                          />
+                        </td>
+                      ) : null}
                       {visibleCols.map((key) => {
                         if (key === 'employee') {
                           return (
@@ -930,13 +938,13 @@ function HrDocumentsPageInner() {
                               <i className="fas fa-eye" aria-hidden />
                               Просмотреть
                             </Link>
-                            {row.status === 'draft' ? (
+                            {canWrite && row.status === 'draft' ? (
                               <Link href={`${docViewHref(row)}?mode=edit`}>
                                 <i className="fas fa-pen" aria-hidden />
                                 Изменить
                               </Link>
                             ) : null}
-                            {row.status === 'draft' ? (
+                            {canWrite && row.status === 'draft' ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -946,7 +954,7 @@ function HrDocumentsPageInner() {
                                 Провести
                               </button>
                             ) : null}
-                            {row.status === 'posted' ? (
+                            {canWrite && row.status === 'posted' ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -956,7 +964,7 @@ function HrDocumentsPageInner() {
                                 Отменить проведение
                               </button>
                             ) : null}
-                            {row.status !== 'cancelled' ? (
+                            {canWrite && row.status !== 'cancelled' ? (
                               <button
                                 type="button"
                                 className={styles.danger}
