@@ -134,7 +134,16 @@
     "smoke:pages-25-tariff-groups": "node scripts/smoke-pages-25-tariff-groups.js",
     "smoke:pages-26-tariff-approvals": "node scripts/smoke-pages-26-tariff-approvals.js",
     "smoke:pages-27-career-paths": "node scripts/smoke-pages-27-career-paths.js",
-    "smoke:pages-org-deep": "node scripts/smoke-pages-org-deep-verify.js"
+    "smoke:pages-org-deep": "node scripts/smoke-pages-org-deep-verify.js",
+    "smoke:pages-28-attendance": "node scripts/smoke-pages-28-attendance.js",
+    "smoke:pages-29-marks": "node scripts/smoke-pages-29-marks.js",
+    "smoke:pages-30-problems": "node scripts/smoke-pages-30-problems.js",
+    "smoke:pages-31-latest": "node scripts/smoke-pages-31-latest.js",
+    "smoke:pages-32-correction": "node scripts/smoke-pages-32-correction.js",
+    "smoke:pages-33-locations": "node scripts/smoke-pages-33-locations.js",
+    "smoke:pages-34-location-tracking": "node scripts/smoke-pages-34-location-tracking.js",
+    "smoke:pages-35-gps-tracking": "node scripts/smoke-pages-35-gps-tracking.js",
+    "smoke:pages-attendance-deep": "node scripts/smoke-pages-attendance-deep-verify.js"
   },
   "engines": {
     "node": ">=20"

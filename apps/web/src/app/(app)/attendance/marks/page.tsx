@@ -13,9 +13,10 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch, type PageResult } from '@/lib/api';
+import { apiFetch, getSession, type PageResult } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
 import { mediaSrc } from '@/lib/media';
+import { canMutateMarks } from '@/lib/role-access';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import { fmtDateTimeTz, ymdToday } from '@/lib/tz';
 import { PhotoThumb, usePhotoLightbox } from '@/components/PhotoLightbox';
@@ -172,6 +173,7 @@ function MarksInner() {
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl(FILTER_KEYS);
   const prefs = useTablePrefs(marksListPrefs);
+  const canWrite = canMutateMarks(getSession()?.user?.role);
   const [rows, setRows] = useState<Mark[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -493,26 +495,28 @@ function MarksInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <div className={styles.dropdown}>
-            <button
-              type="button"
-              className={styles.createBtn}
-              onClick={() => setCreateOpen((v) => !v)}
-            >
-              <i className="fas fa-plus" aria-hidden />
-              Создать ▾
-            </button>
-            {createOpen ? (
-              <div className={styles.menu}>
-                <Link href="/attendance/marks/copy" onClick={() => setCreateOpen(false)}>
-                  Копирование отметок
-                </Link>
-                <Link href="/attendance/marks/import" onClick={() => setCreateOpen(false)}>
-                  Импорт
-                </Link>
-              </div>
-            ) : null}
-          </div>
+          {canWrite ? (
+            <div className={styles.dropdown}>
+              <button
+                type="button"
+                className={styles.createBtn}
+                onClick={() => setCreateOpen((v) => !v)}
+              >
+                <i className="fas fa-plus" aria-hidden />
+                Создать ▾
+              </button>
+              {createOpen ? (
+                <div className={styles.menu}>
+                  <Link href="/attendance/marks/copy" onClick={() => setCreateOpen(false)}>
+                    Копирование отметок
+                  </Link>
+                  <Link href="/attendance/marks/import" onClick={() => setCreateOpen(false)}>
+                    Импорт
+                  </Link>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           <FilterPanel
             inline
             urlSync
@@ -605,7 +609,7 @@ function MarksInner() {
       {info ? <p className={styles.info}>{info}</p> : null}
       {scopeLabel ? <p className={styles.scope}>{scopeLabel}</p> : null}
 
-      {checkedIds.length > 0 ? (
+      {canWrite && checkedIds.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{checkedIds.length}</strong>
@@ -875,46 +879,52 @@ function MarksInner() {
                               <i className="fas fa-eye" aria-hidden />
                               Просмотреть
                             </Link>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void runOne(
-                                  m.id,
-                                  m.isValid === false ? 'set_valid' : 'set_invalid',
-                                )
-                              }
-                            >
-                              <i
-                                className={
-                                  m.isValid === false ? 'fas fa-check' : 'fas fa-ban'
+                            {canWrite ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void runOne(
+                                    m.id,
+                                    m.isValid === false ? 'set_valid' : 'set_invalid',
+                                  )
                                 }
-                                aria-hidden
-                              />
-                              {m.isValid === false
-                                ? 'Сделать действ.'
-                                : 'Сделать недейств.'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setChecked({ [m.id]: true });
-                                setTypeOpen(true);
-                              }}
-                            >
-                              <i className="fas fa-exchange-alt" aria-hidden />
-                              Изменить тип
-                            </button>
-                            <button
-                              type="button"
-                              className={styles.danger}
-                              onClick={async () => {
-                                if (await confirmDialog('Удалить отметку?'))
-                                  void runOne(m.id, 'delete');
-                              }}
-                            >
-                              <i className="fas fa-trash" aria-hidden />
-                              Удалить
-                            </button>
+                              >
+                                <i
+                                  className={
+                                    m.isValid === false ? 'fas fa-check' : 'fas fa-ban'
+                                  }
+                                  aria-hidden
+                                />
+                                {m.isValid === false
+                                  ? 'Сделать действ.'
+                                  : 'Сделать недейств.'}
+                              </button>
+                            ) : null}
+                            {canWrite ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setChecked({ [m.id]: true });
+                                  setTypeOpen(true);
+                                }}
+                              >
+                                <i className="fas fa-exchange-alt" aria-hidden />
+                                Изменить тип
+                              </button>
+                            ) : null}
+                            {canWrite ? (
+                              <button
+                                type="button"
+                                className={styles.danger}
+                                onClick={async () => {
+                                  if (await confirmDialog('Удалить отметку?'))
+                                    void runOne(m.id, 'delete');
+                                }}
+                              >
+                                <i className="fas fa-trash" aria-hidden />
+                                Удалить
+                              </button>
+                            ) : null}
                           </div>
                         </td>
                       </tr>

@@ -14,7 +14,8 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { PageSubnav } from '@/components/PageSubnav';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateCorrection } from '@/lib/role-access';
 import { ymdToday } from '@/lib/tz';
 import shared from '../../../page-shared.module.css';
 import styles from './page.module.css';
@@ -467,6 +468,7 @@ const GridRow = memo(function GridRow({
 });
 
 function CorrectionPageInner() {
+  const canWrite = canMutateCorrection(getSession()?.user?.role);
   const [draft, setDraft] = useState<DraftFilters>(EMPTY_DRAFT);
   const [applied, setApplied] = useState<DraftFilters | null>(null);
   const [divisions, setDivisions] = useState<DivOpt[]>([]);
@@ -485,7 +487,7 @@ function CorrectionPageInner() {
   const [bulkNote, setBulkNote] = useState('');
   const [editor, setEditor] = useState<CellEditor | null>(null);
 
-  const bulkActive = editDays.length > 0;
+  const bulkActive = canWrite && editDays.length > 0;
   const canApply = filtersReady(draft);
   const today = ymdToday();
 
@@ -705,6 +707,7 @@ function CorrectionPageInner() {
 
   const onCellClick = useCallback(
     (employeeId: string, cell: CorrectionCell, name: string) => {
+      if (!canWrite) return;
       const cur = effectiveStatus(employeeId, cell, pending);
       const key = cellKey(employeeId, cell.date);
       setEditor({
@@ -715,11 +718,12 @@ function CorrectionPageInner() {
         note: pending[key]?.note || cell.reason || '',
       });
     },
-    [pending],
+    [pending, canWrite],
   );
 
   const onQuick = useCallback(
     (employeeId: string, cell: CorrectionCell, status: CorrectionStatus) => {
+      if (!canWrite) return;
       const mins = status === 'late' ? Math.max(1, Number(lateMinutes) || 15) : 0;
       const key = cellKey(employeeId, cell.date);
       setPending((p) => {
@@ -732,7 +736,7 @@ function CorrectionPageInner() {
         return next;
       });
     },
-    [lateMinutes],
+    [lateMinutes, canWrite],
   );
 
   const applyEditor = async () => {
@@ -775,6 +779,7 @@ function CorrectionPageInner() {
   };
 
   const bulkApply = (status: CorrectionStatus) => {
+    if (!canWrite) return;
     if (editDays.length === 0) {
       setToast('Сначала выберите дни (шапка или «Дни»)');
       return;
@@ -1088,22 +1093,28 @@ function CorrectionPageInner() {
               </span>
             </div>
             <div className={styles.toolbarRight}>
-              <button
-                type="button"
-                className={styles.cancelBtn}
-                disabled={!pendingCount || saving}
-                onClick={discard}
-              >
-                Отменить
-              </button>
-              <button
-                type="button"
-                className={styles.saveBtn}
-                disabled={!pendingCount || saving}
-                onClick={() => void save()}
-              >
-                {saving ? 'Сохранение…' : 'Сохранить'}
-              </button>
+              {canWrite ? (
+                <>
+                  <button
+                    type="button"
+                    className={styles.cancelBtn}
+                    disabled={!pendingCount || saving}
+                    onClick={discard}
+                  >
+                    Отменить
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.saveBtn}
+                    disabled={!pendingCount || saving}
+                    onClick={() => void save()}
+                  >
+                    {saving ? 'Сохранение…' : 'Сохранить'}
+                  </button>
+                </>
+              ) : (
+                <span className={styles.muted}>Только просмотр</span>
+              )}
             </div>
           </div>
 
@@ -1331,9 +1342,16 @@ function CorrectionPageInner() {
               <button type="button" className={styles.cancelBtn} onClick={() => setEditor(null)}>
                 Отмена
               </button>
-              <button type="button" className={styles.saveBtn} disabled={saving} onClick={() => void applyEditor()}>
-                {saving ? 'Сохранение…' : 'Сохранить'}
-              </button>
+              {canWrite ? (
+                <button
+                  type="button"
+                  className={styles.saveBtn}
+                  disabled={saving}
+                  onClick={() => void applyEditor()}
+                >
+                  {saving ? 'Сохранение…' : 'Сохранить'}
+                </button>
+              ) : null}
             </div>
           </div>
         </div>

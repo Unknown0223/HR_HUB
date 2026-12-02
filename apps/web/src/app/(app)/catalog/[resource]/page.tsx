@@ -15,6 +15,7 @@ import {
   canMutateDivisions,
   canMutateGradeHistory,
   canMutateGrades,
+  canMutateLocations,
   canMutatePositions,
   canMutateRelatives,
   canMutateTariffApprovals,
@@ -567,7 +568,9 @@ export default function CatalogResourcePage() {
                   ? canMutateTariffApprovals(role)
                   : resource === 'career-paths' || resource === 'career-steps'
                     ? canMutateCareerPaths(role)
-                    : true;
+                    : resource === 'location-types'
+                      ? canMutateLocations(role)
+                      : true;
   const urlType = searchParams?.get('type') || typeFromFilter;
   const legacy = LEGACY_ROUTES[resource];
   const canExportExcel = !['persons', 'hr-documents'].includes(resource);

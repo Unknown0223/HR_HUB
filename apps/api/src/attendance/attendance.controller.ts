@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   Param,
@@ -10,6 +11,7 @@ import {
   Query,
   Req,
   Res,
+  ServiceUnavailableException,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -64,6 +66,24 @@ import { CurrentTenant } from '../tenant/current-tenant.decorator';
 import { SkipTenant } from '../tenant/decorators';
 import { PunchIngestGuard } from './punch-ingest.guard';
 import { PunchRateLimitGuard } from './punch-rate-limit.guard';
+import { SettingsService } from '../settings/settings.service';
+import {
+  attendancePageAllowed,
+  canMutateAttendance,
+  canMutateCorrection,
+  canMutateLocations,
+  canMutateMarks,
+  canMutateProblems,
+  correctionPageAllowed,
+  gpsTrackingPageAllowed,
+  latestPageAllowed,
+  locationTrackingPageAllowed,
+  locationsPageAllowed,
+  marksPageAllowed,
+  marksReadAllowed,
+  problemsPageAllowed,
+  type MyAccess,
+} from './attendance-access';
 
 @ApiTags('attendance')
 @Controller('attendance')
@@ -71,7 +91,34 @@ export class AttendanceController {
   constructor(
     private readonly attendance: AttendanceService,
     private readonly adminAudit: AdminAuditService,
+    private readonly settings: SettingsService,
   ) {}
+
+  private async getAccess(tenantId: string, user: AuthUser): Promise<MyAccess> {
+    try {
+      return await this.settings.getMyAccess(tenantId, user);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Не удалось проверить права доступа. Повторите позже.',
+      );
+    }
+  }
+
+  private async requireAccess(
+    tenantId: string | null,
+    user: AuthUser,
+    allowed: (access: MyAccess) => boolean,
+    deny: string,
+  ): Promise<string> {
+    const tid = this.attendance.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!allowed(access)) throw new ForbiddenException(deny);
+    return tid;
+  }
+
+  private requireMutate(ok: boolean, deny: string) {
+    if (!ok) throw new ForbiddenException(deny);
+  }
 
   // --- Locations ---
   @ApiBearerAuth()
@@ -79,69 +126,94 @@ export class AttendanceController {
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('locations')
   @ApiQuery({ name: 'filter', required: false, description: 'active | inactive' })
-  listLocations(
+  async listLocations(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('filter') filter?: string,
   ) {
-    return this.attendance.listLocations(
-      this.attendance.requireTenant(tenantId),
-      filter,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      locationsPageAllowed,
+      'Нет доступа к разделу «Локации»',
     );
+    return this.attendance.listLocations(tid, filter);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('locations')
-  createLocation(
+  async createLocation(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: CreateLocationDto,
   ) {
-    return this.attendance.createLocation(
-      this.attendance.requireTenant(tenantId),
-      dto,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      locationsPageAllowed,
+      'Нет доступа к разделу «Локации»',
     );
+    this.requireMutate(canMutateLocations(user.role), 'Недостаточно прав для изменения локаций');
+    return this.attendance.createLocation(tid, dto);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('locations/:id')
-  getLocation(
+  async getLocation(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.attendance.getLocation(this.attendance.requireTenant(tenantId), id);
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      locationsPageAllowed,
+      'Нет доступа к разделу «Локации»',
+    );
+    return this.attendance.getLocation(tid, id);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Patch('locations/:id')
-  updateLocation(
+  async updateLocation(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: UpdateLocationDto,
   ) {
-    return this.attendance.updateLocation(
-      this.attendance.requireTenant(tenantId),
-      id,
-      dto,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      locationsPageAllowed,
+      'Нет доступа к разделу «Локации»',
     );
+    this.requireMutate(canMutateLocations(user.role), 'Недостаточно прав для изменения локаций');
+    return this.attendance.updateLocation(tid, id, dto);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Delete('locations/:id')
-  deleteLocation(
+  async deleteLocation(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.attendance.deleteLocation(
-      this.attendance.requireTenant(tenantId),
-      id,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      locationsPageAllowed,
+      'Нет доступа к разделу «Локации»',
     );
+    this.requireMutate(canMutateLocations(user.role), 'Недостаточно прав для изменения локаций');
+    return this.attendance.deleteLocation(tid, id);
   }
 
   // --- Devices ---
@@ -947,8 +1019,9 @@ export class AttendanceController {
   @ApiQuery({ name: 'q', required: false })
   @ApiQuery({ name: 'page', required: false })
   @ApiQuery({ name: 'limit', required: false })
-  listMarks(
+  async listMarks(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('from') from?: string,
     @Query('to') to?: string,
     @Query('employeeId') employeeId?: string,
@@ -959,7 +1032,13 @@ export class AttendanceController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
-    return this.attendance.listMarks(this.attendance.requireTenant(tenantId), {
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      marksReadAllowed,
+      'Нет доступа к разделу «Отметки»',
+    );
+    return this.attendance.listMarks(tid, {
       from,
       to,
       employeeId,
@@ -977,67 +1056,96 @@ export class AttendanceController {
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('marks/latest')
   @ApiQuery({ name: 'limit', required: false })
-  listLatestMarks(
+  async listLatestMarks(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('limit') limit?: string,
   ) {
-    return this.attendance.listLatestMarks(
-      this.attendance.requireTenant(tenantId),
-      limit ? Number(limit) : 12,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      latestPageAllowed,
+      'Нет доступа к разделу «Последние отметки»',
     );
+    return this.attendance.listLatestMarks(tid, limit ? Number(limit) : 12);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('marks/import/template.xlsx')
   async marksImportTemplate(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Res() res: Response,
   ) {
-    this.attendance.requireTenant(tenantId);
+    await this.requireAccess(
+      tenantId,
+      user,
+      marksPageAllowed,
+      'Нет доступа к разделу «Отметки»',
+    );
+    this.requireMutate(canMutateMarks(user.role), 'Недостаточно прав для изменения отметок');
     const { buffer, filename } = await this.attendance.marksImportTemplate();
     sendExcelAttachment(res, buffer, filename);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('marks/import')
   @ApiBody({ type: ImportRowsDto })
-  importMarks(
+  async importMarks(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() body: ImportRowsDto,
   ) {
-    return this.attendance.importMarks(
-      this.attendance.requireTenant(tenantId),
-      body.rows ?? [],
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      marksPageAllowed,
+      'Нет доступа к разделу «Отметки»',
     );
+    this.requireMutate(canMutateMarks(user.role), 'Недостаточно прав для изменения отметок');
+    return this.attendance.importMarks(tid, body.rows ?? []);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('marks')
-  createMark(
+  async createMark(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: CreateManualMarkDto,
   ) {
-    return this.attendance.createManualMark(
-      this.attendance.requireTenant(tenantId),
-      dto,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      marksPageAllowed,
+      'Нет доступа к разделу «Отметки»',
     );
+    this.requireMutate(canMutateMarks(user.role), 'Недостаточно прав для изменения отметок');
+    return this.attendance.createManualMark(tid, dto);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('marks/bulk')
-  bulkMarks(
+  async bulkMarks(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: BulkMarksDto,
   ) {
-    return this.attendance.bulkMarks(this.attendance.requireTenant(tenantId), dto);
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      marksPageAllowed,
+      'Нет доступа к разделу «Отметки»',
+    );
+    this.requireMutate(canMutateMarks(user.role), 'Недостаточно прав для изменения отметок');
+    return this.attendance.bulkMarks(tid, dto);
   }
 
   @ApiBearerAuth()
@@ -1051,8 +1159,9 @@ export class AttendanceController {
   @ApiQuery({ name: 'locationIds', required: false })
   @ApiQuery({ name: 'q', required: false })
   @ApiQuery({ name: 'limit', required: false })
-  correctionMatrix(
+  async correctionMatrix(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('month') month: string,
     @Query('divisionIds') divisionIds?: string,
     @Query('positionIds') positionIds?: string,
@@ -1061,104 +1170,159 @@ export class AttendanceController {
     @Query('q') q?: string,
     @Query('limit') limit?: string,
   ) {
-    return this.attendance.correctionMatrix(
-      this.attendance.requireTenant(tenantId),
-      { month, divisionIds, positionIds, scheduleIds, locationIds, q, limit },
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      correctionPageAllowed,
+      'Нет доступа к разделу «Корректировка табеля»',
     );
+    return this.attendance.correctionMatrix(tid, {
+      month,
+      divisionIds,
+      positionIds,
+      scheduleIds,
+      locationIds,
+      q,
+      limit,
+    });
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('correction-matrix/batch')
-  correctionMatrixBatch(
+  async correctionMatrixBatch(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: CorrectionMatrixBatchDto,
   ) {
-    return this.attendance.applyCorrectionMatrixBatch(
-      this.attendance.requireTenant(tenantId),
-      dto,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      correctionPageAllowed,
+      'Нет доступа к разделу «Корректировка табеля»',
     );
+    this.requireMutate(
+      canMutateCorrection(user.role),
+      'Недостаточно прав для корректировки табеля',
+    );
+    return this.attendance.applyCorrectionMatrixBatch(tid, dto);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin)
   @Post('marks/repair-device-times')
-  repairMarksDeviceTimes(
+  async repairMarksDeviceTimes(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() body?: { limit?: number; recalcDays?: number },
   ) {
-    return this.attendance.repairMarksToDeviceTime(
-      this.attendance.requireTenant(tenantId),
-      { limit: body?.limit, recalcDays: body?.recalcDays },
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      marksPageAllowed,
+      'Нет доступа к разделу «Отметки»',
     );
+    return this.attendance.repairMarksToDeviceTime(tid, {
+      limit: body?.limit,
+      recalcDays: body?.recalcDays,
+    });
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('marks/copy/preview')
-  copyMarksPreview(
+  async copyMarksPreview(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: CopyMarksPreviewDto,
   ) {
-    return this.attendance.copyMarksPreview(
-      this.attendance.requireTenant(tenantId),
-      dto,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      marksPageAllowed,
+      'Нет доступа к разделу «Отметки»',
     );
+    this.requireMutate(canMutateMarks(user.role), 'Недостаточно прав для изменения отметок');
+    return this.attendance.copyMarksPreview(tid, dto);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('marks/copy')
-  copyMarks(
+  async copyMarks(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: CopyMarksDto,
   ) {
-    return this.attendance.copyMarks(this.attendance.requireTenant(tenantId), dto);
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      marksPageAllowed,
+      'Нет доступа к разделу «Отметки»',
+    );
+    this.requireMutate(canMutateMarks(user.role), 'Недостаточно прав для изменения отметок');
+    return this.attendance.copyMarks(tid, dto);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('marks/:id')
-  getMark(
+  async getMark(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.attendance.getMark(this.attendance.requireTenant(tenantId), id);
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      marksReadAllowed,
+      'Нет доступа к разделу «Отметки»',
+    );
+    return this.attendance.getMark(tid, id);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Patch('marks/:id')
-  updateMark(
+  async updateMark(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: UpdateMarkDto,
   ) {
-    return this.attendance.updateMark(
-      this.attendance.requireTenant(tenantId),
-      id,
-      dto,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      marksPageAllowed,
+      'Нет доступа к разделу «Отметки»',
     );
+    this.requireMutate(canMutateMarks(user.role), 'Недостаточно прав для изменения отметок');
+    return this.attendance.updateMark(tid, id, dto);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Delete('marks/:id')
-  deleteMark(
+  async deleteMark(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.attendance.deleteMark(
-      this.attendance.requireTenant(tenantId),
-      id,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      marksPageAllowed,
+      'Нет доступа к разделу «Отметки»',
     );
+    this.requireMutate(canMutateMarks(user.role), 'Недостаточно прав для изменения отметок');
+    return this.attendance.deleteMark(tid, id);
   }
 
   @ApiBearerAuth()
@@ -1169,14 +1333,21 @@ export class AttendanceController {
   @ApiQuery({ name: 'to', required: false })
   @ApiQuery({ name: 'employeeId', required: false })
   @ApiQuery({ name: 'divisionId', required: false })
-  locationTracking(
+  async locationTracking(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('from') from?: string,
     @Query('to') to?: string,
     @Query('employeeId') employeeId?: string,
     @Query('divisionId') divisionId?: string,
   ) {
-    return this.attendance.locationTracking(this.attendance.requireTenant(tenantId), {
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      locationTrackingPageAllowed,
+      'Нет доступа к разделу «Отслеживание местоположения»',
+    );
+    return this.attendance.locationTracking(tid, {
       from,
       to,
       employeeId,
@@ -1189,13 +1360,18 @@ export class AttendanceController {
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('gps-tracking')
   @ApiQuery({ name: 'q', required: false })
-  gpsTrackingBoard(
+  async gpsTrackingBoard(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('q') q?: string,
   ) {
-    return this.attendance.gpsTrackingBoard(this.attendance.requireTenant(tenantId), {
-      q,
-    });
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      gpsTrackingPageAllowed,
+      'Нет доступа к разделу «GPS отслеживание»',
+    );
+    return this.attendance.gpsTrackingBoard(tid, { q });
   }
 
   @ApiBearerAuth()
@@ -1203,16 +1379,19 @@ export class AttendanceController {
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('gps-tracking/:employeeId')
   @ApiQuery({ name: 'date', required: false })
-  gpsTrackingDetail(
+  async gpsTrackingDetail(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('employeeId') employeeId: string,
     @Query('date') date?: string,
   ) {
-    return this.attendance.gpsTrackingDetail(
-      this.attendance.requireTenant(tenantId),
-      employeeId,
-      date,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      gpsTrackingPageAllowed,
+      'Нет доступа к разделу «GPS отслеживание»',
     );
+    return this.attendance.gpsTrackingDetail(tid, employeeId, date);
   }
 
   @ApiBearerAuth()
@@ -1222,49 +1401,80 @@ export class AttendanceController {
   @ApiQuery({ name: 'date', required: false })
   @ApiQuery({ name: 'page', required: false })
   @ApiQuery({ name: 'limit', required: false })
-  listDays(
+  async listDays(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('date') date?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
-    return this.attendance.listDays(this.attendance.requireTenant(tenantId), {
-      date,
-      page,
-      limit,
-    });
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      attendancePageAllowed,
+      'Нет доступа к разделу «Журнал посещаемости»',
+    );
+    return this.attendance.listDays(tid, { date, page, limit });
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('problems')
-  listProblems(@CurrentTenant() tenantId: string | null) {
-    return this.attendance.listProblems(this.attendance.requireTenant(tenantId));
+  async listProblems(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      problemsPageAllowed,
+      'Нет доступа к разделу «Проблемные отметки»',
+    );
+    return this.attendance.listProblems(tid);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Patch('problems/:id/resolve')
-  resolveProblem(
+  async resolveProblem(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.attendance.resolveProblem(
-      this.attendance.requireTenant(tenantId),
-      id,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      problemsPageAllowed,
+      'Нет доступа к разделу «Проблемные отметки»',
     );
+    this.requireMutate(
+      canMutateProblems(user.role),
+      'Недостаточно прав для разрешения проблемных отметок',
+    );
+    return this.attendance.resolveProblem(tid, id);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('days/mark-absents')
-  markAbsents(@CurrentTenant() tenantId: string | null) {
-    return this.attendance.markAbsentsForToday(
-      this.attendance.requireTenant(tenantId),
+  async markAbsents(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      attendancePageAllowed,
+      'Нет доступа к разделу «Журнал посещаемости»',
     );
+    this.requireMutate(
+      canMutateAttendance(user.role),
+      'Недостаточно прав для изменения журнала посещаемости',
+    );
+    return this.attendance.markAbsentsForToday(tid);
   }
 
   /**

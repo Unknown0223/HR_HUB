@@ -8,6 +8,7 @@ import { PageSubnav } from '@/components/PageSubnav';
 import { StatusBadge } from '@/components/StatusBadge';
 import { apiFetch, getSession, PageResult } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
+import { canMutateAttendance, canMutateLocations } from '@/lib/role-access';
 import { fmtDateTimeTz, fmtHm } from '@/lib/tz';
 import { useUrlParam } from '@/lib/use-url-state';
 import styles from '../../page-shared.module.css';
@@ -120,6 +121,9 @@ function rowInDateRange(
 
 export default function AttendancePage() {
   const router = useRouter();
+  const role = getSession()?.user?.role;
+  const canWrite = canMutateAttendance(role);
+  const canWriteLocations = canMutateLocations(role);
   const [tab, setTab] = useUrlParam('tab', 'marks', TABS);
   const [reqType, setReqType] = useUrlParam('type', '');
   const [reqScope, setReqScope] = useUrlParam('scope', 'all');
@@ -578,9 +582,11 @@ export default function AttendancePage() {
               Экспорт CSV
             </button>
           ) : null}
-          <button type="button" className={styles.btnSecondary} onClick={markAbsents}>
-            Отметить отсутствующих
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.btnSecondary} onClick={markAbsents}>
+              Отметить отсутствующих
+            </button>
+          ) : null}
         </div>
       </header>
 
@@ -755,7 +761,7 @@ export default function AttendancePage() {
         </div>
       ) : null}
 
-      {tab === 'locations' ? (
+      {tab === 'locations' && canWriteLocations ? (
         <div
           className={styles.panel}
           style={{

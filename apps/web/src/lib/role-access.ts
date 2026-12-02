@@ -167,6 +167,31 @@ export function canMutateCareerPaths(role?: string | null) {
   return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
 }
 
+/** Журнал посещаемости (mark-absents и т.п.) — HR/admins; managers read-only. */
+export function canMutateAttendance(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Отметки create/edit/import/copy/bulk — HR/admins; managers read-only. */
+export function canMutateMarks(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Проблемные отметки resolve — HR/admins; managers read-only. */
+export function canMutateProblems(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Корректировка табеля batch — HR/admins; managers read-only. */
+export function canMutateCorrection(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Локации / типы локаций — HR/admins; managers read-only. */
+export function canMutateLocations(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
 /** Bitrix webhook test/sync — portal credential, admins only. */
 export function canOperateTenureBitrix(role?: string | null) {
   return role === 'platform_admin' || role === 'tenant_admin';

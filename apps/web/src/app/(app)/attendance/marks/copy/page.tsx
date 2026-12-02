@@ -14,8 +14,10 @@ import {
   monthStartYmd,
   type YmdRange,
 } from '@/components/RangeCalendar';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { canMutateMarks } from '@/lib/role-access';
+import { useRouter } from 'next/navigation';
 import styles from './copy.module.css';
 
 type Emp = {
@@ -55,9 +57,15 @@ function initials(name: string) {
 }
 
 function CopyInner() {
+  const router = useRouter();
+  const canWrite = canMutateMarks(getSession()?.user?.role);
   const { lang } = useI18n();
   const L = (ru: string, uz: string) => (lang === 'uz' ? uz : ru);
   const today = useMemo(() => localTodayYmd(), []);
+
+  useEffect(() => {
+    if (!canWrite) router.replace('/attendance/marks');
+  }, [canWrite, router]);
 
   const [from, setFrom] = useState(() => addDaysYmd(today, -1));
   const [to, setTo] = useState(() => addDaysYmd(today, -1));

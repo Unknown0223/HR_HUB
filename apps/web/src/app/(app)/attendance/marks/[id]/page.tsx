@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
 import { mediaSrc } from '@/lib/media';
+import { canMutateMarks } from '@/lib/role-access';
 import { PhotoThumb, usePhotoLightbox } from '@/components/PhotoLightbox';
 import styles from './page.module.css';
 
@@ -90,6 +91,7 @@ function fmtDt(iso?: string | null) {
 function MarkDetailInner() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const canWrite = canMutateMarks(getSession()?.user?.role);
   const [tab, setTab] = useState<'main' | 'history'>('main');
   const [mark, setMark] = useState<Mark | null>(null);
   const [error, setError] = useState('');
@@ -167,14 +169,16 @@ function MarkDetailInner() {
       <div className={styles.topBar}>
         <h1>Отметка (просмотр)</h1>
         <div className={styles.actions}>
-          <button
-            type="button"
-            className={styles.btnDanger}
-            disabled={busy}
-            onClick={() => void toggleValid()}
-          >
-            {mark.isValid === false ? 'Сделать действ.' : 'Сделать недейств.'}
-          </button>
+          {canWrite ? (
+            <button
+              type="button"
+              className={styles.btnDanger}
+              disabled={busy}
+              onClick={() => void toggleValid()}
+            >
+              {mark.isValid === false ? 'Сделать действ.' : 'Сделать недейств.'}
+            </button>
+          ) : null}
           <button
             type="button"
             className={styles.btnGhost}

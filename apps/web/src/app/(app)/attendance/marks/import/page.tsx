@@ -1,9 +1,10 @@
 'use client';
 
-import { Suspense, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { apiDownload, apiFetch } from '@/lib/api';
+import { apiDownload, apiFetch, getSession } from '@/lib/api';
 import { mediaSrc } from '@/lib/media';
+import { canMutateMarks } from '@/lib/role-access';
 import { PhotoThumb, usePhotoLightbox } from '@/components/PhotoLightbox';
 import { mapMatrixToObjects, parseXlsxFile } from '@/lib/parse-xlsx';
 import styles from './page.module.css';
@@ -37,8 +38,13 @@ const DEFAULT_MAP = {
 
 function ImportInner() {
   const router = useRouter();
+  const canWrite = canMutateMarks(getSession()?.user?.role);
   const inputRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<'import' | 'settings'>('import');
+
+  useEffect(() => {
+    if (!canWrite) router.replace('/attendance/marks');
+  }, [canWrite, router]);
   const [file, setFile] = useState<File | null>(null);
   const [startRow, setStartRow] = useState(2);
   const [columnMap, setColumnMap] = useState({ ...DEFAULT_MAP });

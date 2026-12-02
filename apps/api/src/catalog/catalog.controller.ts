@@ -102,6 +102,11 @@ import {
   isPositionsStaffRole,
   positionsPageAllowed,
 } from '../organization/positions-access';
+import {
+  canMutateLocations,
+  isAttendanceStaffRole,
+  locationsPageAllowed,
+} from '../attendance/attendance-access';
 
 const PAGE_HARDENED = new Set([
   'gph-contracts',
@@ -121,6 +126,7 @@ const PAGE_HARDENED = new Set([
   'tariff-approvals',
   'career-paths',
   'career-steps',
+  'location-types',
 ]);
 
 @ApiTags('catalog')
@@ -158,6 +164,7 @@ export class CatalogController {
     if (resource === 'career-paths' || resource === 'career-steps') {
       return 'Нет доступа к разделу «Карьерный путь»';
     }
+    if (resource === 'location-types') return 'Нет доступа к разделу «Локации»';
     return 'Нет доступа к разделу';
   }
 
@@ -207,6 +214,9 @@ export class CatalogController {
     if (resource === 'career-paths' || resource === 'career-steps') {
       return 'Недостаточно прав для изменения карьерного пути';
     }
+    if (resource === 'location-types') {
+      return 'Недостаточно прав для изменения типов локаций';
+    }
     return 'Недостаточно прав для изменения';
   }
 
@@ -230,6 +240,7 @@ export class CatalogController {
     if (resource === 'career-paths' || resource === 'career-steps') {
       return isCareerPathsStaffRole(role);
     }
+    if (resource === 'location-types') return isAttendanceStaffRole(role);
     return true;
   }
 
@@ -253,6 +264,7 @@ export class CatalogController {
     if (resource === 'career-paths' || resource === 'career-steps') {
       return careerPathsPageAllowed(access);
     }
+    if (resource === 'location-types') return locationsPageAllowed(access);
     return true;
   }
 
@@ -276,6 +288,7 @@ export class CatalogController {
     if (resource === 'career-paths' || resource === 'career-steps') {
       return canMutateCareerPaths(role);
     }
+    if (resource === 'location-types') return canMutateLocations(role);
     return true;
   }
 

@@ -12,8 +12,9 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
+import { canMutateLocations } from '@/lib/role-access';
 import { locationListPrefs } from '@/lib/table-field-defs/catalog-lists';
 import {
   blankLocationForm,
@@ -138,6 +139,7 @@ function LocationsInner() {
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const prefs = useTablePrefs(locationListPrefs);
+  const canWrite = canMutateLocations(getSession()?.user?.role);
   const q = filters.q;
   const nameFilter = filters.name;
   const geoFilter = filters.geo;
@@ -495,10 +497,12 @@ function LocationsInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <FilterPanel
             inline
             open={filtersOpen}
@@ -575,7 +579,7 @@ function LocationsInner() {
 
       {error ? <p className={styles.error}>{error}</p> : null}
 
-      {checkedIds.length > 0 ? (
+      {canWrite && checkedIds.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{checkedIds.length}</strong>
@@ -650,7 +654,7 @@ function LocationsInner() {
               {!loading && displayRows.length === 0 ? (
                 <tr>
                   <td colSpan={colCount} className={styles.empty}>
-                    Нет данных — нажмите «Создать»
+                    {canWrite ? 'Нет данных — нажмите «Создать»' : 'Нет данных'}
                   </td>
                 </tr>
               ) : null}
@@ -744,30 +748,36 @@ function LocationsInner() {
                               <i className="fas fa-eye" aria-hidden />
                               Просмотр
                             </Link>
-                            <button type="button" onClick={() => openEdit(row.id)}>
-                              <i className="fas fa-pen" aria-hidden />
-                              Изменить
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => void toggleActive(row, !row.isActive)}
-                            >
-                              <i
-                                className={row.isActive ? 'fas fa-ban' : 'fas fa-check'}
-                                aria-hidden
-                              />
-                              {row.isActive ? 'Деактивировать' : 'Активировать'}
-                            </button>
-                            <button
-                              type="button"
-                              className={styles.danger}
-                              disabled={busy}
-                              onClick={() => void runDelete(row)}
-                            >
-                              <i className="fas fa-trash" aria-hidden />
-                              Удалить
-                            </button>
+                            {canWrite ? (
+                              <button type="button" onClick={() => openEdit(row.id)}>
+                                <i className="fas fa-pen" aria-hidden />
+                                Изменить
+                              </button>
+                            ) : null}
+                            {canWrite ? (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void toggleActive(row, !row.isActive)}
+                              >
+                                <i
+                                  className={row.isActive ? 'fas fa-ban' : 'fas fa-check'}
+                                  aria-hidden
+                                />
+                                {row.isActive ? 'Деактивировать' : 'Активировать'}
+                              </button>
+                            ) : null}
+                            {canWrite ? (
+                              <button
+                                type="button"
+                                className={styles.danger}
+                                disabled={busy}
+                                onClick={() => void runDelete(row)}
+                              >
+                                <i className="fas fa-trash" aria-hidden />
+                                Удалить
+                              </button>
+                            ) : null}
                           </div>
                         </td>
                       </tr>
@@ -786,7 +796,7 @@ function LocationsInner() {
       </div>
 
       <LocationFormModal
-        open={modalOpen}
+        open={canWrite && modalOpen}
         title={editing ? 'Локация (изменение)' : 'Локация (создание)'}
         initial={initialValues}
         busy={busy}

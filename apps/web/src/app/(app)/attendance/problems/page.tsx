@@ -7,8 +7,9 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
+import { canMutateProblems } from '@/lib/role-access';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import styles from '../marks/page.module.css';
 import shared from '../../../page-shared.module.css';
@@ -89,6 +90,7 @@ function problemCell(r: Problem, key: string): string {
 
 function ProblemsInner() {
   const prefs = useTablePrefs(problemsListPrefs);
+  const canWrite = canMutateProblems(getSession()?.user?.role);
   const [rows, setRows] = useState<Problem[]>([]);
   const [q, setQ] = useState('');
   const [error, setError] = useState('');
@@ -207,14 +209,16 @@ function ProblemsInner() {
                           {openId === r.id ? 'Скрыть' : 'Подробнее'}
                         </button>
                       ) : null}{' '}
-                      <button
-                        type="button"
-                        className={`${shared.btn} ${shared.btnSm}`}
-                        disabled={busy}
-                        onClick={() => void resolve(r.id)}
-                      >
-                        Решить
-                      </button>
+                      {canWrite ? (
+                        <button
+                          type="button"
+                          className={`${shared.btn} ${shared.btnSm}`}
+                          disabled={busy}
+                          onClick={() => void resolve(r.id)}
+                        >
+                          Решить
+                        </button>
+                      ) : null}
                     </td>
                   </tr>
                   {openId === r.id ? (
