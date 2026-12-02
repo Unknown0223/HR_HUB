@@ -13,10 +13,11 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
 import type { ColumnDef } from '@/lib/catalog-columns';
 import { downloadCsv } from '@/lib/csv';
 import { downloadXlsxViaApi } from '@/lib/excel';
+import { canMutateWageChanges } from '@/lib/role-access';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import styles from './page.module.css';
 import shared from '../../../page-shared.module.css';
@@ -123,6 +124,7 @@ function WageChangesPageInner() {
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const prefs = useTablePrefs(wageChangePrefsCfg);
+  const canWrite = canMutateWageChanges(getSession()?.user?.role);
   const q = filters.q;
   const from = filters.from;
   const to = filters.to;
@@ -195,7 +197,7 @@ function WageChangesPageInner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : wageChangePrefsCfg.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
 
   const sorted = useMemo(
     () => prefs.applySortToRows(filtered, cellOf),
@@ -480,10 +482,12 @@ function WageChangesPageInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <FilterPanel
             inline
             open={filtersOpen}
@@ -554,7 +558,7 @@ function WageChangesPageInner() {
 
       {error && panel === 'none' ? <p className={styles.error}>{error}</p> : null}
 
-      {checkedIds.length > 0 ? (
+      {canWrite && checkedIds.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{checkedIds.length}</strong>
@@ -598,7 +602,7 @@ function WageChangesPageInner() {
       ) : null}
 
       <FormModal
-        open={panel !== 'none'}
+        open={canWrite && panel !== 'none'}
         title={panel === 'edit' ? 'Изменить оплату труда' : 'Создать изменение оплаты труда'}
         onClose={closePanel}
         width="md"
@@ -686,17 +690,19 @@ function WageChangesPageInner() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th className={styles.checkCol}>
-                  <input
-                    type="checkbox"
-                    checked={allPageChecked}
-                    ref={(el) => {
-                      if (el) el.indeterminate = somePageChecked;
-                    }}
-                    onChange={(e) => toggleAllPage(e.target.checked)}
-                    aria-label="Выбрать все"
-                  />
-                </th>
+                {canWrite ? (
+                  <th className={styles.checkCol}>
+                    <input
+                      type="checkbox"
+                      checked={allPageChecked}
+                      ref={(el) => {
+                        if (el) el.indeterminate = somePageChecked;
+                      }}
+                      onChange={(e) => toggleAllPage(e.target.checked)}
+                      aria-label="Выбрать все"
+                    />
+                  </th>
+                ) : null}
                 {visibleCols.map((key) => (
                   <th key={key}>{prefs.labelOf(key)}</th>
                 ))}
@@ -713,7 +719,7 @@ function WageChangesPageInner() {
               {!loading && pageRows.length === 0 ? (
                 <tr>
                   <td colSpan={colCount} className={styles.empty}>
-                    Нет данных — нажмите «Создать»
+                    {canWrite ? 'Нет данных — нажмите «Создать»' : 'Нет данных'}
                   </td>
                 </tr>
               ) : null}
@@ -727,15 +733,17 @@ function WageChangesPageInner() {
                       onClick={() => setSelectedId(open ? null : row.id)}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td className={styles.checkCol}>
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleCheck(row.id)}
-                          onClick={(e) => e.stopPropagation()}
-                          aria-label={`Выбрать ${row.documentNumber || row.id}`}
-                        />
-                      </td>
+                      {canWrite ? (
+                        <td className={styles.checkCol}>
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleCheck(row.id)}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Выбрать ${row.documentNumber || row.id}`}
+                          />
+                        </td>
+                      ) : null}
                       {visibleCols.map((key) => {
                         if (key === 'employee') {
                           return (
@@ -764,7 +772,7 @@ function WageChangesPageInner() {
                       <tr className={styles.actionsRow}>
                         <td colSpan={colCount}>
                           <div className={styles.rowActions}>
-                            {row.status === 'draft' ? (
+                            {canWrite && row.status === 'draft' ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -774,7 +782,7 @@ function WageChangesPageInner() {
                                 Провести
                               </button>
                             ) : null}
-                            {row.status === 'draft' ? (
+                            {canWrite && row.status === 'draft' ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -784,7 +792,7 @@ function WageChangesPageInner() {
                                 Отменить
                               </button>
                             ) : null}
-                            {row.status === 'draft' ? (
+                            {canWrite && row.status === 'draft' ? (
                               <button type="button" disabled={busy} onClick={() => openEdit(row)}>
                                 <i className="fas fa-pen" aria-hidden />
                                 Изменить
@@ -794,7 +802,7 @@ function WageChangesPageInner() {
                               <i className="fas fa-id-card" aria-hidden />
                               Карточка
                             </Link>
-                            {row.status !== 'posted' ? (
+                            {canWrite && row.status !== 'posted' ? (
                               <button
                                 type="button"
                                 className={styles.danger}

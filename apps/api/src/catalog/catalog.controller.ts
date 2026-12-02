@@ -42,8 +42,18 @@ import {
   isRelativesStaffRole,
   relativesPageAllowed,
 } from './relatives-access';
+import {
+  canMutateWageChanges,
+  isWageChangesStaffRole,
+  wageChangesPageAllowed,
+} from './wage-changes-access';
 
-const PAGE_HARDENED = new Set(['gph-contracts', 'relatives', 'name-changes']);
+const PAGE_HARDENED = new Set([
+  'gph-contracts',
+  'relatives',
+  'name-changes',
+  'wage-changes',
+]);
 
 @ApiTags('catalog')
 @ApiBearerAuth()
@@ -59,6 +69,7 @@ export class CatalogController {
   private pageDeny(resource: string): string {
     if (resource === 'gph-contracts') return 'Нет доступа к разделу «Договор ГПХ»';
     if (resource === 'name-changes') return 'Нет доступа к разделу «Изменения имени»';
+    if (resource === 'wage-changes') return 'Нет доступа к разделу «Изменения оплаты труда»';
     if (resource === 'relatives') return 'Нет доступа к разделу «Родственники»';
     return 'Нет доступа к разделу';
   }
@@ -70,6 +81,9 @@ export class CatalogController {
     if (resource === 'name-changes') {
       return 'Недостаточно прав для изменения имени';
     }
+    if (resource === 'wage-changes') {
+      return 'Недостаточно прав для изменения оплаты труда';
+    }
     if (resource === 'relatives') {
       return 'Недостаточно прав для изменения родственников';
     }
@@ -79,6 +93,7 @@ export class CatalogController {
   private staffRoleOk(resource: string, role?: string | null): boolean {
     if (resource === 'gph-contracts') return isGphContractsStaffRole(role);
     if (resource === 'name-changes') return isNameChangesStaffRole(role);
+    if (resource === 'wage-changes') return isWageChangesStaffRole(role);
     if (resource === 'relatives') return isRelativesStaffRole(role);
     return true;
   }
@@ -86,6 +101,7 @@ export class CatalogController {
   private pageAllowedFor(resource: string, access: { bypass: boolean; allowed: string[] }): boolean {
     if (resource === 'gph-contracts') return gphContractsPageAllowed(access);
     if (resource === 'name-changes') return nameChangesPageAllowed(access);
+    if (resource === 'wage-changes') return wageChangesPageAllowed(access);
     if (resource === 'relatives') return relativesPageAllowed(access);
     return true;
   }
@@ -93,6 +109,7 @@ export class CatalogController {
   private canMutateResource(resource: string, role?: string | null): boolean {
     if (resource === 'gph-contracts') return canMutateGphContracts(role);
     if (resource === 'name-changes') return canMutateNameChanges(role);
+    if (resource === 'wage-changes') return canMutateWageChanges(role);
     if (resource === 'relatives') return canMutateRelatives(role);
     return true;
   }
@@ -1539,13 +1556,14 @@ export class CatalogController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('wage-changes/:id/post')
-  postWageChange(
+  async postWageChange(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
+    const tenantId = await this.guardHardenedWrite(t, user, 'wage-changes');
     return this.catalog.postWageChange(
-      this.catalog.requireTenant(t),
+      tenantId,
       id,
       user?.email ?? user?.userId,
     );
@@ -1553,13 +1571,14 @@ export class CatalogController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('wage-changes/:id/cancel')
-  cancelWageChange(
+  async cancelWageChange(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
+    const tenantId = await this.guardHardenedWrite(t, user, 'wage-changes');
     return this.catalog.cancelWageChange(
-      this.catalog.requireTenant(t),
+      tenantId,
       id,
       user?.email ?? user?.userId,
     );
