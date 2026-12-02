@@ -110,11 +110,12 @@ export class PersonsService {
       },
       orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
     };
+    // Always cap reads — unpaginated callers still get at most 100 rows.
     if (paginate) {
       findArgs.skip = (page - 1) * limit;
       findArgs.take = limit;
     } else {
-      findArgs.take = 500;
+      findArgs.take = Math.min(100, limit);
     }
 
     const [total, items] = await Promise.all([

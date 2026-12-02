@@ -20,10 +20,11 @@ import {
   useTablePrefs,
 } from '@/components/table-prefs';
 import { personListPrefs } from '@/lib/table-field-defs/catalog-lists';
-import { apiFetch, PageResult } from '@/lib/api';
+import { apiFetch, getSession, PageResult } from '@/lib/api';
 import { mediaSrc } from '@/lib/media';
 import { PhotoThumb, usePhotoLightbox } from '@/components/PhotoLightbox';
 import { downloadCsv } from '@/lib/csv';
+import { canMutatePersons } from '@/lib/role-access';
 import listStyles from '../absence-types/page.module.css';
 import formStyles from '../report-templates/form.module.css';
 import styles from './page.module.css';
@@ -112,6 +113,7 @@ function PersonsPageInner() {
   const filters = useFilterFromUrl(FILTER_KEYS);
   const attachMode = searchParams?.get('mode') === 'attach';
   const prefs = useTablePrefs(personListPrefs);
+  const canWrite = canMutatePersons(getSession()?.user?.role);
 
   const [mode, setMode] = useState<Mode>(attachMode ? 'attach' : 'list');
   const photos = usePhotoLightbox();
@@ -534,66 +536,70 @@ function PersonsPageInner() {
             </>
           ) : (
             <>
-              <button
-                type="button"
-                className={listStyles.createBtn}
-                onClick={openCreate}
-              >
-                <i className="fas fa-plus" aria-hidden />
-                Создать
-              </button>
-              <div className={styles.menuWrap}>
-                <button
-                  type="button"
-                  className={styles.btnStatus}
-                  disabled={!selectedIds.length || busy}
-                  onClick={() => setStatusMenu((v) => !v)}
-                >
-                  <i className="fas fa-toggle-on" aria-hidden />
-                  Изменить статус
-                </button>
-                {statusMenu ? (
-                  <div className={styles.menu}>
+              {canWrite ? (
+                <>
+                  <button
+                    type="button"
+                    className={listStyles.createBtn}
+                    onClick={openCreate}
+                  >
+                    <i className="fas fa-plus" aria-hidden />
+                    Создать
+                  </button>
+                  <div className={styles.menuWrap}>
                     <button
                       type="button"
-                      onClick={() => void bulkStatus(false)}
+                      className={styles.btnStatus}
+                      disabled={!selectedIds.length || busy}
+                      onClick={() => setStatusMenu((v) => !v)}
                     >
-                      Деактивировать {selectedIds.length}
+                      <i className="fas fa-toggle-on" aria-hidden />
+                      Изменить статус
                     </button>
-                    <button type="button" onClick={() => void bulkStatus(true)}>
-                      Активировать {selectedIds.length}
-                    </button>
+                    {statusMenu ? (
+                      <div className={styles.menu}>
+                        <button
+                          type="button"
+                          onClick={() => void bulkStatus(false)}
+                        >
+                          Деактивировать {selectedIds.length}
+                        </button>
+                        <button type="button" onClick={() => void bulkStatus(true)}>
+                          Активировать {selectedIds.length}
+                        </button>
+                      </div>
+                    ) : null}
                   </div>
-                ) : null}
-              </div>
-              <button
-                type="button"
-                className={styles.btnUnpin}
-                disabled={!selectedIds.length || busy}
-                onClick={() => void bulkPin(false)}
-              >
-                <i className="fas fa-unlink" aria-hidden />
-                Открепить {selectedIds.length || ''}
-              </button>
-              {selectedIds.length ? (
-                <button
-                  type="button"
-                  className={styles.btnDanger}
-                  disabled={busy}
-                  onClick={() => void bulkDelete()}
-                >
-                  <i className="fas fa-trash-alt" aria-hidden />
-                  Удалить {selectedIds.length}
-                </button>
+                  <button
+                    type="button"
+                    className={styles.btnUnpin}
+                    disabled={!selectedIds.length || busy}
+                    onClick={() => void bulkPin(false)}
+                  >
+                    <i className="fas fa-unlink" aria-hidden />
+                    Открепить {selectedIds.length || ''}
+                  </button>
+                  {selectedIds.length ? (
+                    <button
+                      type="button"
+                      className={styles.btnDanger}
+                      disabled={busy}
+                      onClick={() => void bulkDelete()}
+                    >
+                      <i className="fas fa-trash-alt" aria-hidden />
+                      Удалить {selectedIds.length}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className={listStyles.toolBtn}
+                    onClick={() => router.push('/catalog/persons?mode=attach')}
+                  >
+                    <i className="fas fa-paperclip" aria-hidden />
+                    Прикрепление
+                  </button>
+                </>
               ) : null}
-              <button
-                type="button"
-                className={listStyles.toolBtn}
-                onClick={() => router.push('/catalog/persons?mode=attach')}
-              >
-                <i className="fas fa-paperclip" aria-hidden />
-                Прикрепление
-              </button>
             </>
           )}
           <FilterPanel
@@ -828,7 +834,7 @@ function PersonsPageInner() {
                                 >
                                   Прикрепить
                                 </button>
-                              ) : (
+                              ) : canWrite ? (
                                 <>
                                   <button type="button" onClick={() => openEdit(row)}>
                                     Изменить
@@ -867,7 +873,7 @@ function PersonsPageInner() {
                                     Удалить
                                   </button>
                                 </>
-                              )}
+                              ) : null}
                             </div>
                           ) : null}
                         </td>
