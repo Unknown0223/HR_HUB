@@ -225,7 +225,7 @@ export class EmployeesController {
     );
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Patch(':id/reports/:kind/settings')
   saveEmployeeReportSettings(
     @CurrentTenant() tenantId: string | null,
@@ -352,13 +352,14 @@ export class EmployeesController {
     );
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee)
   @Get(':id')
   findOne(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.employees.findOne(this.employees.requireTenant(tenantId), id);
+    return this.employees.findOne(this.employees.requireTenant(tenantId), id, user);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)

@@ -181,8 +181,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       ? Promise.resolve(null)
       : apiFetch<{ accessToken: string }>('/api/auth/media-token').catch(() => null);
 
+    // Fail closed: never grant full nav on my-access errors.
     const accessP = apiFetch<MyAccess>('/api/settings/my-access').catch(() => ({
-      bypass: true,
+      bypass: false,
       allowed: [] as string[],
     }));
 

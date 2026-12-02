@@ -3,9 +3,10 @@ import { confirm } from '@/lib/dialogs';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
 import { employeeAccessHref } from '@/lib/access';
 import { mediaSrc } from '@/lib/media';
+import { canMutateEmployees } from '@/lib/role-access';
 import { PhotoThumb, usePhotoLightbox } from '@/components/PhotoLightbox';
 import { downloadStyledXlsx } from '@/lib/xlsx-download';
 import { fmtHm, fmtDateTimeTz, APP_TZ, ymdToday } from '@/lib/tz';
@@ -1051,6 +1052,7 @@ function EmptyRow({
 export default function EmployeeDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const canWrite = canMutateEmployees(getSession()?.user?.role);
 
   useEffect(() => {
     const raw = String(id || '').trim();
@@ -2003,23 +2005,13 @@ export default function EmployeeDetailPage() {
   const payMonthIdx = Number(payMonth.slice(5, 7)) || 1;
   const payMonthLabel = `${MONTHS_RU[payMonthIdx - 1] ?? ''} ${payYear}`;
   const yearSeries = payroll?.yearSeries ?? [];
-  const chartMonths = (
-    yearSeries.length
-      ? yearSeries.filter((s) => s.month >= Math.max(1, payMonthIdx - 5) && s.month <= payMonthIdx)
-      : Array.from({ length: 6 }, (_, i) => {
-          const d = new Date(payYear, payMonthIdx - 1 - (5 - i), 1);
-          const val = basePay > 0 ? accruedPay * (0.7 + i * 0.06) : 0;
-          return {
-            month: d.getMonth() + 1,
-            toPay: Math.round(val),
-            paid: 0,
-          };
-        })
-  ).map((c) => ({
-    label: MONTHS_RU[(c.month ?? 1) - 1]?.slice(0, 3) ?? '',
-    toPay: Number(c.toPay) || 0,
-    paid: Number(c.paid) || 0,
-  }));
+  const chartMonths = yearSeries
+    .filter((s) => s.month >= Math.max(1, payMonthIdx - 5) && s.month <= payMonthIdx)
+    .map((c) => ({
+      label: MONTHS_RU[(c.month ?? 1) - 1]?.slice(0, 3) ?? '',
+      toPay: Number(c.toPay) || 0,
+      paid: Number(c.paid) || 0,
+    }));
   const maxChart = Math.max(1, ...chartMonths.map((c) => Math.max(c.toPay, c.paid)));
   const subRows = (row?.subordinates ?? []).filter((s) => {
     const q = subQuery.trim().toLowerCase();
@@ -4059,7 +4051,7 @@ export default function EmployeeDetailPage() {
           <h1 className={styles.title}>Сотрудник</h1>
         </div>
         <div className={styles.sectionActions}>
-          {row?.status === 'active' ? (
+          {canWrite && row?.status === 'active' ? (
             <button type="button" className={styles.btnGhost} disabled={busy} onClick={dismiss}>
               Уволить
             </button>
@@ -4212,7 +4204,7 @@ export default function EmployeeDetailPage() {
                       ))}
                     </div>
                   ) : null}
-                  {row.status === 'active' ? (
+                  {canWrite && row.status === 'active' ? (
                     <button
                       type="button"
                       className={styles.menuDanger}

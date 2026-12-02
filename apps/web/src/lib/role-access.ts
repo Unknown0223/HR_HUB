@@ -50,6 +50,13 @@ export function canUseDashboardApi(role?: string | null) {
   return Boolean(role && DASHBOARD_API_ROLES.has(role));
 }
 
+/** Create/import/dismiss and other HR write actions on /employees. */
+const EMPLOYEE_MUTATE_ROLES = new Set(['platform_admin', 'tenant_admin', 'hr']);
+
+export function canMutateEmployees(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
 /** Post-login / ACL-fallback home: employees must not land on /dashboard (API 403). */
 export function homeHrefForRole(role?: string | null, allowed: string[] = []) {
   if (canUseDashboardApi(role)) return '/dashboard';

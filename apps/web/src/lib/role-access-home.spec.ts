@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { canUseDashboardApi, homeHrefForRole } from './role-access';
+import { canMutateEmployees, canUseDashboardApi, homeHrefForRole } from './role-access';
 
 describe('canUseDashboardApi', () => {
   it('allows hr/manager/admin roles that match the dashboard controller', () => {
@@ -13,6 +13,15 @@ describe('canUseDashboardApi', () => {
     assert.equal(canUseDashboardApi('employee'), false);
     assert.equal(canUseDashboardApi(null), false);
     assert.equal(canUseDashboardApi(undefined), false);
+  });
+});
+
+describe('canMutateEmployees', () => {
+  it('allows HR/admins and denies managers/employees', () => {
+    assert.equal(canMutateEmployees('hr'), true);
+    assert.equal(canMutateEmployees('tenant_admin'), true);
+    assert.equal(canMutateEmployees('manager'), false);
+    assert.equal(canMutateEmployees('employee'), false);
   });
 });
 

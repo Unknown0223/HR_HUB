@@ -13,9 +13,10 @@ import {
   useTablePrefs,
 } from '@/components/table-prefs';
 import { employeeListPrefs } from '@/lib/table-field-defs/catalog-lists';
-import { apiFetch, PageResult } from '@/lib/api';
+import { apiDownload, apiFetch, getSession, PageResult } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
 import { mediaSrc } from '@/lib/media';
+import { canMutateEmployees, homeHrefForRole } from '@/lib/role-access';
 import { PhotoThumb, usePhotoLightbox } from '@/components/PhotoLightbox';
 import { FormModal } from '@/components/FormModal';
 import type { PassportScanResult } from '@/components/PassportScanModal';
@@ -226,6 +227,15 @@ function EmployeesPageInner() {
   const [positions, setPositions] = useState<Position[]>([]);
   const [persons, setPersons] = useState<PersonOpt[]>([]);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const role = getSession()?.user?.role;
+  const canWrite = canMutateEmployees(role);
+
+  useEffect(() => {
+    if (role === 'employee') {
+      router.replace(homeHrefForRole(role));
+    }
+  }, [role, router]);
   const [panel, setPanel] = useState<
     'none' | 'create' | 'attach' | 'import' | 'telegram'
   >('none');
@@ -444,6 +454,7 @@ function EmployeesPageInner() {
   );
 
   async function load() {
+    setLoading(true);
     try {
       const data = await apiFetch<PageResult<Emp>>(`/api/employees${query}`);
       setRows(data.items);
@@ -454,6 +465,8 @@ function EmployeesPageInner() {
       setError('');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Ошибка');
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -558,7 +571,15 @@ function EmployeesPageInner() {
   }
 
   async function exportXlsx() {
-    await exportVisible('employees.csv');
+    setExportBusy(true);
+    try {
+      const qs = exportQuery ? `?${exportQuery}` : '';
+      await apiDownload(`/api/employees/export.xlsx${qs}`, 'employees.xlsx');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Ошибка экспорта');
+    } finally {
+      setExportBusy(false);
+    }
   }
 
   function toggleAll(checked: boolean) {
@@ -742,6 +763,7 @@ function EmployeesPageInner() {
 
       <div className={arena.toolbar}>
         <div className={arena.leftActions}>
+          {canWrite ? (
           <div className={shared.splitBtn} ref={menuRef}>
             <button
               type="button"
@@ -804,6 +826,8 @@ function EmployeesPageInner() {
               </div>
             ) : null}
           </div>
+          ) : null}
+          {canWrite ? (
           <div className={shared.splitBtn} ref={actionsRef}>
             <button
               type="button"
@@ -897,11 +921,12 @@ function EmployeesPageInner() {
               </div>
             ) : null}
           </div>
+          ) : null}
         </div>
 
         <div className={arena.rightTools}>
           <span className={arena.countBadge}>
-            {rows.length} / {total}
+            {loading ? '…' : `${rows.length} / ${total}`}
           </span>
           <button
             type="button"

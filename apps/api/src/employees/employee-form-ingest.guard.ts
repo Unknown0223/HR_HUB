@@ -7,11 +7,12 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { createHash, timingSafeEqual } from 'crypto';
 import { Request } from 'express';
+import { ingestOpenWithoutKey } from './employee-access';
 
 /**
  * Google Form / Apps Script → employee create.
  * Header: X-Employee-Form-Key (or Authorization: Bearer).
- * Env: EMPLOYEE_FORM_INGEST_KEY (prod required).
+ * Env: EMPLOYEE_FORM_INGEST_KEY (required unless ALLOW_INSECURE_FORM_INGEST=true).
  */
 @Injectable()
 export class EmployeeFormIngestGuard implements CanActivate {
@@ -21,17 +22,18 @@ export class EmployeeFormIngestGuard implements CanActivate {
     const expected = (
       this.config.get<string>('EMPLOYEE_FORM_INGEST_KEY') ?? ''
     ).trim();
-    const isProd =
-      (process.env.NODE_ENV ?? this.config.get<string>('NODE_ENV') ?? '')
-        .toLowerCase() === 'production';
 
     if (!expected) {
-      if (isProd) {
-        throw new UnauthorizedException(
-          'Employee form ingest closed: set EMPLOYEE_FORM_INGEST_KEY',
-        );
+      if (
+        ingestOpenWithoutKey(
+          this.config.get<string>('ALLOW_INSECURE_FORM_INGEST') ?? process.env.ALLOW_INSECURE_FORM_INGEST,
+        )
+      ) {
+        return true;
       }
-      return true;
+      throw new UnauthorizedException(
+        'Employee form ingest closed: set EMPLOYEE_FORM_INGEST_KEY',
+      );
     }
 
     const req = context.switchToHttp().getRequest<Request>();

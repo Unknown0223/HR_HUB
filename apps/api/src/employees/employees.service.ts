@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Logger,
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
@@ -37,6 +38,9 @@ import {
 } from './match-former';
 import { SettingsService } from '../settings/settings.service';
 import { creditedOnTimeHours as creditedOnTimeHoursUtil } from '../catalog/catalog-hours.util';
+import type { AuthUser } from '../auth/current-user.decorator';
+import { employeeMayViewCard } from './employee-access';
+import { resolveManager } from '../catalog/manager-turnover';
 
 /** Query strings reach us untyped — reject unknown enum values with 400, not a Prisma 500. */
 function assertEnum<T extends Record<string, string>>(
@@ -491,7 +495,67 @@ export class EmployeesService {
     return result;
   }
 
-  async findOne(tenantId: string, id: string) {
+  /** Linked employee id for role=employee (meta.employeeId, then email). */
+  private async linkedEmployeeId(tenantId: string, user: AuthUser): Promise<string | null> {
+    const dbUser = await this.prisma.user.findUnique({ where: { id: user.userId } });
+    if (!dbUser) return null;
+    const meta =
+      dbUser.meta && typeof dbUser.meta === 'object' && !Array.isArray(dbUser.meta)
+        ? (dbUser.meta as Record<string, unknown>)
+        : {};
+    const linkedId =
+      typeof meta.employeeId === 'string' &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        meta.employeeId,
+      )
+        ? meta.employeeId
+        : '';
+    return runUnscoped(async () => {
+      if (linkedId) {
+        const byLink = await this.prisma.employee.findFirst({
+          where: { tenantId, id: linkedId, status: EmploymentStatus.active },
+          select: { id: true },
+        });
+        if (byLink) return byLink.id;
+      }
+      const byEmail = await this.prisma.employee.findFirst({
+        where: {
+          tenantId,
+          email: { equals: dbUser.email, mode: 'insensitive' },
+          status: EmploymentStatus.active,
+        },
+        select: { id: true },
+      });
+      return byEmail?.id ?? null;
+    });
+  }
+
+  private async orgManager(
+    tenantId: string,
+    employeeId: string,
+    divisionId: string | null,
+  ) {
+    if (!divisionId) return null;
+    const divisions = await this.prisma.division.findMany({
+      where: { tenantId },
+      select: { id: true, parentId: true, managerId: true },
+    });
+    const byId = new Map(divisions.map((d) => [d.id, d]));
+    const managerId = resolveManager(divisionId, employeeId, byId);
+    if (!managerId) return null;
+    return this.prisma.employee.findFirst({
+      where: { tenantId, id: managerId },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        middleName: true,
+        tabNumber: true,
+      },
+    });
+  }
+
+  async findOne(tenantId: string, id: string, user?: AuthUser) {
     const raw = String(id || '').trim();
     const uuidOk =
       /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
@@ -499,6 +563,18 @@ export class EmployeesService {
       );
     if (!uuidOk) {
       throw new BadRequestException('Invalid employee id');
+    }
+    if (user?.role === 'employee') {
+      const selfId = await this.linkedEmployeeId(tenantId, user);
+      if (
+        !employeeMayViewCard({
+          role: user.role,
+          viewerEmployeeId: selfId,
+          targetEmployeeId: raw,
+        })
+      ) {
+        throw new ForbiddenException('Нет доступа к карточке сотрудника');
+      }
     }
     const emp = await this.prisma.employee.findFirst({
       where: { id: raw, tenantId },
@@ -559,21 +635,7 @@ export class EmployeesService {
         orderBy: { name: 'asc' },
         take: 100,
       }),
-      this.prisma.employee.findFirst({
-        where: {
-          tenantId,
-          status: EmploymentStatus.active,
-          email: 'manager@demo.local',
-          NOT: { id: emp.id },
-        },
-        select: {
-          id: true,
-          firstName: true,
-          lastName: true,
-          middleName: true,
-          tabNumber: true,
-        },
-      }),
+      this.orgManager(tenantId, emp.id, emp.divisionId),
       this.prisma.employee.findMany({
         where: {
           tenantId,
@@ -734,27 +796,15 @@ export class EmployeesService {
     const baseSalaryNum = emp.baseSalary != null ? Number(emp.baseSalary) : 0;
     const accruedMonth =
       baseSalaryNum > 0 ? Math.round((baseSalaryNum / 30) * 20 * 100) / 100 : 0;
+    // Do not fabricate monthly payroll charts — UI shows empty until real periods exist.
     const payrollSummary = {
       baseSalary: baseSalaryNum,
-      accrued: accruedMonth,
-      paid: 0,
-      remaining: accruedMonth,
-      accruals: baseSalaryNum
-        ? [{ name: 'Месячная', amount: accruedMonth }]
-        : [],
-      deductions: [
-        { name: 'Штрафы за нарушение дисциплины', amount: 0 },
-      ],
-      yearSeries: Array.from({ length: 12 }, (_, i) => {
-        const month = i + 1;
-        const has = month <= new Date().getUTCMonth() + 1;
-        const toPay = has && baseSalaryNum ? accruedMonth * (0.85 + (i % 5) * 0.03) : 0;
-        return {
-          month,
-          toPay: Math.round(toPay * 100) / 100,
-          paid: 0,
-        };
-      }),
+      accrued: null as number | null,
+      paid: null as number | null,
+      remaining: null as number | null,
+      accruals: [] as { name: string; amount: number }[],
+      deductions: [] as { name: string; amount: number }[],
+      yearSeries: [] as { month: number; toPay: number; paid: number }[],
     };
 
     const educationDocs = emp.documents.filter((d) => {
