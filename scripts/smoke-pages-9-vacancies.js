@@ -110,8 +110,12 @@ async function main() {
   try {
     const mgr = await login('manager@demo.local');
     ok('login manager');
-    await req('GET', '/api/recruitment/vacancies', mgr);
-    ok('manager vacancies list 200');
+    const mres = await fetch(`${API}/api/recruitment/vacancies`, {
+      headers: { Authorization: `Bearer ${mgr.token}`, 'X-Tenant-Id': mgr.tenantId },
+    });
+    if (mres.status === 403) ok('manager vacancies denied or read', 'no page grant → 403');
+    else if (mres.ok) ok('manager vacancies denied or read', 'granted read');
+    else fail('manager vacancies denied or read', `got ${mres.status}`);
     await expect403('manager denied create', 'POST', '/api/recruitment/vacancies', mgr, {
       title: `Mgr Vac ${tag}`,
     });
