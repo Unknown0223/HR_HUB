@@ -129,7 +129,7 @@ export const API_BODIES: Record<string, string> = {
   "POST /api/attendance/punches/ingest": "{ tenantId: string; deviceId?: string; gatewayRef?: string; serialNumber?: string; employeeExternalId?: string; employeeId?: string; direction: \"IN\"|\"OUT\"|\"AUTO\"; occurredAt: string; source?: string; raw?: Record<string, unknown>; photoBase64?: string }",
   "POST /api/attendance/punches/qr": "{ qrCode: string; employeeId: string; direction: \"IN\"|\"OUT\"|\"AUTO\"; tenantId?: string }",
   "POST /api/attendance/qr-codes": "{ label: string; locationId?: string; code?: string; expiresAt?: string }",
-  "POST /api/attendance/schedules": "{ code?: string; name: string; startTime?: string; endTime?: string; graceMinutes?: number; kind?: string; settings?: Record<string, unknown> }",
+  "POST /api/attendance/schedules": "{ code?: string; name: string; startTime?: string; endTime?: string; graceMinutes?: number; isActive?: boolean; kind?: string; settings?: Record<string, unknown> }",
   "POST /api/attendance/schedules/{id}/assign": "{ employeeId: string }",
   "POST /api/attendance/schedules/{id}/fill": "{ year?: number; weekPattern?: string; dayNormHours?: number }",
   "POST /api/auth/change-password": "{ currentPassword: string; newPassword: string }",

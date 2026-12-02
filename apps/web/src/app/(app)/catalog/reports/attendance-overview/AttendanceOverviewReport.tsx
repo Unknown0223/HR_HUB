@@ -17,10 +17,12 @@ import {
   fmtAttMinutes,
   identityCols,
   identityColsT13,
+  ATT_SETTINGS_SCHEMA,
   mergeSettings,
   metricCols,
   metricColsT13,
   settingsPayload,
+  showDailyFactColumns,
   T13_DEFAULT_SETTINGS,
 } from './settings';
 
@@ -886,6 +888,7 @@ export function AttendanceOverviewReport({ variant = 'default' }: { variant?: 'd
 
   const extras = isT13 ? identityColsT13(settings) : identityCols(settings);
   const metrics = isT13 ? metricColsT13(settings) : metricCols(settings);
+  const showDays = showDailyFactColumns(settings);
   const planLabel = isT13 ? 'По плану (часы)' : 'По плану';
   function sumText(n: number) {
     if (n == null || Number.isNaN(n)) return '';
@@ -903,17 +906,20 @@ export function AttendanceOverviewReport({ variant = 'default' }: { variant?: 'd
     return rows;
   }, [report, settings.sortByDivision]);
 
+  function persistSettings(next: AttSettings) {
+    const stamped = { ...next, settingsSchema: ATT_SETTINGS_SCHEMA };
+    localStorage.setItem(settingsKey, JSON.stringify(stamped));
+    return stamped;
+  }
   function saveSettings() {
-    localStorage.setItem(settingsKey, JSON.stringify(settings));
+    setSettings(persistSettings(settings));
     if (report) {
       setTab('view');
       void load();
     }
   }
   function resetSettings() {
-    const next = isT13 ? T13_DEFAULT_SETTINGS : DEFAULT_SETTINGS;
-    setSettings(next);
-    localStorage.setItem(settingsKey, JSON.stringify(next));
+    setSettings(persistSettings(isT13 ? T13_DEFAULT_SETTINGS : DEFAULT_SETTINGS));
   }
   function createTemplate() {
     const name = window.prompt('Название шаблона');
@@ -956,11 +962,15 @@ export function AttendanceOverviewReport({ variant = 'default' }: { variant?: 'd
     const rows = settings.sortByDivision
       ? [...payload.rows].sort((a, b) => a.division.localeCompare(b.division, 'ru') || a.employee.localeCompare(b.employee, 'ru'))
       : payload.rows;
+    const dayHeaders = showDays ? payload.days.map((d) => ({ label: d.day, span: 1 })) : [];
+    const daySubs = showDays
+      ? payload.days.map((d) => ({ label: d.weekday, fill: d.sunday ? XLSX_COLORS.weekendBg : undefined }))
+      : [];
     const topHeader = [
       { label: '№', span: 1 },
       { label: 'ФИО', span: 1 },
       ...extras.map((c) => ({ label: c.label, span: 1 })),
-      ...payload.days.map((d) => ({ label: d.day, span: 1 })),
+      ...dayHeaders,
       { label: planLabel, span: 1 },
       { label: 'Вовремя', span: 1 },
       { label: 'Отсутствие', span: 2 },
@@ -971,7 +981,7 @@ export function AttendanceOverviewReport({ variant = 'default' }: { variant?: 'd
       { label: '' },
       { label: '' },
       ...extras.map(() => ({ label: '' })),
-      ...payload.days.map((d) => ({ label: d.weekday, fill: d.sunday ? XLSX_COLORS.weekendBg : undefined })),
+      ...daySubs,
       { label: '' },
       { label: '' },
       { label: 'По причине' },
@@ -990,7 +1000,7 @@ export function AttendanceOverviewReport({ variant = 'default' }: { variant?: 'd
           r.n,
           { v: r.employee, s: { align: 'left' } },
           ...extras.map((c) => colText(r, c.key)),
-          ...r.cells.map(styledCell),
+          ...(showDays ? r.cells.map(styledCell) : []),
           sumText(r.planned),
           sumText(r.onTime),
           r.absentReason || '',
@@ -1006,13 +1016,14 @@ export function AttendanceOverviewReport({ variant = 'default' }: { variant?: 'd
     const q = (v: string) => `"${String(v).replace(/"/g, '""')}"`;
     const extrasH = extras.map((c) => c.label);
     const metricsH = metrics.map((c) => c.label);
-    const head = ['№', 'ФИО', ...extrasH, ...payload.days.map((d) => `${d.day} ${d.weekday}`), planLabel, 'Вовремя', 'По причине', 'Без причины', 'Итого', ...metricsH];
+    const dayH = showDays ? payload.days.map((d) => `${d.day} ${d.weekday}`) : [];
+    const head = ['№', 'ФИО', ...extrasH, ...dayH, planLabel, 'Вовремя', 'По причине', 'Без причины', 'Итого', ...metricsH];
     const lines = payload.rows.map((r) =>
       [
         r.n,
         r.employee,
         ...extras.map((c) => colText(r, c.key)),
-        ...r.cells.map((c) => displayCell(c, settings)),
+        ...(showDays ? r.cells.map((c) => displayCell(c, settings)) : []),
         sumText(r.planned),
         sumText(r.onTime),
         r.absentReason,
@@ -1027,13 +1038,14 @@ export function AttendanceOverviewReport({ variant = 'default' }: { variant?: 'd
     const cell = (v: string) => `<c>${escapeHtml(v)}</c>`;
     const extrasH = extras.map((c) => c.label);
     const metricsH = metrics.map((c) => c.label);
-    const head = ['№', 'ФИО', ...extrasH, ...payload.days.map((d) => `${d.day} ${d.weekday}`), planLabel, 'Вовремя', 'По причине', 'Без причины', 'Итого', ...metricsH];
+    const dayH = showDays ? payload.days.map((d) => `${d.day} ${d.weekday}`) : [];
+    const head = ['№', 'ФИО', ...extrasH, ...dayH, planLabel, 'Вовремя', 'По причине', 'Без причины', 'Итого', ...metricsH];
     const rows = payload.rows.map((r) =>
       [
         String(r.n),
         r.employee,
         ...extras.map((c) => colText(r, c.key)),
-        ...r.cells.map((c) => displayCell(c, settings)),
+        ...(showDays ? r.cells.map((c) => displayCell(c, settings)) : []),
         sumText(r.planned),
         sumText(r.onTime),
         String(r.absentReason || ''),
@@ -1047,29 +1059,33 @@ export function AttendanceOverviewReport({ variant = 'default' }: { variant?: 'd
   function printHtml(payload: Payload) {
     const extrasH = extras.map((c) => `<th>${escapeHtml(c.label)}</th>`).join('');
     const metricsH = metrics.map((c) => `<th rowspan="2">${escapeHtml(c.label)}</th>`).join('');
-    const dayTop = payload.days.map((d) => `<th>${d.day}</th>`).join('');
-    const daySub = payload.days
-      .map((d) => `<th${d.sunday ? ' style="background:#e7f3ff"' : ''}>${d.weekday}</th>`)
-      .join('');
+    const dayTop = showDays ? payload.days.map((d) => `<th>${d.day}</th>`).join('') : '';
+    const daySub = showDays
+      ? payload.days
+          .map((d) => `<th${d.sunday ? ' style="background:#e7f3ff"' : ''}>${d.weekday}</th>`)
+          .join('')
+      : '';
     const extraPad = extras.map(() => '<th></th>').join('');
     const body = payload.rows
       .map((r) => {
         const extraTd = extras.map((c) => `<td>${escapeHtml(colText(r, c.key))}</td>`).join('');
-        const days = r.cells
-          .map((c) => {
-            const bg =
-              c.kind === 'off'
-                ? '#e7f3ff'
-                : c.kind === 'absent'
-                  ? '#fce4ec'
-                  : c.kind === 'late' || c.kind === 'partial'
-                    ? '#fff2cc'
-                    : c.kind === 'leave'
-                      ? '#e8f5e9'
-                      : '#fff';
-            return `<td style="background:${bg};text-align:center">${escapeHtml(displayCell(c, settings))}</td>`;
-          })
-          .join('');
+        const days = showDays
+          ? r.cells
+              .map((c) => {
+                const bg =
+                  c.kind === 'off'
+                    ? '#e7f3ff'
+                    : c.kind === 'absent'
+                      ? '#fce4ec'
+                      : c.kind === 'late' || c.kind === 'partial'
+                        ? '#fff2cc'
+                        : c.kind === 'leave'
+                          ? '#e8f5e9'
+                          : '#fff';
+                return `<td style="background:${bg};text-align:center">${escapeHtml(displayCell(c, settings))}</td>`;
+              })
+              .join('')
+          : '';
         const metricTd = metrics.map((c) => `<td>${escapeHtml(colText(r, c.key))}</td>`).join('');
         return `<tr><td>${r.n}</td><td class="name">${escapeHtml(r.employee)}</td>${extraTd}${days}<td>${sumText(r.planned)}</td><td>${sumText(r.onTime)}</td><td>${r.absentReason || ''}</td><td>${sumText(r.absentNoReason)}</td><td>${sumText(r.total)}</td>${metricTd}</tr>`;
       })
@@ -1097,7 +1113,7 @@ th{background:#eef0f4}
 <tr><th>№</th><th>ФИО</th>${extrasH}${dayTop}<th>${escapeHtml(planLabel)}</th><th>Вовремя</th><th colspan="2">Отсутствие</th><th>Итого</th>${metricsH}</tr>
 <tr><th></th><th></th>${extraPad}${daySub}<th></th><th></th><th>По причине</th><th>Без причины</th><th></th></tr>
 </thead>
-<tbody>${body || `<tr><td colspan="${7 + extras.length + payload.days.length}">Нет данных</td></tr>`}</tbody>
+<tbody>${body || `<tr><td colspan="${7 + extras.length + (showDays ? payload.days.length : 0)}">Нет данных</td></tr>`}</tbody>
 </table></div></body></html>`;
   }
 
@@ -1270,10 +1286,12 @@ th{background:#eef0f4}
                   <i className="fas fa-users" aria-hidden />
                   Сотрудников: {viewRows.length}
                 </span>
-                <span className={arena.metaPill}>
-                  <i className="fas fa-calendar-week" aria-hidden />
-                  Дней: {report.days.length}
-                </span>
+                {showDays ? (
+                  <span className={arena.metaPill}>
+                    <i className="fas fa-calendar-week" aria-hidden />
+                    Дней: {report.days.length}
+                  </span>
+                ) : null}
                 {report.generatedAt ? (
                   <span className={arena.metaMuted}>Сформирован: {fmtGen(report.generatedAt)}</span>
                 ) : null}
@@ -1294,9 +1312,11 @@ th{background:#eef0f4}
                       {extras.map((c) => (
                         <th key={c.key} rowSpan={2}>{c.label}</th>
                       ))}
-                      {report.days.map((d) => (
-                        <th key={d.iso} className={d.sunday ? local.off : undefined}>{d.day}</th>
-                      ))}
+                      {showDays
+                        ? report.days.map((d) => (
+                            <th key={d.iso} className={d.sunday ? local.off : undefined}>{d.day}</th>
+                          ))
+                        : null}
                       <th rowSpan={2}>{planLabel}</th>
                       <th rowSpan={2}>Вовремя</th>
                       <th colSpan={2}>Отсутствие</th>
@@ -1306,9 +1326,11 @@ th{background:#eef0f4}
                       ))}
                     </tr>
                     <tr>
-                      {report.days.map((d) => (
-                        <th key={`${d.iso}-w`} className={d.sunday ? local.off : undefined}>{d.weekday}</th>
-                      ))}
+                      {showDays
+                        ? report.days.map((d) => (
+                            <th key={`${d.iso}-w`} className={d.sunday ? local.off : undefined}>{d.weekday}</th>
+                          ))
+                        : null}
                       <th>По причине</th>
                       <th>Без причины</th>
                     </tr>
@@ -1316,7 +1338,7 @@ th{background:#eef0f4}
                   <tbody>
                     {viewRows.length === 0 ? (
                       <tr>
-                        <td className={local.empty} colSpan={7 + extras.length + metrics.length + report.days.length}>Нет данных</td>
+                        <td className={local.empty} colSpan={7 + extras.length + metrics.length + (showDays ? report.days.length : 0)}>Нет данных</td>
                       </tr>
                     ) : (
                       viewRows.map((r) => (
@@ -1328,13 +1350,15 @@ th{background:#eef0f4}
                           {extras.map((c) => (
                             <td key={c.key}>{colText(r, c.key)}</td>
                           ))}
-                          {r.cells.map((c) => (
-                            <td key={c.iso} className={`${cellClass(c.kind)}${settings.checkMarks || settings.markSchedule || settings.infoByRows || settings.markDetails || settings.dayMarkDetails ? ` ${local.cellPre}` : ''}`}>
-                              <DayMarksLink employeeId={r.employeeId} date={c.iso}>
-                                {displayCell(c, settings)}
-                              </DayMarksLink>
-                            </td>
-                          ))}
+                          {showDays
+                            ? r.cells.map((c) => (
+                                <td key={c.iso} className={`${cellClass(c.kind)}${settings.checkMarks || settings.markSchedule || settings.infoByRows || settings.markDetails || settings.dayMarkDetails ? ` ${local.cellPre}` : ''}`}>
+                                  <DayMarksLink employeeId={r.employeeId} date={c.iso}>
+                                    {displayCell(c, settings)}
+                                  </DayMarksLink>
+                                </td>
+                              ))
+                            : null}
                           <td className={local.sum}>{sumText(r.planned)}</td>
                           <td className={local.sum}>{sumText(r.onTime)}</td>
                           <td>{r.absentReason || ''}</td>

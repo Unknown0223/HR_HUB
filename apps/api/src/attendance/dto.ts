@@ -60,6 +60,7 @@ export class CreateScheduleDto {
   @ApiPropertyOptional() @IsOptional() @IsString() startTime?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() endTime?: string;
   @ApiPropertyOptional() @IsOptional() @IsInt() graceMinutes?: number;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() isActive?: boolean;
   @ApiPropertyOptional({
     description: 'ordinary | hourly | advanced | multi_shift | advanced_multi_shift',
   })

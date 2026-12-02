@@ -5207,6 +5207,7 @@ export class AttendanceService {
         startTime: dto.startTime ?? '09:00',
         endTime: dto.endTime ?? '18:00',
         graceMinutes: dto.graceMinutes ?? 15,
+        isActive: dto.isActive ?? true,
         settings: settings as Prisma.InputJsonValue,
       },
     });

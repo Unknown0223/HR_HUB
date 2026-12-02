@@ -84,9 +84,15 @@ export type AttSettings = {
   origFineEarly: boolean;
   origFineAbsent: boolean;
   origFine: boolean;
+  /** Bumps when settings semantics change; used by mergeSettings migrations. */
+  settingsSchema?: number;
 };
 
+/** Current settings schema: dailyFacts actually gates day columns. */
+export const ATT_SETTINGS_SCHEMA = 2;
+
 export const DEFAULT_SETTINGS: AttSettings = {
+  settingsSchema: ATT_SETTINGS_SCHEMA,
   tabNumber: false,
   staffPos: false,
   position: false,
@@ -122,7 +128,7 @@ export const DEFAULT_SETTINGS: AttSettings = {
   daysCoeff: false,
   consecutiveAbsent: false,
   hoursPerDay: false,
-  dailyFacts: false,
+  dailyFacts: true,
   requestTime: false,
   showMinutes: false,
   showHhMm: false,
@@ -336,14 +342,25 @@ export function metricCols(s: AttSettings): InfoCol[] {
   return cols;
 }
 
+export function showDailyFactColumns(s: Pick<AttSettings, 'dailyFacts'>) {
+  return s.dailyFacts !== false;
+}
+
 export function mergeSettings(raw: unknown): AttSettings {
-  if (!raw || typeof raw !== 'object') return { ...DEFAULT_SETTINGS };
-  return { ...DEFAULT_SETTINGS, ...(raw as Partial<AttSettings>) };
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_SETTINGS, settingsSchema: ATT_SETTINGS_SCHEMA };
+  const partial = raw as Partial<AttSettings>;
+  const merged: AttSettings = { ...DEFAULT_SETTINGS, ...partial, settingsSchema: ATT_SETTINGS_SCHEMA };
+  // Schema <2: dailyFacts existed in UI but was ignored (default false). Keep day grid visible.
+  if ((partial.settingsSchema ?? 0) < ATT_SETTINGS_SCHEMA) {
+    merged.dailyFacts = true;
+  }
+  return merged;
 }
 
 export function settingsPayload(s: AttSettings) {
+  const { settingsSchema: _schema, ...rest } = s;
   return {
-    ...s,
+    ...rest,
     weekendK: Number(s.weekendK) || 1,
     roundStep: Number(s.roundStep) || 0.5,
     includeInactive: s.showDismissed,
@@ -355,5 +372,6 @@ export function settingsPayload(s: AttSettings) {
     markDetails: s.markDetails || s.checkMarks || s.markSchedule,
     dayMarkDetails: s.dayMarkDetails || s.checkMarks,
     markSchedule: s.markSchedule,
+    dailyFacts: s.dailyFacts,
   };
 }
