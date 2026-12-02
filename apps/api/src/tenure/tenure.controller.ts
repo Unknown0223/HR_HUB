@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiQuery, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { Roles } from '../auth/decorators';
@@ -12,6 +12,7 @@ import {
   RejectRecommendationDto,
   TenureSettingsDto,
 } from './tenure.dto';
+import { canMutateTenureSettings, canOperateBitrixOutbound } from './tenure-access';
 import { TenureService } from './tenure.service';
 
 const ALL_ROLES = [Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee];
@@ -25,20 +26,27 @@ const ALL_ROLES = [Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager
 export class TenureController {
   constructor(private readonly tenure: TenureService) {}
 
+  private tenant(tenantId: string | null) {
+    return this.tenure.requireTenant(tenantId);
+  }
+
   @Get()
   @ApiQuery({ name: 'dismissed', required: false })
   @ApiQuery({ name: 'divisionId', required: false })
   @ApiQuery({ name: 'positionId', required: false })
   @ApiQuery({ name: 'q', required: false })
-  overview(
+  async overview(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('dismissed') dismissed?: string,
     @Query('divisionId') divisionId?: string,
     @Query('positionId') positionId?: string,
     @Query('q') q?: string,
   ) {
+    const tid = this.tenant(tenantId);
+    await this.tenure.requireTenurePage(tid, user);
     const uuid = (v?: string) => (v && /^[0-9a-f-]{36}$/i.test(v) ? v : undefined);
-    return this.tenure.overview(this.tenure.requireTenant(tenantId), {
+    return this.tenure.overview(tid, {
       dismissed: dismissed === '1' || dismissed === 'true',
       divisionId: uuid(divisionId),
       positionId: uuid(positionId),
@@ -47,94 +55,154 @@ export class TenureController {
   }
 
   @Get('employees/:id')
-  employee(@CurrentTenant() tenantId: string | null, @Param('id', ParseUUIDPipe) id: string) {
-    return this.tenure.employeeDetail(this.tenure.requireTenant(tenantId), id);
+  async employee(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    const tid = this.tenant(tenantId);
+    await this.tenure.requireTenurePage(tid, user);
+    return this.tenure.employeeDetail(tid, id);
   }
 
   @Get('settings')
-  settings(@CurrentTenant() tenantId: string | null) {
-    return this.tenure.getSettings(this.tenure.requireTenant(tenantId));
+  async settings(@CurrentTenant() tenantId: string | null, @CurrentUser() user: AuthUser) {
+    const tid = this.tenant(tenantId);
+    await this.tenure.requireTenurePage(tid, user);
+    return this.tenure.getSettings(tid);
   }
 
   @Put('settings')
-  updateSettings(@CurrentTenant() tenantId: string | null, @Body() dto: TenureSettingsDto) {
-    return this.tenure.updateSettings(this.tenure.requireTenant(tenantId), dto.settings);
+  async updateSettings(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: TenureSettingsDto,
+  ) {
+    if (!canMutateTenureSettings(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения правил выслуги');
+    }
+    const tid = this.tenant(tenantId);
+    await this.tenure.requireTenurePage(tid, user);
+    return this.tenure.updateSettings(tid, dto.settings);
   }
 
   @Get('recommendations')
   @ApiQuery({ name: 'status', required: false, description: 'pending | postponed | accepted | rejected | expired | all' })
-  recommendations(@CurrentTenant() tenantId: string | null, @Query('status') status?: string) {
+  async recommendations(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Query('status') status?: string,
+  ) {
+    const tid = this.tenant(tenantId);
+    await this.tenure.requireTenurePage(tid, user);
     const allowed = ['pending', 'postponed', 'accepted', 'rejected', 'expired', 'all'];
-    return this.tenure.recommendations(
-      this.tenure.requireTenant(tenantId),
-      status && allowed.includes(status) ? status : 'pending',
-    );
+    return this.tenure.recommendations(tid, status && allowed.includes(status) ? status : 'pending');
   }
 
   @Post('recommendations/recalculate')
-  recalculate(@CurrentTenant() tenantId: string | null) {
-    return this.tenure.recalculate(this.tenure.requireTenant(tenantId));
+  async recalculate(@CurrentTenant() tenantId: string | null, @CurrentUser() user: AuthUser) {
+    if (!canMutateTenureSettings(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для пересчёта рекомендаций');
+    }
+    const tid = this.tenant(tenantId);
+    await this.tenure.requireTenurePage(tid, user);
+    return this.tenure.recalculate(tid);
   }
 
   @Post('recommendations/:id/accept')
-  accept(
+  async accept(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AcceptRecommendationDto,
   ) {
-    return this.tenure.accept(this.tenure.requireTenant(tenantId), user, id, dto);
+    if (!canMutateTenureSettings(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для решения по рекомендации');
+    }
+    const tid = this.tenant(tenantId);
+    await this.tenure.requireTenurePage(tid, user);
+    return this.tenure.accept(tid, user, id, dto);
   }
 
   @Post('recommendations/:id/reject')
-  reject(
+  async reject(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RejectRecommendationDto,
   ) {
-    return this.tenure.reject(this.tenure.requireTenant(tenantId), user, id, dto.note);
+    if (!canMutateTenureSettings(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для решения по рекомендации');
+    }
+    const tid = this.tenant(tenantId);
+    await this.tenure.requireTenurePage(tid, user);
+    return this.tenure.reject(tid, user, id, dto.note);
   }
 
   @Post('recommendations/:id/postpone')
-  postpone(
+  async postpone(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: PostponeRecommendationDto,
   ) {
-    return this.tenure.postpone(this.tenure.requireTenant(tenantId), user, id, dto);
+    if (!canMutateTenureSettings(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для решения по рекомендации');
+    }
+    const tid = this.tenant(tenantId);
+    await this.tenure.requireTenurePage(tid, user);
+    return this.tenure.postpone(tid, user, id, dto);
   }
 
   @Get('bitrix')
-  bitrix(@CurrentTenant() tenantId: string | null) {
-    return this.tenure.bitrixStatus(this.tenure.requireTenant(tenantId));
+  async bitrix(@CurrentTenant() tenantId: string | null, @CurrentUser() user: AuthUser) {
+    const tid = this.tenant(tenantId);
+    await this.tenure.requireTenurePage(tid, user);
+    return this.tenure.bitrixStatus(tid);
   }
 
   /** The webhook grants access to the whole portal, so only admins may change it. */
   @Put('bitrix')
   @Roles(Role.platform_admin, Role.tenant_admin)
-  setBitrix(@CurrentTenant() tenantId: string | null, @Body() dto: BitrixWebhookDto) {
-    return this.tenure.setBitrixWebhook(this.tenure.requireTenant(tenantId), dto.webhookUrl ?? null);
+  async setBitrix(@CurrentTenant() tenantId: string | null, @CurrentUser() user: AuthUser, @Body() dto: BitrixWebhookDto) {
+    const tid = this.tenant(tenantId);
+    await this.tenure.requireTenurePage(tid, user);
+    return this.tenure.setBitrixWebhook(tid, dto.webhookUrl ?? null);
   }
 
+  /** Live portal calls use the stored webhook — admins only (same bar as PUT webhook). */
   @Post('bitrix/test')
-  testBitrix(@CurrentTenant() tenantId: string | null) {
-    return this.tenure.testBitrix(this.tenure.requireTenant(tenantId));
+  @Roles(Role.platform_admin, Role.tenant_admin)
+  async testBitrix(@CurrentTenant() tenantId: string | null, @CurrentUser() user: AuthUser) {
+    if (!canOperateBitrixOutbound(user.role)) {
+      throw new ForbiddenException('Проверка Bitrix24 доступна только администратору');
+    }
+    const tid = this.tenant(tenantId);
+    await this.tenure.requireTenurePage(tid, user);
+    return this.tenure.testBitrix(tid);
   }
 
   @Post('bitrix/sync')
-  syncBitrix(@CurrentTenant() tenantId: string | null) {
-    return this.tenure.syncBitrix(this.tenure.requireTenant(tenantId));
+  @Roles(Role.platform_admin, Role.tenant_admin)
+  async syncBitrix(@CurrentTenant() tenantId: string | null, @CurrentUser() user: AuthUser) {
+    if (!canOperateBitrixOutbound(user.role)) {
+      throw new ForbiddenException('Синхронизация Bitrix24 доступна только администратору');
+    }
+    const tid = this.tenant(tenantId);
+    await this.tenure.requireTenurePage(tid, user);
+    return this.tenure.syncBitrix(tid);
   }
 
   @Put('bitrix/links/:employeeId')
-  link(
+  async link(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
     @Body() dto: BitrixLinkDto,
   ) {
-    return this.tenure.linkBitrix(this.tenure.requireTenant(tenantId), employeeId, dto.bitrixUserId?.trim() || null);
+    const tid = this.tenant(tenantId);
+    await this.tenure.requireTenurePage(tid, user);
+    return this.tenure.linkBitrix(tid, employeeId, dto.bitrixUserId?.trim() || null);
   }
 }
 

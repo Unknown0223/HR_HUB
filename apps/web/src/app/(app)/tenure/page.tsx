@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { PageSubnav } from '@/components/PageSubnav';
 import { apiFetch, getSession } from '@/lib/api';
+import { canMutateTenure, canOperateTenureBitrix } from '@/lib/role-access';
 import {
   BAND_COLORS,
   REC_STATUS_COLORS,
@@ -536,14 +537,30 @@ function TenureInner() {
       ) : null}
 
       {tab === 'raises' ? (
-        <RecommendationsTab reloadKey={reloadKey} onDecide={onDecide} onOpenEmployee={openEmployee} onChanged={changed} />
+        <RecommendationsTab
+          reloadKey={reloadKey}
+          canWrite={canMutateTenure(role)}
+          onDecide={onDecide}
+          onOpenEmployee={openEmployee}
+          onChanged={changed}
+        />
       ) : tab === 'settings' ? (
-        <SettingsTab isAdmin={role === 'tenant_admin' || role === 'platform_admin'} onChanged={changed} />
+        <SettingsTab
+          isAdmin={canOperateTenureBitrix(role)}
+          canWrite={canMutateTenure(role)}
+          onChanged={changed}
+        />
       ) : (
         <EmployeesTab reloadKey={reloadKey} openId={openId} onOpen={openEmployee} onLoaded={onLoaded} />
       )}
 
-      <TenureDrawer employeeId={openId || null} reloadKey={reloadKey} onClose={closeDrawer} onDecide={onDecide} />
+      <TenureDrawer
+        employeeId={openId || null}
+        reloadKey={reloadKey}
+        canWrite={canMutateTenure(role)}
+        onClose={closeDrawer}
+        onDecide={onDecide}
+      />
       <DecisionDialog
         mode={decision?.mode ?? null}
         target={decision?.target ?? null}

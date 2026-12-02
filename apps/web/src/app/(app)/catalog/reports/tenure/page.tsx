@@ -37,17 +37,6 @@ type Rule = { from: string; to: string; accrualIds: string[] };
 const FILE_BASE = 'Отчет-по-стажам';
 const SETTINGS_KEY = 'hr-hub-tenure-settings';
 const COLUMNS = ['№', 'Сотрудник', 'Организационная единица', 'Должность', 'Стаж', 'Соответствуют ли начисления?'];
-const EXTRA_POSITIONS: Opt[] = [
-  { id: 'ANALITIK', label: 'ANALITIK' },
-  { id: 'AUDIT OPERATOR', label: 'AUDIT OPERATOR' },
-  { id: 'AUDITOR', label: 'AUDITOR' },
-  { id: 'BIZNES ANALITIK', label: 'BIZNES ANALITIK' },
-  { id: 'BIZNES TRENER', label: 'BIZNES TRENER' },
-  { id: 'BRAND MANAGER', label: 'BRAND MANAGER' },
-  { id: 'BUXGALTER', label: 'BUXGALTER' },
-  { id: 'CEO', label: 'CEO' },
-];
-
 function empTypeLabel(t?: string) {
   if (t === 'gph') return 'Договор ГПХ';
   return 'Основное место работы';
@@ -73,17 +62,6 @@ function loadRules(): Rule[] {
   } catch {
     return [emptyRule()];
   }
-}
-function mergeOpts(base: Opt[], extra: Opt[]) {
-  const seen = new Set(base.map((o) => o.label.toLowerCase()));
-  const out = [...base];
-  for (const o of extra) {
-    if (!seen.has(o.label.toLowerCase())) {
-      seen.add(o.label.toLowerCase());
-      out.push(o);
-    }
-  }
-  return out.sort((a, b) => a.label.localeCompare(b.label, 'ru'));
 }
 function fileStamp(iso?: string) {
   const d = iso ? new Date(iso) : new Date();
@@ -452,7 +430,7 @@ export default function TenureReportPage() {
           apiFetch<TreeNode[]>('/api/organization/divisions/tree').catch(() => [] as TreeNode[]),
         ]);
         setTree(divisions);
-        setPositions(mergeOpts(lookups.positions || [], EXTRA_POSITIONS));
+        setPositions(lookups.positions || []);
         setEmployees(
           (lookups.employees || [])
             .map((e) => ({ ...e, label: empName(e) }))

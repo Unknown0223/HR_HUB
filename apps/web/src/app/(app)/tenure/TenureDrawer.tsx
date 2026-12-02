@@ -53,11 +53,13 @@ export function FactorBars({ factors }: { factors: Factor[] }) {
 export function TenureDrawer({
   employeeId,
   reloadKey,
+  canWrite,
   onClose,
   onDecide,
 }: {
   employeeId: string | null;
   reloadKey: number;
+  canWrite: boolean;
   onClose: () => void;
   onDecide: (mode: DecisionMode, target: DecisionTarget) => void;
 }) {
@@ -223,7 +225,7 @@ export function TenureDrawer({
                           {open.postponedUntil ? ` до ${fmtDate(open.postponedUntil)}` : ''}
                         </span>
                       </div>
-                      {target ? (
+                      {target && canWrite ? (
                         <div className={ts.actions}>
                           <button type="button" className={`${rs.btn} ${rs.btnSuccess} ${rs.btnSm}`} onClick={() => onDecide('accept', target)}>
                             <i className="fas fa-check" aria-hidden /> Принять

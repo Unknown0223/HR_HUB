@@ -1,4 +1,11 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { Prisma, type EmploymentStatus } from '@prisma/client';
 import { workDateOnly } from '../attendance/attendance-day';
 import type { AuthUser } from '../auth/current-user.decorator';
@@ -6,7 +13,9 @@ import { runUnscoped } from '../common/data-scope';
 import { MeService } from '../me/me.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { SettingsService } from '../settings/settings.service';
 import { BitrixApi, aggregateTasks, matchUsers, normalizeWebhook, webhookPortal, type BitrixUser } from './bitrix';
+import { redactBitrixDirectory, tenurePageAllowed, type MyAccess } from './tenure-access';
 import {
   BAND_LABELS,
   REASON_LABELS,
@@ -74,11 +83,27 @@ export class TenureService {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     private readonly me: MeService,
+    private readonly settings: SettingsService,
   ) {}
 
   requireTenant(tenantId: string | null): string {
     if (!tenantId) throw new BadRequestException('Tenant required');
     return tenantId;
+  }
+
+  /** Same /tenure page grant the web sidebar uses. */
+  async requireTenurePage(tenantId: string, user: AuthUser): Promise<MyAccess> {
+    let access: MyAccess;
+    try {
+      access = await this.settings.getMyAccess(tenantId, user);
+    } catch (e) {
+      this.logger.warn(`Tenure access check failed: ${(e as Error).message}`);
+      throw new ServiceUnavailableException('Не удалось проверить права доступа. Повторите позже.');
+    }
+    if (!tenurePageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Выслуга лет»');
+    }
+    return access;
   }
 
   today() {
@@ -624,7 +649,7 @@ export class TenureService {
     const byMethod: Record<string, number> = {};
     for (const l of links) byMethod[l.matchedBy] = (byMethod[l.matchedBy] ?? 0) + 1;
     const users = Array.isArray(c.users) ? (c.users as { id: string; name: string; email: string | null }[]) : [];
-    return {
+    const payload = {
       configured: Boolean(webhook),
       portal: webhookPortal(webhook),
       portalUser: typeof c.portalUser === 'string' ? c.portalUser : null,
@@ -649,6 +674,8 @@ export class TenureService {
         };
       }),
     };
+    // Linking UI uses name/tab; bulk email dump is unnecessary PII on this endpoint.
+    return redactBitrixDirectory(payload, { stripEmployeeEmail: true });
   }
 
   async setBitrixWebhook(tenantId: string, raw: string | null) {

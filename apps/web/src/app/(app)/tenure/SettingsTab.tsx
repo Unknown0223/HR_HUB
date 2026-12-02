@@ -33,7 +33,7 @@ function NumField({
   );
 }
 
-function RulesCard({ onSaved }: { onSaved: (m: string) => void }) {
+function RulesCard({ canWrite, onSaved }: { canWrite: boolean; onSaved: (m: string) => void }) {
   const [s, setS] = useState<RaiseSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -46,10 +46,14 @@ function RulesCard({ onSaved }: { onSaved: (m: string) => void }) {
 
   if (!s) return <section className={rs.panel}>{error ? <p className={rs.error}>{error}</p> : <p className={rs.muted}>Загрузка…</p>}</section>;
 
-  const set = <K extends keyof RaiseSettings>(k: K, v: RaiseSettings[K]) => setS({ ...s, [k]: v });
+  const set = <K extends keyof RaiseSettings>(k: K, v: RaiseSettings[K]) => {
+    if (!canWrite) return;
+    setS({ ...s, [k]: v });
+  };
   const weightSum = s.weights.bitrix + s.weights.discipline + s.weights.incidents;
 
   const save = async () => {
+    if (!canWrite) return;
     setBusy(true);
     try {
       const next = await apiFetch<RaiseSettings>('/api/tenure/settings', {
@@ -186,9 +190,13 @@ function RulesCard({ onSaved }: { onSaved: (m: string) => void }) {
 
       {error ? <p className={rs.error}>{error}</p> : null}
       <div>
-        <button type="button" className={`${rs.btn} ${rs.btnPrimary}`} onClick={() => void save()} disabled={busy || weightSum === 0}>
-          Сохранить правила
-        </button>
+        {canWrite ? (
+          <button type="button" className={`${rs.btn} ${rs.btnPrimary}`} onClick={() => void save()} disabled={busy || weightSum === 0}>
+            Сохранить правила
+          </button>
+        ) : (
+          <p className={ts.hint}>Изменение правил доступно HR и администраторам.</p>
+        )}
       </div>
     </section>
   );
@@ -345,12 +353,18 @@ function BitrixCard({ isAdmin, onChanged }: { isAdmin: boolean; onChanged: (m: s
 
       {b.configured ? (
         <div className={rs.toolbar}>
-          <button type="button" className={`${rs.btn} ${rs.btnSm}`} onClick={() => void test()} disabled={!!busy}>
-            <i className={`fas fa-plug ${busy === 'test' ? 'fa-spin' : ''}`} aria-hidden /> Проверить
-          </button>
-          <button type="button" className={`${rs.btn} ${rs.btnSm} ${rs.btnPrimary}`} onClick={() => void sync()} disabled={!!busy}>
-            <i className={`fas fa-sync-alt ${busy === 'sync' ? 'fa-spin' : ''}`} aria-hidden /> Синхронизировать
-          </button>
+          {isAdmin ? (
+            <>
+              <button type="button" className={`${rs.btn} ${rs.btnSm}`} onClick={() => void test()} disabled={!!busy}>
+                <i className={`fas fa-plug ${busy === 'test' ? 'fa-spin' : ''}`} aria-hidden /> Проверить
+              </button>
+              <button type="button" className={`${rs.btn} ${rs.btnSm} ${rs.btnPrimary}`} onClick={() => void sync()} disabled={!!busy}>
+                <i className={`fas fa-sync-alt ${busy === 'sync' ? 'fa-spin' : ''}`} aria-hidden /> Синхронизировать
+              </button>
+            </>
+          ) : (
+            <span className={ts.hint}>Проверка и синхронизация — только администратор.</span>
+          )}
           <span className={rs.muted}>Автоматически — каждое утро.</span>
         </div>
       ) : null}
@@ -423,10 +437,18 @@ function BitrixCard({ isAdmin, onChanged }: { isAdmin: boolean; onChanged: (m: s
   );
 }
 
-export function SettingsTab({ isAdmin, onChanged }: { isAdmin: boolean; onChanged: (m: string) => void }) {
+export function SettingsTab({
+  isAdmin,
+  canWrite,
+  onChanged,
+}: {
+  isAdmin: boolean;
+  canWrite: boolean;
+  onChanged: (m: string) => void;
+}) {
   return (
     <div className={ts.settingsGrid}>
-      <RulesCard onSaved={onChanged} />
+      <RulesCard canWrite={canWrite} onSaved={onChanged} />
       <BitrixCard isAdmin={isAdmin} onChanged={onChanged} />
     </div>
   );

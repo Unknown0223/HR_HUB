@@ -22,11 +22,13 @@ const STATUS_TABS = ['pending', 'postponed', 'accepted', 'rejected', 'expired', 
 
 export function RecommendationsTab({
   reloadKey,
+  canWrite,
   onDecide,
   onOpenEmployee,
   onChanged,
 }: {
   reloadKey: number;
+  canWrite: boolean;
   onDecide: (mode: DecisionMode, target: DecisionTarget) => void;
   onOpenEmployee: (id: string) => void;
   onChanged: (message: string) => void;
@@ -94,9 +96,11 @@ export function RecommendationsTab({
           ))}
         </div>
         <span className={rs.spacer} />
-        <button type="button" className={`${rs.btn} ${rs.btnSm}`} onClick={() => void recalc()} disabled={busy}>
-          <i className={`fas fa-sync-alt ${busy ? 'fa-spin' : ''}`} aria-hidden /> Пересчитать
-        </button>
+        {canWrite ? (
+          <button type="button" className={`${rs.btn} ${rs.btnSm}`} onClick={() => void recalc()} disabled={busy}>
+            <i className={`fas fa-sync-alt ${busy ? 'fa-spin' : ''}`} aria-hidden /> Пересчитать
+          </button>
+        ) : null}
       </div>
 
       <p className={ts.hint}>
@@ -195,7 +199,7 @@ export function RecommendationsTab({
                       {r.decidedBy ? <span className={ts.sub}>{r.decidedBy}</span> : null}
                     </td>
                     <td onClick={(e) => e.stopPropagation()}>
-                      {open ? (
+                      {open && canWrite ? (
                         <div className={ts.actions} style={{ flexWrap: 'nowrap' }}>
                           <button
                             type="button"

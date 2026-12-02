@@ -53,6 +53,7 @@
     "smoke:users-admin": "node scripts/smoke-users-admin.js",
     "smoke:role-access": "node scripts/smoke-role-access-acl.js",
     "smoke:pages-1-3": "node scripts/smoke-pages-1-3.js",
+    "smoke:pages-4-tenure": "node scripts/smoke-pages-4-tenure.js",
     "ensure:demo-acl": "node scripts/ensure-demo-acl-users.mjs",
     "smoke:countries": "node scripts/smoke-countries.js",
     "smoke:banks": "node scripts/smoke-banks.js",

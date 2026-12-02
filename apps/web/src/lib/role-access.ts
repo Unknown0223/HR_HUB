@@ -57,6 +57,16 @@ export function canMutateEmployees(role?: string | null) {
   return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
 }
 
+/** Raise rules + decisions on /tenure (managers never write). */
+export function canMutateTenure(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Bitrix webhook test/sync — portal credential, admins only. */
+export function canOperateTenureBitrix(role?: string | null) {
+  return role === 'platform_admin' || role === 'tenant_admin';
+}
+
 /** Post-login / ACL-fallback home: employees must not land on /dashboard (API 403). */
 export function homeHrefForRole(role?: string | null, allowed: string[] = []) {
   if (canUseDashboardApi(role)) return '/dashboard';
