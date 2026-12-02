@@ -63,17 +63,28 @@ export function useAiChat(opts: {
   }, [convId]);
 
   const pending = conv?.messages.some((m) => m.status === 'pending') ?? false;
+  const pollFails = useRef(0);
 
   useEffect(() => {
-    if (!pending || !conv) return;
+    if (!pending || !conv) {
+      pollFails.current = 0;
+      return;
+    }
     const id = conv.id;
     const t = window.setTimeout(() => {
       apiFetch<AiConversation>(`/api/ai/conversations/${id}`)
         .then((c) => {
+          pollFails.current = 0;
           setConv((cur) => (cur?.id === c.id ? c : cur));
           if (!c.messages.some((m) => m.status === 'pending')) changedRef.current?.();
         })
-        .catch(() => setConv((cur) => (cur ? { ...cur } : cur)));
+        .catch((e) => {
+          pollFails.current += 1;
+          setConv((cur) => (cur ? { ...cur } : cur));
+          if (pollFails.current >= 3) {
+            setError(e instanceof Error ? e.message : 'Не удалось обновить ответ ассистента');
+          }
+        });
     }, POLL_MS);
     return () => window.clearTimeout(t);
   }, [conv, pending]);

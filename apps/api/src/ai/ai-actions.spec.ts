@@ -2,7 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
-import { apiAllowed, pageAllowed, pagesForApi, TOOL_PAGES } from './ai-access';
+import {
+  aiPageAllowed,
+  apiAllowed,
+  canAutoApproveAi,
+  pageAllowed,
+  pagesForApi,
+  TOOL_PAGES,
+} from './ai-access';
 import {
   claimsNoMethod,
   confirmationReply,
@@ -81,6 +88,28 @@ test('page grants map API paths to pages', () => {
   assert.equal(apiAllowed({ bypass: false, allowed: ['/payroll'] }, '/api/payroll/accruals'), true);
   assert.equal(pageAllowed(LIMITED, TOOL_PAGES.payroll_summary), false);
   assert.equal(pageAllowed(LIMITED, TOOL_PAGES.find_employees), true);
+  // attendance_today must follow attendance/dashboard grants — never "always"
+  assert.notEqual(TOOL_PAGES.attendance_today, 'always');
+  assert.equal(pageAllowed(LIMITED, TOOL_PAGES.attendance_today), false);
+  assert.equal(
+    pageAllowed({ bypass: false, allowed: ['/attendance'] }, TOOL_PAGES.attendance_today),
+    true,
+  );
+  assert.equal(
+    pageAllowed({ bypass: false, allowed: ['/dashboard'] }, TOOL_PAGES.attendance_today),
+    true,
+  );
+});
+
+test('AI page grant and auto-approve policy', () => {
+  assert.equal(aiPageAllowed({ bypass: true, allowed: [] }), true);
+  assert.equal(aiPageAllowed({ bypass: false, allowed: ['/employees'] }), false);
+  assert.equal(aiPageAllowed({ bypass: false, allowed: ['/ai-assistant'] }), true);
+  assert.equal(canAutoApproveAi('platform_admin'), true);
+  assert.equal(canAutoApproveAi('tenant_admin'), true);
+  assert.equal(canAutoApproveAi('hr'), true);
+  assert.equal(canAutoApproveAi('manager'), false);
+  assert.equal(canAutoApproveAi('employee'), false);
 });
 
 test('api_call validation', () => {

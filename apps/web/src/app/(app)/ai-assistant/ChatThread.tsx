@@ -23,7 +23,13 @@ import rs from '../catalog/recruitment.module.css';
 import ai from './ai.module.css';
 import { Markdown } from './Markdown';
 import { PresentationCard } from './PresentationCard';
+import { getSession } from '@/lib/api';
 import { useAiWatchId, type AiChat } from './useAiChat';
+
+function canShowAutoApprove() {
+  const role = getSession()?.user?.role;
+  return role === 'platform_admin' || role === 'tenant_admin' || role === 'hr';
+}
 
 const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
 
@@ -564,15 +570,19 @@ export function Composer({
         )}
       </form>
       <div className={ai.composerBar}>
-        <label className={ai.autoToggle} title="Если включено, изменения выполняются без подтверждения (кроме удаления)">
-          <input
-            type="checkbox"
-            checked={chat.conv?.autoApprove ?? false}
-            disabled={disabled}
-            onChange={(e) => void chat.patch({ autoApprove: e.target.checked })}
-          />
-          Выполнять без подтверждения
-        </label>
+        {canShowAutoApprove() ? (
+          <label className={ai.autoToggle} title="Если включено, изменения выполняются без подтверждения (кроме удаления)">
+            <input
+              type="checkbox"
+              checked={chat.conv?.autoApprove ?? false}
+              disabled={disabled}
+              onChange={(e) => void chat.patch({ autoApprove: e.target.checked })}
+            />
+            Выполнять без подтверждения
+          </label>
+        ) : (
+          <span />
+        )}
         {chat.error ? <span className={ai.errorText}>{chat.error}</span> : null}
       </div>
     </div>

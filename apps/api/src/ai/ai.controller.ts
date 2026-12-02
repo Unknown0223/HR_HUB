@@ -53,8 +53,8 @@ export class AiController {
   constructor(private readonly ai: AiAssistantService) {}
 
   @Get('status')
-  status(@CurrentTenant() t: string | null) {
-    return this.ai.status(this.ai.requireTenant(t));
+  status(@CurrentTenant() t: string | null, @CurrentUser() user: AuthUser) {
+    return this.ai.status(this.ai.requireTenant(t), user);
   }
 
   @Get('conversations')

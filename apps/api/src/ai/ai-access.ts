@@ -60,12 +60,24 @@ export function apiAllowed(access: MyAccess, apiPath: string): boolean {
   return pageAllowed(access, pagesForApi(apiPath));
 }
 
+/** UI + API must both require the AI assistant page grant (bypass roles excepted). */
+export const AI_PAGE = '/ai-assistant';
+
+export function aiPageAllowed(access: MyAccess): boolean {
+  return pageAllowed(access, [AI_PAGE]);
+}
+
+/** Unattended write mode — only HR/admins, never managers/employees. */
+export function canAutoApproveAi(role?: string | null): boolean {
+  return role === 'platform_admin' || role === 'tenant_admin' || role === 'hr';
+}
+
 /** Pages behind each analytics tool; the tool is offered only if one of them is open. */
 export const TOOL_PAGES: Record<string, string[] | 'always'> = {
   list_divisions: ['/divisions', '/employees'],
   headcount_snapshot: ['/employees'],
   find_employees: ['/employees'],
-  attendance_today: 'always',
+  attendance_today: ['/attendance', '/dashboard'],
   attendance_period: ['/attendance', '/reports'],
   hires_dismissals: ['/employees', '/catalog/dismissal-analytics', '/catalog/personnel-changes'],
   manager_turnover: ['/catalog/dismissal-analytics'],

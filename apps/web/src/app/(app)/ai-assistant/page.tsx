@@ -150,6 +150,7 @@ function ChatTab({ isAdmin, onOpenSettings }: { isAdmin: boolean; onOpenSettings
   const [divisions, setDivisions] = useState<Division[]>([]);
   const [status, setStatus] = useState<AiStatus | null>(null);
   const [name, setName] = useState('');
+  const [listError, setListError] = useState('');
 
   useEffect(() => {
     const parts = (getSession()?.user.fullName ?? '').trim().split(/\s+/);
@@ -159,8 +160,9 @@ function ChatTab({ isAdmin, onOpenSettings }: { isAdmin: boolean; onOpenSettings
   const loadList = useCallback(async () => {
     try {
       setItems(await apiFetch<AiConversationItem[]>('/api/ai/conversations'));
-    } catch {
-      /* the list is secondary; the chat still works */
+      setListError('');
+    } catch (e) {
+      setListError(e instanceof Error ? e.message : 'Не удалось загрузить список бесед');
     }
   }, []);
 
@@ -239,7 +241,16 @@ function ChatTab({ isAdmin, onOpenSettings }: { isAdmin: boolean; onOpenSettings
               ))}
             </div>
           ))}
-          {!items.length ? <p className={ai.sideEmpty}>Бесед пока нет</p> : null}
+          {listError ? (
+            <p className={ai.sideEmpty} role="alert">
+              {listError}{' '}
+              <button type="button" className={ai.newBtn} style={{ marginTop: 8 }} onClick={() => void loadList()}>
+                Повторить
+              </button>
+            </p>
+          ) : !items.length ? (
+            <p className={ai.sideEmpty}>Бесед пока нет</p>
+          ) : null}
         </div>
       </aside>
 

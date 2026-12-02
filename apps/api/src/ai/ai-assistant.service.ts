@@ -1,9 +1,17 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import type { AuthUser } from '../auth/current-user.decorator';
 import { SettingsService } from '../settings/settings.service';
-import { pageAllowed, TOOL_PAGES, type MyAccess } from './ai-access';
+import { aiPageAllowed, canAutoApproveAi, pageAllowed, TOOL_PAGES, type MyAccess } from './ai-access';
 import {
   ACTION_TOOL_SPECS,
   API_CALL_TOOL,
@@ -238,7 +246,8 @@ export class AiAssistantService {
     return tenantId;
   }
 
-  async status(tenantId: string) {
+  async status(tenantId: string, user: AuthUser) {
+    await this.requireAiPage(tenantId, user);
     const providers = await this.settings.resolved(tenantId);
     return {
       configured: providers.length > 0,
@@ -247,6 +256,7 @@ export class AiAssistantService {
   }
 
   async list(tenantId: string, user: AuthUser) {
+    await this.requireAiPage(tenantId, user);
     return this.prisma.aiConversation.findMany({
       where: { tenantId, userId: user.userId },
       orderBy: { updatedAt: 'desc' },
@@ -256,6 +266,7 @@ export class AiAssistantService {
   }
 
   async create(tenantId: string, user: AuthUser, filters: unknown) {
+    await this.requireAiPage(tenantId, user);
     const conv = await this.prisma.aiConversation.create({
       data: {
         tenantId,
@@ -274,6 +285,7 @@ export class AiAssistantService {
   }
 
   async get(tenantId: string, user: AuthUser, id: string) {
+    await this.requireAiPage(tenantId, user);
     const conv = await this.own(tenantId, user, id);
     // A restart kills in-flight jobs; their placeholders must not spin forever.
     await this.prisma.aiMessage.updateMany({
@@ -305,7 +317,7 @@ export class AiAssistantService {
       id: conv.id,
       title: conv.title,
       filters: conv.filters ?? {},
-      autoApprove: conv.autoApprove,
+      autoApprove: canAutoApproveAi(user.role) ? conv.autoApprove : false,
       updatedAt: conv.updatedAt,
       messages,
       pendingAttachments,
@@ -313,20 +325,27 @@ export class AiAssistantService {
   }
 
   async update(tenantId: string, user: AuthUser, id: string, dto: { title?: string; filters?: unknown; autoApprove?: boolean }) {
+    await this.requireAiPage(tenantId, user);
     await this.own(tenantId, user, id);
+    if (dto.autoApprove === true && !canAutoApproveAi(user.role)) {
+      throw new ForbiddenException('Автовыполнение доступно только HR и администраторам');
+    }
     const title = dto.title?.trim().slice(0, 120);
     await this.prisma.aiConversation.update({
       where: { id },
       data: {
         ...(title ? { title } : {}),
         ...(dto.filters !== undefined ? { filters: sanitizeFilters(dto.filters) as Prisma.InputJsonValue } : {}),
-        ...(typeof dto.autoApprove === 'boolean' ? { autoApprove: dto.autoApprove } : {}),
+        ...(typeof dto.autoApprove === 'boolean'
+          ? { autoApprove: canAutoApproveAi(user.role) ? dto.autoApprove : false }
+          : {}),
       },
     });
     return this.get(tenantId, user, id);
   }
 
   async remove(tenantId: string, user: AuthUser, id: string) {
+    await this.requireAiPage(tenantId, user);
     await this.own(tenantId, user, id);
     await this.prisma.aiConversation.delete({ where: { id } });
     return { ok: true };
@@ -340,6 +359,7 @@ export class AiAssistantService {
     id: string,
     files: { originalname: string; mimetype: string; size: number; buffer: Buffer }[],
   ) {
+    await this.requireAiPage(tenantId, user);
     await this.own(tenantId, user, id);
     if (!files?.length) throw new BadRequestException('Файлы не получены');
     if (files.length > MAX_FILES) throw new BadRequestException(`Не более ${MAX_FILES} файлов за раз`);
@@ -385,12 +405,14 @@ export class AiAssistantService {
   }
 
   async attachmentPreview(tenantId: string, user: AuthUser, attachmentId: string) {
+    await this.requireAiPage(tenantId, user);
     const att = await this.ownAttachment(tenantId, user, attachmentId);
     if (!att.data) throw new NotFoundException('Нет изображения');
     return { mime: att.mime, data: Buffer.from(att.data) };
   }
 
   async removeAttachment(tenantId: string, user: AuthUser, attachmentId: string) {
+    await this.requireAiPage(tenantId, user);
     const att = await this.ownAttachment(tenantId, user, attachmentId);
     if (att.messageId) throw new BadRequestException('Вложение уже отправлено');
     await this.prisma.aiAttachment.delete({ where: { id: att.id } });
@@ -401,6 +423,7 @@ export class AiAssistantService {
 
   /** Stops the running reply; the message is closed right away even if the job lives elsewhere. */
   async stop(tenantId: string, user: AuthUser, id: string) {
+    await this.requireAiPage(tenantId, user);
     await this.own(tenantId, user, id);
     const pending = await this.prisma.aiMessage.findMany({ where: { conversationId: id, role: 'assistant', status: 'pending' } });
     for (const msg of pending) {
@@ -458,6 +481,7 @@ export class AiAssistantService {
     dto: { content?: string; navMap?: string; attachmentIds?: string[]; page?: unknown; lang?: string },
     token: string,
   ) {
+    await this.requireAiPage(tenantId, user);
     const conv = await this.own(tenantId, user, id);
     const ids = [...new Set((dto.attachmentIds ?? []).filter((x) => UUID.test(x)))];
     const attachments = ids.length
@@ -559,10 +583,24 @@ export class AiAssistantService {
       navMap: typeof dto.navMap === 'string' ? dto.navMap.slice(0, 6000) : null,
       page,
       lang: dto.lang === 'uz' ? 'uz' : 'ru',
-      autoApprove: conv.autoApprove,
+      autoApprove: canAutoApproveAi(user.role) && conv.autoApprove,
       history,
       question,
-    }).catch((e) => this.logger.error(`AI job failed: ${(e as Error).message}`));
+    }).catch(async (e) => {
+      this.logger.error(`AI job failed: ${(e as Error).message}`);
+      await this.prisma.aiMessage
+        .updateMany({
+          where: { id: reply.id, status: 'pending' },
+          data: {
+            status: 'error',
+            content: 'Не удалось выполнить запрос',
+            meta: {
+              error: { title: 'Не удалось выполнить запрос', hint: (e as Error).message.slice(0, 300) },
+            } as Prisma.InputJsonValue,
+          },
+        })
+        .catch(() => undefined);
+    });
     return this.get(tenantId, user, id);
   }
 
@@ -574,6 +612,7 @@ export class AiAssistantService {
     dto: { messageId: string; actionIds?: string[]; approve: boolean; navMap?: string; page?: unknown; lang?: string },
     token: string,
   ) {
+    await this.requireAiPage(tenantId, user);
     const conv = await this.own(tenantId, user, id);
     const msg = await this.prisma.aiMessage.findFirst({
       where: { id: dto.messageId, conversationId: id, role: 'assistant', status: 'done' },
@@ -657,12 +696,29 @@ export class AiAssistantService {
         navMap: typeof dto.navMap === 'string' ? dto.navMap.slice(0, 6000) : null,
         page,
         lang: dto.lang === 'uz' ? 'uz' : 'ru',
-        autoApprove: conv.autoApprove,
+        autoApprove: canAutoApproveAi(user.role) && conv.autoApprove,
         history,
         question: `Пользователь подтвердил действия. Результаты выполнения:\n${report}\n\nСообщи итог: что сделано (ключевые данные из ответов), что не получилось и почему. Если для завершения исходной задачи нужны ещё шаги — выполни их. Добавь разделы «Что сделано» и «Как сделать самому».`,
         initialSteps: steps,
       });
-    })().catch((e) => this.logger.error(`AI actions failed: ${(e as Error).message}`));
+    })().catch(async (e) => {
+      this.logger.error(`AI actions failed: ${(e as Error).message}`);
+      await this.prisma.aiMessage
+        .updateMany({
+          where: { id: reply.id, status: 'pending' },
+          data: {
+            status: 'error',
+            content: 'Не удалось выполнить подтверждённые действия',
+            meta: {
+              error: {
+                title: 'Не удалось выполнить подтверждённые действия',
+                hint: (e as Error).message.slice(0, 300),
+              },
+            } as Prisma.InputJsonValue,
+          },
+        })
+        .catch(() => undefined);
+    });
     return this.get(tenantId, user, id);
   }
 
@@ -717,9 +773,19 @@ export class AiAssistantService {
   private async accessOf(tenantId: string, user: AuthUser): Promise<MyAccess> {
     try {
       return await this.appSettings.getMyAccess(tenantId, user);
-    } catch {
-      return { bypass: false, allowed: [] };
+    } catch (e) {
+      this.logger.warn(`AI access check failed: ${(e as Error).message}`);
+      throw new ServiceUnavailableException('Не удалось проверить права доступа. Повторите позже.');
     }
+  }
+
+  /** Enforces the same /ai-assistant page grant the web sidebar uses. */
+  private async requireAiPage(tenantId: string, user: AuthUser): Promise<MyAccess> {
+    const access = await this.accessOf(tenantId, user);
+    if (!aiPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к AI-ассистенту');
+    }
+    return access;
   }
 
   /**
@@ -744,8 +810,17 @@ export class AiAssistantService {
       ...(job.page ? { page: job.page } : {}),
     };
     const { signal } = this.track(job.replyId);
-    const checkStop = () => {
+    /** Local abort + DB status so Stop works across API replicas. */
+    const checkStop = async () => {
       if (signal.aborted) throw new Error('stopped');
+      const row = await this.prisma.aiMessage.findFirst({
+        where: { id: job.replyId },
+        select: { status: true },
+      });
+      if (!row || row.status !== 'pending') {
+        this.running.get(job.replyId)?.abort();
+        throw new Error('stopped');
+      }
     };
     const save = () =>
       signal.aborted
@@ -894,7 +969,7 @@ export class AiAssistantService {
         }
         writes++;
         meta.actions = [...(meta.actions ?? []), action];
-        checkStop();
+        await checkStop();
         action.status = 'running';
         await step(`Выполняю (${action.ref}): ${action.summary}`, 'action');
         const res = await this.execute(job.caller, job.conversationId, action, meta.actions);
@@ -905,9 +980,9 @@ export class AiAssistantService {
       };
 
       for (let i = 0; i < MAX_STEPS && !final; i++) {
-        checkStop();
+        await checkStop();
         const { result, provider } = await chat({ messages, tools: specs });
-        checkStop();
+        await checkStop();
         meta.provider = provider.label;
         meta.model = provider.model;
         if (result.usage) {
@@ -944,7 +1019,7 @@ export class AiAssistantService {
         }
         messages.push({ role: 'assistant', content: result.content ?? '', tool_calls: result.toolCalls });
         for (const call of result.toolCalls) {
-          checkStop();
+          await checkStop();
           const name = call.function.name;
           let output: string;
           if (!allowedTools.has(name)) {
@@ -975,13 +1050,13 @@ export class AiAssistantService {
       }
 
       if (!final) {
-        checkStop();
+        await checkStop();
         await step('Формирую ответ');
         messages.push({ role: 'user', content: 'Подведи итог по уже полученным данным, без новых вызовов инструментов.' });
         const { result } = await chat({ messages });
         final = result.content.trim();
       }
-      checkStop();
+      await checkStop();
 
       await this.prisma.aiMessage.updateMany({
         where: { id: job.replyId, status: 'pending' },
@@ -993,7 +1068,7 @@ export class AiAssistantService {
         },
       });
     } catch (e) {
-      if (signal.aborted) {
+      if (signal.aborted || (e as Error).message === 'stopped') {
         await this.finishStopped(job.replyId, meta);
         return;
       }
