@@ -192,6 +192,36 @@ export function canMutateLocations(role?: string | null) {
   return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
 }
 
+/** Графики работы — HR/admins; managers read-only. */
+export function canMutateWorkSchedules(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Производственные календари — HR/admins; managers read-only. */
+export function canMutateProductionCalendars(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Индивидуальные графики — HR/admins; managers read-only. */
+export function canMutateScheduleOverrides(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Индивидуальные графики для позиций — HR/admins; managers read-only. */
+export function canMutatePositionSchedules(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Расписания — HR/admins; managers read-only. */
+export function canMutateRosters(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Список смен расписания — HR/admins; managers read-only. */
+export function canMutateScheduleShifts(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
 /** Bitrix webhook test/sync — portal credential, admins only. */
 export function canOperateTenureBitrix(role?: string | null) {
   return role === 'platform_admin' || role === 'tenant_admin';

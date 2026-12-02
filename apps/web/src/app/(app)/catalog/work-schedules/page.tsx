@@ -11,9 +11,10 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
 import type { ColumnDef } from '@/lib/catalog-columns';
 import { downloadCsv } from '@/lib/csv';
+import { canMutateWorkSchedules } from '@/lib/role-access';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import { WorkScheduleFormModal } from './WorkScheduleFormModal';
 import styles from './page.module.css';
@@ -121,6 +122,7 @@ function WorkSchedulesInner() {
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const prefs = useTablePrefs(workSchedulePrefs);
+  const canWrite = canMutateWorkSchedules(getSession()?.user?.role);
   const q = filters.q;
   const nameFilter = filters.name;
   const codeFilter = filters.code;
@@ -144,7 +146,7 @@ function WorkSchedulesInner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : workSchedulePrefs.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
 
   async function load() {
     setLoading(true);
@@ -389,10 +391,12 @@ function WorkSchedulesInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <FilterPanel
             inline
             open={filtersOpen}
@@ -448,7 +452,7 @@ function WorkSchedulesInner() {
 
       {error ? <p className={styles.error}>{error}</p> : null}
 
-      {checkedIds.length > 0 ? (
+      {canWrite && checkedIds.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{checkedIds.length}</strong>
@@ -496,17 +500,19 @@ function WorkSchedulesInner() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th className={styles.checkCol}>
-                  <input
-                    type="checkbox"
-                    checked={allPageChecked}
-                    ref={(el) => {
-                      if (el) el.indeterminate = somePageChecked;
-                    }}
-                    onChange={(e) => toggleAllPage(e.target.checked)}
-                    aria-label="Выбрать все"
-                  />
-                </th>
+                {canWrite ? (
+                  <th className={styles.checkCol}>
+                    <input
+                      type="checkbox"
+                      checked={allPageChecked}
+                      ref={(el) => {
+                        if (el) el.indeterminate = somePageChecked;
+                      }}
+                      onChange={(e) => toggleAllPage(e.target.checked)}
+                      aria-label="Выбрать все"
+                    />
+                  </th>
+                ) : null}
                 {visibleCols.map((key) => (
                   <th key={key}>{prefs.labelOf(key)}</th>
                 ))}
@@ -523,7 +529,7 @@ function WorkSchedulesInner() {
               {!loading && !displayRows.length ? (
                 <tr>
                   <td colSpan={colCount} className={styles.empty}>
-                    Нет данных — нажмите «Создать»
+                    {canWrite ? 'Нет данных — нажмите «Создать»' : 'Нет данных'}
                   </td>
                 </tr>
               ) : null}
@@ -537,15 +543,17 @@ function WorkSchedulesInner() {
                       onClick={() => setSelectedId(open ? null : row.id)}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td className={styles.checkCol}>
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleCheck(row.id)}
-                          onClick={(e) => e.stopPropagation()}
-                          aria-label={`Выбрать ${row.name}`}
-                        />
-                      </td>
+                      {canWrite ? (
+                        <td className={styles.checkCol}>
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleCheck(row.id)}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Выбрать ${row.name}`}
+                          />
+                        </td>
+                      ) : null}
                       {visibleCols.map((key) => {
                         if (key === 'name') {
                           return (
@@ -583,30 +591,36 @@ function WorkSchedulesInner() {
                               <i className="fas fa-eye" aria-hidden />
                               Открыть
                             </Link>
-                            <button type="button" onClick={() => openEdit(row.id)}>
-                              <i className="fas fa-pen" aria-hidden />
-                              Изменить
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => void toggleActive(row, !row.isActive)}
-                            >
-                              <i
-                                className={row.isActive ? 'fas fa-ban' : 'fas fa-check'}
-                                aria-hidden
-                              />
-                              {row.isActive ? 'Деактивировать' : 'Активировать'}
-                            </button>
-                            <button
-                              type="button"
-                              className={styles.danger}
-                              disabled={busy}
-                              onClick={() => void remove(row)}
-                            >
-                              <i className="fas fa-trash" aria-hidden />
-                              Удалить
-                            </button>
+                            {canWrite ? (
+                              <button type="button" onClick={() => openEdit(row.id)}>
+                                <i className="fas fa-pen" aria-hidden />
+                                Изменить
+                              </button>
+                            ) : null}
+                            {canWrite ? (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void toggleActive(row, !row.isActive)}
+                              >
+                                <i
+                                  className={row.isActive ? 'fas fa-ban' : 'fas fa-check'}
+                                  aria-hidden
+                                />
+                                {row.isActive ? 'Деактивировать' : 'Активировать'}
+                              </button>
+                            ) : null}
+                            {canWrite ? (
+                              <button
+                                type="button"
+                                className={styles.danger}
+                                disabled={busy}
+                                onClick={() => void remove(row)}
+                              >
+                                <i className="fas fa-trash" aria-hidden />
+                                Удалить
+                              </button>
+                            ) : null}
                           </div>
                         </td>
                       </tr>
@@ -625,7 +639,7 @@ function WorkSchedulesInner() {
       </div>
 
       <WorkScheduleFormModal
-        open={modalOpen}
+        open={canWrite && modalOpen}
         editId={editId}
         initialKind={createKind}
         onClose={closeModal}

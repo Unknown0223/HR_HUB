@@ -12,8 +12,9 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
+import { canMutateProductionCalendars } from '@/lib/role-access';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import { ProductionCalendarForm } from './ProductionCalendarForm';
 import styles from './page.module.css';
@@ -60,6 +61,7 @@ function ProductionCalendarsInner() {
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl(FILTER_KEYS);
   const prefs = useTablePrefs(productionCalendarListPrefs);
+  const canWrite = canMutateProductionCalendars(getSession()?.user?.role);
   const [rows, setRows] = useState<Row[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -72,7 +74,7 @@ function ProductionCalendarsInner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : productionCalendarListPrefs.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
 
   async function load() {
     setLoading(true);
@@ -164,13 +166,15 @@ function ProductionCalendarsInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button
-            type="button"
-            className={styles.createBtn}
-            onClick={() => setCreateOpen(true)}
-          >
-            Создать
-          </button>
+          {canWrite ? (
+            <button
+              type="button"
+              className={styles.createBtn}
+              onClick={() => setCreateOpen(true)}
+            >
+              Создать
+            </button>
+          ) : null}
           <Link href="/catalog/work-schedules" className={styles.closeBtn}>
             Закрыть
           </Link>
@@ -208,7 +212,7 @@ function ProductionCalendarsInner() {
         <table className={styles.table}>
           <thead>
             <tr>
-              <th className={styles.checkCol} />
+              {canWrite ? <th className={styles.checkCol} /> : null}
               {visibleCols.map((key) => (
                 <th key={key}>{prefs.labelOf(key)}</th>
               ))}
@@ -225,7 +229,7 @@ function ProductionCalendarsInner() {
             {!loading && !displayRows.length ? (
               <tr>
                 <td colSpan={colCount} className={styles.empty}>
-                  Нет данных
+                  {canWrite ? 'Нет данных — нажмите «Создать»' : 'Нет данных'}
                 </td>
               </tr>
             ) : null}
@@ -238,14 +242,16 @@ function ProductionCalendarsInner() {
                     onClick={() => setSelectedId(open ? null : row.id)}
                     style={{ cursor: 'pointer' }}
                   >
-                    <td>
-                      <input
-                        type="checkbox"
-                        checked={open}
-                        onChange={() => setSelectedId(open ? null : row.id)}
-                        onClick={(e) => e.stopPropagation()}
-                      />
-                    </td>
+                    {canWrite ? (
+                      <td>
+                        <input
+                          type="checkbox"
+                          checked={open}
+                          onChange={() => setSelectedId(open ? null : row.id)}
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                      </td>
+                    ) : null}
                     {visibleCols.map((key) => (
                       <td key={key}>{productionCalendarCell(row, key) || '—'}</td>
                     ))}
@@ -255,15 +261,17 @@ function ProductionCalendarsInner() {
                       <td colSpan={colCount}>
                         <div className={styles.rowActions}>
                           <Link href={`/catalog/production-calendars/${row.id}`}>
-                            Изменить
+                            {canWrite ? 'Изменить' : 'Открыть'}
                           </Link>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void remove(row)}
-                          >
-                            Удалить
-                          </button>
+                          {canWrite ? (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void remove(row)}
+                            >
+                              Удалить
+                            </button>
+                          ) : null}
                         </div>
                       </td>
                     </tr>
@@ -276,7 +284,7 @@ function ProductionCalendarsInner() {
       </div>
 
       <FormModal
-        open={createOpen}
+        open={canWrite && createOpen}
         title="Производственный календарь (создание)"
         width="xl"
         onClose={closeCreate}

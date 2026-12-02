@@ -16,8 +16,12 @@ import {
   canMutateGradeHistory,
   canMutateGrades,
   canMutateLocations,
+  canMutatePositionSchedules,
   canMutatePositions,
   canMutateRelatives,
+  canMutateRosters,
+  canMutateScheduleOverrides,
+  canMutateScheduleShifts,
   canMutateTariffApprovals,
   canMutateTariffGroups,
 } from '@/lib/role-access';
@@ -570,7 +574,15 @@ export default function CatalogResourcePage() {
                     ? canMutateCareerPaths(role)
                     : resource === 'location-types'
                       ? canMutateLocations(role)
-                      : true;
+                      : resource === 'schedule-overrides'
+                        ? canMutateScheduleOverrides(role)
+                        : resource === 'position-schedules'
+                          ? canMutatePositionSchedules(role)
+                          : resource === 'rosters'
+                            ? canMutateRosters(role)
+                            : resource === 'schedule-shifts'
+                              ? canMutateScheduleShifts(role)
+                              : true;
   const urlType = searchParams?.get('type') || typeFromFilter;
   const legacy = LEGACY_ROUTES[resource];
   const canExportExcel = !['persons', 'hr-documents'].includes(resource);

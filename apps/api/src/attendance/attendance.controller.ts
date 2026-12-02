@@ -84,6 +84,12 @@ import {
   problemsPageAllowed,
   type MyAccess,
 } from './attendance-access';
+import {
+  canMutateProductionCalendars,
+  canMutateWorkSchedules,
+  productionCalendarsPageAllowed,
+  workSchedulesPageAllowed,
+} from '../catalog/schedules-access';
 
 @ApiTags('attendance')
 @Controller('attendance')
@@ -751,77 +757,128 @@ export class AttendanceController {
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('schedules')
   @ApiQuery({ name: 'mode', required: false, description: 'rosters = include assigned employees' })
-  listSchedules(
+  async listSchedules(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('mode') mode?: string,
   ) {
-    return this.attendance.listSchedules(this.attendance.requireTenant(tenantId), mode);
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      workSchedulesPageAllowed,
+      'Нет доступа к разделу «Графики работы»',
+    );
+    return this.attendance.listSchedules(tid, mode);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('schedules/:id')
-  getSchedule(
+  async getSchedule(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.attendance.getSchedule(this.attendance.requireTenant(tenantId), id);
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      workSchedulesPageAllowed,
+      'Нет доступа к разделу «Графики работы»',
+    );
+    return this.attendance.getSchedule(tid, id);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('schedules')
-  createSchedule(
+  async createSchedule(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: CreateScheduleDto,
   ) {
-    return this.attendance.createSchedule(
-      this.attendance.requireTenant(tenantId),
-      dto,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      workSchedulesPageAllowed,
+      'Нет доступа к разделу «Графики работы»',
     );
+    this.requireMutate(
+      canMutateWorkSchedules(user.role),
+      'Недостаточно прав для изменения графиков работы',
+    );
+    return this.attendance.createSchedule(tid, dto);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Patch('schedules/:id')
-  updateSchedule(
+  async updateSchedule(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: UpdateScheduleDto,
   ) {
-    return this.attendance.updateSchedule(
-      this.attendance.requireTenant(tenantId),
-      id,
-      dto,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      workSchedulesPageAllowed,
+      'Нет доступа к разделу «Графики работы»',
     );
+    this.requireMutate(
+      canMutateWorkSchedules(user.role),
+      'Недостаточно прав для изменения графиков работы',
+    );
+    return this.attendance.updateSchedule(tid, id, dto);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Delete('schedules/:id')
-  deleteSchedule(
+  async deleteSchedule(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.attendance.deleteSchedule(this.attendance.requireTenant(tenantId), id);
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      workSchedulesPageAllowed,
+      'Нет доступа к разделу «Графики работы»',
+    );
+    this.requireMutate(
+      canMutateWorkSchedules(user.role),
+      'Недостаточно прав для изменения графиков работы',
+    );
+    return this.attendance.deleteSchedule(tid, id);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('schedules/:id/fill')
-  fillSchedule(
+  async fillSchedule(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body()
     body?: { year?: number; weekPattern?: string; dayNormHours?: number },
   ) {
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      workSchedulesPageAllowed,
+      'Нет доступа к разделу «Графики работы»',
+    );
+    this.requireMutate(
+      canMutateWorkSchedules(user.role),
+      'Недостаточно прав для изменения графиков работы',
+    );
     return this.attendance.fillScheduleYear(
-      this.attendance.requireTenant(tenantId),
+      tid,
       id,
       body as { year?: number; weekPattern?: '6/1' | '5/1' | '5/2'; dayNormHours?: number },
     );
@@ -829,18 +886,25 @@ export class AttendanceController {
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('schedules/:id/assign')
-  assignSchedule(
+  async assignSchedule(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: AssignScheduleDto,
   ) {
-    return this.attendance.assignSchedule(
-      this.attendance.requireTenant(tenantId),
-      id,
-      dto.employeeId,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      workSchedulesPageAllowed,
+      'Нет доступа к разделу «Графики работы»',
     );
+    this.requireMutate(
+      canMutateWorkSchedules(user.role),
+      'Недостаточно прав для изменения графиков работы',
+    );
+    return this.attendance.assignSchedule(tid, id, dto.employeeId);
   }
 
   // --- Production calendars ---
@@ -848,82 +912,124 @@ export class AttendanceController {
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('production-calendars')
-  listProductionCalendars(@CurrentTenant() tenantId: string | null) {
-    return this.attendance.listProductionCalendars(
-      this.attendance.requireTenant(tenantId),
+  async listProductionCalendars(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      productionCalendarsPageAllowed,
+      'Нет доступа к разделу «Производственные календари»',
     );
+    return this.attendance.listProductionCalendars(tid);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('production-calendars/:id')
-  getProductionCalendar(
+  async getProductionCalendar(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.attendance.getProductionCalendar(
-      this.attendance.requireTenant(tenantId),
-      id,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      productionCalendarsPageAllowed,
+      'Нет доступа к разделу «Производственные календари»',
     );
+    return this.attendance.getProductionCalendar(tid, id);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('production-calendars')
-  createProductionCalendar(
+  async createProductionCalendar(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: CreateProductionCalendarDto,
   ) {
-    return this.attendance.createProductionCalendar(
-      this.attendance.requireTenant(tenantId),
-      dto,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      productionCalendarsPageAllowed,
+      'Нет доступа к разделу «Производственные календари»',
     );
+    this.requireMutate(
+      canMutateProductionCalendars(user.role),
+      'Недостаточно прав для изменения производственных календарей',
+    );
+    return this.attendance.createProductionCalendar(tid, dto);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Patch('production-calendars/:id')
-  updateProductionCalendar(
+  async updateProductionCalendar(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: UpdateProductionCalendarDto,
   ) {
-    return this.attendance.updateProductionCalendar(
-      this.attendance.requireTenant(tenantId),
-      id,
-      dto,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      productionCalendarsPageAllowed,
+      'Нет доступа к разделу «Производственные календари»',
     );
+    this.requireMutate(
+      canMutateProductionCalendars(user.role),
+      'Недостаточно прав для изменения производственных календарей',
+    );
+    return this.attendance.updateProductionCalendar(tid, id, dto);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Delete('production-calendars/:id')
-  deleteProductionCalendar(
+  async deleteProductionCalendar(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.attendance.deleteProductionCalendar(
-      this.attendance.requireTenant(tenantId),
-      id,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      productionCalendarsPageAllowed,
+      'Нет доступа к разделу «Производственные календари»',
     );
+    this.requireMutate(
+      canMutateProductionCalendars(user.role),
+      'Недостаточно прав для изменения производственных календарей',
+    );
+    return this.attendance.deleteProductionCalendar(tid, id);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('production-calendars/:id/recalculate')
-  recalculateProductionCalendar(
+  async recalculateProductionCalendar(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.attendance.recalculateProductionCalendar(
-      this.attendance.requireTenant(tenantId),
-      id,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      productionCalendarsPageAllowed,
+      'Нет доступа к разделу «Производственные календари»',
     );
+    this.requireMutate(
+      canMutateProductionCalendars(user.role),
+      'Недостаточно прав для изменения производственных календарей',
+    );
+    return this.attendance.recalculateProductionCalendar(tid, id);
   }
 
   // --- QR ---

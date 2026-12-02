@@ -10,8 +10,9 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
+import { canMutateScheduleShifts } from '@/lib/role-access';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import styles from './page.module.css';
 import shared from '../../../page-shared.module.css';
@@ -154,6 +155,7 @@ function ScheduleShiftsInner() {
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const prefs = useTablePrefs(scheduleShiftsListPrefs);
+  const canWrite = canMutateScheduleShifts(getSession()?.user?.role);
   const defaults = monthBounds();
   const from = filters.from || searchParams.get('from') || defaults.from;
   const to = filters.to || searchParams.get('to') || defaults.to;
@@ -226,7 +228,7 @@ function ScheduleShiftsInner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : scheduleShiftsListPrefs.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
 
   const checkedIds = useMemo(
     () => Object.keys(checked).filter((id) => checked[id]),
@@ -346,15 +348,17 @@ function ScheduleShiftsInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button
-            type="button"
-            className={styles.createBtn}
-            disabled={busy}
-            onClick={() => void rebuild()}
-          >
-            <i className="fas fa-sync" aria-hidden />
-            {busy ? '…' : 'Обновить из расписаний'}
-          </button>
+          {canWrite ? (
+            <button
+              type="button"
+              className={styles.createBtn}
+              disabled={busy}
+              onClick={() => void rebuild()}
+            >
+              <i className="fas fa-sync" aria-hidden />
+              {busy ? '…' : 'Обновить из расписаний'}
+            </button>
+          ) : null}
           <FilterPanel
             inline
             urlSync
@@ -417,7 +421,7 @@ function ScheduleShiftsInner() {
       {error ? <p className={styles.error}>{error}</p> : null}
       {info ? <p className={styles.info}>{info}</p> : null}
 
-      {checkedIds.length > 0 ? (
+      {canWrite && checkedIds.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{checkedIds.length}</strong>
@@ -474,18 +478,20 @@ function ScheduleShiftsInner() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th className={styles.checkCol}>
-                  <input
-                    type="checkbox"
-                    checked={allPageChecked}
-                    ref={(el) => {
-                      if (el) el.indeterminate = somePageChecked;
-                    }}
-                    onChange={(e) => toggleAllPage(e.target.checked)}
-                    disabled={!displayRows.length}
-                    aria-label="Выбрать все"
-                  />
-                </th>
+                {canWrite ? (
+                  <th className={styles.checkCol}>
+                    <input
+                      type="checkbox"
+                      checked={allPageChecked}
+                      ref={(el) => {
+                        if (el) el.indeterminate = somePageChecked;
+                      }}
+                      onChange={(e) => toggleAllPage(e.target.checked)}
+                      disabled={!displayRows.length}
+                      aria-label="Выбрать все"
+                    />
+                  </th>
+                ) : null}
                 {visibleCols.map((key) => (
                   <th key={key}>{prefs.labelOf(key)}</th>
                 ))}
@@ -502,7 +508,9 @@ function ScheduleShiftsInner() {
               {!loading && !displayRows.length ? (
                 <tr>
                   <td colSpan={colCount} className={styles.empty}>
-                    Нет данных — нажмите «Обновить из расписаний»
+                    {canWrite
+                      ? 'Нет данных — нажмите «Обновить из расписаний»'
+                      : 'Нет данных'}
                   </td>
                 </tr>
               ) : null}
@@ -517,15 +525,17 @@ function ScheduleShiftsInner() {
                       onClick={() => setSelectedId(open ? null : row.id)}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td className={styles.checkCol}>
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleCheck(row.id)}
-                          onClick={(e) => e.stopPropagation()}
-                          aria-label={`Выбрать ${empName(row.employee)}`}
-                        />
-                      </td>
+                      {canWrite ? (
+                        <td className={styles.checkCol}>
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleCheck(row.id)}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Выбрать ${empName(row.employee)}`}
+                          />
+                        </td>
+                      ) : null}
                       {visibleCols.map((key) => {
                         if (key === 'employee') {
                           return (
@@ -576,7 +586,7 @@ function ScheduleShiftsInner() {
                         return <td key={key}>{cellOf(row, key) || '—'}</td>;
                       })}
                     </tr>
-                    {open ? (
+                    {open && canWrite ? (
                       <tr className={styles.actionsRow}>
                         <td colSpan={colCount}>
                           <div className={styles.rowActions}>

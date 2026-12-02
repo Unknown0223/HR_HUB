@@ -143,7 +143,14 @@
     "smoke:pages-33-locations": "node scripts/smoke-pages-33-locations.js",
     "smoke:pages-34-location-tracking": "node scripts/smoke-pages-34-location-tracking.js",
     "smoke:pages-35-gps-tracking": "node scripts/smoke-pages-35-gps-tracking.js",
-    "smoke:pages-attendance-deep": "node scripts/smoke-pages-attendance-deep-verify.js"
+    "smoke:pages-attendance-deep": "node scripts/smoke-pages-attendance-deep-verify.js",
+    "smoke:pages-36-work-schedules": "node scripts/smoke-pages-36-work-schedules.js",
+    "smoke:pages-37-production-calendars": "node scripts/smoke-pages-37-production-calendars.js",
+    "smoke:pages-38-schedule-overrides": "node scripts/smoke-pages-38-schedule-overrides.js",
+    "smoke:pages-39-position-schedules": "node scripts/smoke-pages-39-position-schedules.js",
+    "smoke:pages-40-rosters": "node scripts/smoke-pages-40-rosters.js",
+    "smoke:pages-41-schedule-shifts": "node scripts/smoke-pages-41-schedule-shifts.js",
+    "smoke:pages-schedules-deep": "node scripts/smoke-pages-schedules-deep-verify.js"
   },
   "engines": {
     "node": ">=20"

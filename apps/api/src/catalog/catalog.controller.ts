@@ -107,6 +107,17 @@ import {
   isAttendanceStaffRole,
   locationsPageAllowed,
 } from '../attendance/attendance-access';
+import {
+  canMutatePositionSchedules,
+  canMutateRosters,
+  canMutateScheduleOverrides,
+  canMutateScheduleShifts,
+  isSchedulesStaffRole,
+  positionSchedulesPageAllowed,
+  rostersPageAllowed,
+  scheduleOverridesPageAllowed,
+  scheduleShiftsPageAllowed,
+} from './schedules-access';
 
 const PAGE_HARDENED = new Set([
   'gph-contracts',
@@ -127,6 +138,10 @@ const PAGE_HARDENED = new Set([
   'career-paths',
   'career-steps',
   'location-types',
+  'schedule-overrides',
+  'position-schedules',
+  'rosters',
+  'schedule-shifts',
 ]);
 
 @ApiTags('catalog')
@@ -165,6 +180,16 @@ export class CatalogController {
       return 'Нет доступа к разделу «Карьерный путь»';
     }
     if (resource === 'location-types') return 'Нет доступа к разделу «Локации»';
+    if (resource === 'schedule-overrides') {
+      return 'Нет доступа к разделу «Индивидуальные графики»';
+    }
+    if (resource === 'position-schedules') {
+      return 'Нет доступа к разделу «Индивидуальные графики для позиций»';
+    }
+    if (resource === 'rosters') return 'Нет доступа к разделу «Расписания»';
+    if (resource === 'schedule-shifts') {
+      return 'Нет доступа к разделу «Список смен расписания»';
+    }
     return 'Нет доступа к разделу';
   }
 
@@ -217,6 +242,18 @@ export class CatalogController {
     if (resource === 'location-types') {
       return 'Недостаточно прав для изменения типов локаций';
     }
+    if (resource === 'schedule-overrides') {
+      return 'Недостаточно прав для изменения индивидуальных графиков';
+    }
+    if (resource === 'position-schedules') {
+      return 'Недостаточно прав для изменения индивидуальных графиков для позиций';
+    }
+    if (resource === 'rosters') {
+      return 'Недостаточно прав для изменения расписаний';
+    }
+    if (resource === 'schedule-shifts') {
+      return 'Недостаточно прав для изменения смен расписания';
+    }
     return 'Недостаточно прав для изменения';
   }
 
@@ -241,6 +278,14 @@ export class CatalogController {
       return isCareerPathsStaffRole(role);
     }
     if (resource === 'location-types') return isAttendanceStaffRole(role);
+    if (
+      resource === 'schedule-overrides' ||
+      resource === 'position-schedules' ||
+      resource === 'rosters' ||
+      resource === 'schedule-shifts'
+    ) {
+      return isSchedulesStaffRole(role);
+    }
     return true;
   }
 
@@ -265,6 +310,10 @@ export class CatalogController {
       return careerPathsPageAllowed(access);
     }
     if (resource === 'location-types') return locationsPageAllowed(access);
+    if (resource === 'schedule-overrides') return scheduleOverridesPageAllowed(access);
+    if (resource === 'position-schedules') return positionSchedulesPageAllowed(access);
+    if (resource === 'rosters') return rostersPageAllowed(access);
+    if (resource === 'schedule-shifts') return scheduleShiftsPageAllowed(access);
     return true;
   }
 
@@ -289,6 +338,10 @@ export class CatalogController {
       return canMutateCareerPaths(role);
     }
     if (resource === 'location-types') return canMutateLocations(role);
+    if (resource === 'schedule-overrides') return canMutateScheduleOverrides(role);
+    if (resource === 'position-schedules') return canMutatePositionSchedules(role);
+    if (resource === 'rosters') return canMutateRosters(role);
+    if (resource === 'schedule-shifts') return canMutateScheduleShifts(role);
     return true;
   }
 
@@ -1800,78 +1853,86 @@ export class CatalogController {
     );
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('schedule-overrides/:id/post')
-  postIndividualSchedule(
+  async postIndividualSchedule(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
+    const tenantId = await this.guardHardenedWrite(t, user, 'schedule-overrides');
     return this.catalog.postIndividualSchedule(
-      this.catalog.requireTenant(t),
+      tenantId,
       id,
       user?.email ?? user?.userId,
     );
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('schedule-overrides/:id/cancel')
-  cancelIndividualSchedule(
+  async cancelIndividualSchedule(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
+    const tenantId = await this.guardHardenedWrite(t, user, 'schedule-overrides');
     return this.catalog.cancelIndividualSchedule(
-      this.catalog.requireTenant(t),
+      tenantId,
       id,
       user?.email ?? user?.userId,
     );
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('schedule-overrides/fill')
-  fillIndividualSchedule(
+  async fillIndividualSchedule(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() body: Record<string, unknown>,
   ) {
-    return this.catalog.fillIndividualSchedule(this.catalog.requireTenant(t), body as any);
+    const tenantId = await this.guardHardenedWrite(t, user, 'schedule-overrides');
+    return this.catalog.fillIndividualSchedule(tenantId, body as any);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('position-schedules/:id/post')
-  postPositionScheduleDoc(
+  async postPositionScheduleDoc(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
+    const tenantId = await this.guardHardenedWrite(t, user, 'position-schedules');
     return this.catalog.postPositionScheduleDoc(
-      this.catalog.requireTenant(t),
+      tenantId,
       id,
       user?.email ?? user?.userId,
     );
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('position-schedules/:id/cancel')
-  cancelPositionScheduleDoc(
+  async cancelPositionScheduleDoc(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
+    const tenantId = await this.guardHardenedWrite(t, user, 'position-schedules');
     return this.catalog.cancelPositionScheduleDoc(
-      this.catalog.requireTenant(t),
+      tenantId,
       id,
       user?.email ?? user?.userId,
     );
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('position-schedules/fill')
-  fillPositionScheduleDoc(
+  async fillPositionScheduleDoc(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() body: Record<string, unknown>,
   ) {
-    return this.catalog.fillPositionScheduleDoc(this.catalog.requireTenant(t), body as any);
+    const tenantId = await this.guardHardenedWrite(t, user, 'position-schedules');
+    return this.catalog.fillPositionScheduleDoc(tenantId, body as any);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
@@ -1881,15 +1942,19 @@ export class CatalogController {
   @ApiQuery({ name: 'divisionId', required: false })
   async scheduleOverridesTemplate(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Res() res: Response,
     @Query('month') month?: string,
     @Query('documentId') documentId?: string,
     @Query('divisionId') divisionId?: string,
   ) {
-    const { buffer, filename } = await this.catalog.downloadScheduleTemplate(
-      this.catalog.requireTenant(t),
-      { resource: 'schedule-overrides', month, documentId, divisionId },
-    );
+    const tenantId = await this.guardHardenedRead(t, user, 'schedule-overrides');
+    const { buffer, filename } = await this.catalog.downloadScheduleTemplate(tenantId, {
+      resource: 'schedule-overrides',
+      month,
+      documentId,
+      divisionId,
+    });
     return sendExcelAttachment(res, buffer, filename);
   }
 
@@ -1901,26 +1966,25 @@ export class CatalogController {
   @ApiQuery({ name: 'fillOnlyWithEmployees', required: false })
   async positionSchedulesTemplate(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Res() res: Response,
     @Query('month') month?: string,
     @Query('documentId') documentId?: string,
     @Query('divisionId') divisionId?: string,
     @Query('fillOnlyWithEmployees') fillOnlyWithEmployees?: string,
   ) {
-    const { buffer, filename } = await this.catalog.downloadScheduleTemplate(
-      this.catalog.requireTenant(t),
-      {
-        resource: 'position-schedules',
-        month,
-        documentId,
-        divisionId,
-        fillOnlyWithEmployees: fillOnlyWithEmployees !== '0' && fillOnlyWithEmployees !== 'false',
-      },
-    );
+    const tenantId = await this.guardHardenedRead(t, user, 'position-schedules');
+    const { buffer, filename } = await this.catalog.downloadScheduleTemplate(tenantId, {
+      resource: 'position-schedules',
+      month,
+      documentId,
+      divisionId,
+      fillOnlyWithEmployees: fillOnlyWithEmployees !== '0' && fillOnlyWithEmployees !== 'false',
+    });
     return sendExcelAttachment(res, buffer, filename);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('schedule-overrides/import')
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -1934,15 +1998,17 @@ export class CatalogController {
     },
   })
   @UseInterceptors(FileInterceptor('file', excelImportMulterOptions))
-  importScheduleOverrides(
+  async importScheduleOverrides(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @UploadedFile() file: Express.Multer.File,
     @Body() body: { documentId?: string; month?: string },
   ) {
     if (!file?.buffer?.length) {
       throw new BadRequestException('file is required');
     }
-    return this.catalog.importScheduleTemplate(this.catalog.requireTenant(t), {
+    const tenantId = await this.guardHardenedWrite(t, user, 'schedule-overrides');
+    return this.catalog.importScheduleTemplate(tenantId, {
       resource: 'schedule-overrides',
       file: file.buffer,
       documentId: body.documentId,
@@ -1950,7 +2016,7 @@ export class CatalogController {
     });
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('position-schedules/import')
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -1964,15 +2030,17 @@ export class CatalogController {
     },
   })
   @UseInterceptors(FileInterceptor('file', excelImportMulterOptions))
-  importPositionSchedules(
+  async importPositionSchedules(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @UploadedFile() file: Express.Multer.File,
     @Body() body: { documentId?: string; month?: string },
   ) {
     if (!file?.buffer?.length) {
       throw new BadRequestException('file is required');
     }
-    return this.catalog.importScheduleTemplate(this.catalog.requireTenant(t), {
+    const tenantId = await this.guardHardenedWrite(t, user, 'position-schedules');
+    return this.catalog.importScheduleTemplate(tenantId, {
       resource: 'position-schedules',
       file: file.buffer,
       documentId: body.documentId,
@@ -1980,17 +2048,19 @@ export class CatalogController {
     });
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('shift-assignments')
-  listShiftAssignments(
+  async listShiftAssignments(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('from') from?: string,
     @Query('to') to?: string,
     @Query('employeeId') employeeId?: string,
     @Query('status') status?: string,
     @Query('q') q?: string,
   ) {
-    return this.catalog.listShiftAssignments(this.catalog.requireTenant(t), {
+    const tenantId = await this.guardHardenedRead(t, user, 'schedule-shifts');
+    return this.catalog.listShiftAssignments(tenantId, {
       from,
       to,
       employeeId,
@@ -1999,59 +2069,59 @@ export class CatalogController {
     });
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('shift-assignments/rebuild')
-  rebuildShiftAssignments(
+  async rebuildShiftAssignments(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() body: Record<string, unknown>,
   ) {
-    return this.catalog.rebuildShiftAssignments(this.catalog.requireTenant(t), body as any);
+    const tenantId = await this.guardHardenedWrite(t, user, 'schedule-shifts');
+    return this.catalog.rebuildShiftAssignments(tenantId, body as any);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('shift-assignments/bulk-action')
-  bulkShiftAssignments(
+  async bulkShiftAssignments(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() body: { ids?: string[]; action?: string },
   ) {
-    return this.catalog.bulkShiftAssignments(this.catalog.requireTenant(t), body);
+    const tenantId = await this.guardHardenedWrite(t, user, 'schedule-shifts');
+    return this.catalog.bulkShiftAssignments(tenantId, body);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('rosters/:id/post')
-  postWorkRoster(
+  async postWorkRoster(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.catalog.postWorkRoster(
-      this.catalog.requireTenant(t),
-      id,
-      user?.email ?? user?.userId,
-    );
+    const tenantId = await this.guardHardenedWrite(t, user, 'rosters');
+    return this.catalog.postWorkRoster(tenantId, id, user?.email ?? user?.userId);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('rosters/:id/cancel')
-  cancelWorkRoster(
+  async cancelWorkRoster(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.catalog.cancelWorkRoster(
-      this.catalog.requireTenant(t),
-      id,
-      user?.email ?? user?.userId,
-    );
+    const tenantId = await this.guardHardenedWrite(t, user, 'rosters');
+    return this.catalog.cancelWorkRoster(tenantId, id, user?.email ?? user?.userId);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('rosters/fill')
-  fillWorkRoster(
+  async fillWorkRoster(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() body: Record<string, unknown>,
   ) {
-    return this.catalog.fillWorkRoster(this.catalog.requireTenant(t), body as any);
+    const tenantId = await this.guardHardenedWrite(t, user, 'rosters');
+    return this.catalog.fillWorkRoster(tenantId, body as any);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)

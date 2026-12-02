@@ -11,8 +11,9 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
+import { canMutateScheduleOverrides } from '@/lib/role-access';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import { IndividualScheduleFormModal } from './IndividualScheduleFormModal';
 import styles from './page.module.css';
@@ -124,6 +125,7 @@ function IndividualSchedulesInner() {
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const prefs = useTablePrefs(scheduleOverridesListPrefs);
+  const canWrite = canMutateScheduleOverrides(getSession()?.user?.role);
   const q = filters.q;
 
   const [rows, setRows] = useState<DocRow[]>([]);
@@ -205,7 +207,7 @@ function IndividualSchedulesInner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : scheduleOverridesListPrefs.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
 
   const checkedIds = useMemo(
     () => Object.keys(checked).filter((id) => checked[id]),
@@ -397,10 +399,12 @@ function IndividualSchedulesInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <FilterPanel
             inline
             urlSync
@@ -468,7 +472,7 @@ function IndividualSchedulesInner() {
 
       {error ? <p className={styles.error}>{error}</p> : null}
 
-      {checkedIds.length > 0 ? (
+      {canWrite && checkedIds.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{checkedIds.length}</strong>
@@ -516,18 +520,20 @@ function IndividualSchedulesInner() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th className={styles.checkCol}>
-                  <input
-                    type="checkbox"
-                    checked={allPageChecked}
-                    ref={(el) => {
-                      if (el) el.indeterminate = somePageChecked;
-                    }}
-                    onChange={(e) => toggleAllPage(e.target.checked)}
-                    disabled={!displayRows.length}
-                    aria-label="Выбрать все"
-                  />
-                </th>
+                {canWrite ? (
+                  <th className={styles.checkCol}>
+                    <input
+                      type="checkbox"
+                      checked={allPageChecked}
+                      ref={(el) => {
+                        if (el) el.indeterminate = somePageChecked;
+                      }}
+                      onChange={(e) => toggleAllPage(e.target.checked)}
+                      disabled={!displayRows.length}
+                      aria-label="Выбрать все"
+                    />
+                  </th>
+                ) : null}
                 {visibleCols.map((key) => (
                   <th key={key}>{prefs.labelOf(key)}</th>
                 ))}
@@ -544,7 +550,7 @@ function IndividualSchedulesInner() {
               {!loading && !displayRows.length ? (
                 <tr>
                   <td colSpan={colCount} className={styles.empty}>
-                    Нет данных — нажмите «Создать»
+                    {canWrite ? 'Нет данных — нажмите «Создать»' : 'Нет данных'}
                   </td>
                 </tr>
               ) : null}
@@ -559,15 +565,17 @@ function IndividualSchedulesInner() {
                       onClick={() => setSelectedId(open ? null : row.id)}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td className={styles.checkCol}>
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleCheck(row.id)}
-                          onClick={(e) => e.stopPropagation()}
-                          aria-label={`Выбрать документ ${row.number || row.id}`}
-                        />
-                      </td>
+                      {canWrite ? (
+                        <td className={styles.checkCol}>
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleCheck(row.id)}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Выбрать документ ${row.number || row.id}`}
+                          />
+                        </td>
+                      ) : null}
                       {visibleCols.map((key) => {
                         if (key === 'documentDate') {
                           return (
@@ -621,15 +629,17 @@ function IndividualSchedulesInner() {
                               <i className="fas fa-table" aria-hidden />
                               Открыть график
                             </Link>
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => openEdit(row.id)}
-                            >
-                              <i className="fas fa-pen" aria-hidden />
-                              Изменить
-                            </button>
-                            {row.status === 'draft' ? (
+                            {canWrite ? (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => openEdit(row.id)}
+                              >
+                                <i className="fas fa-pen" aria-hidden />
+                                Изменить
+                              </button>
+                            ) : null}
+                            {canWrite && row.status === 'draft' ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -639,7 +649,7 @@ function IndividualSchedulesInner() {
                                 Провести
                               </button>
                             ) : null}
-                            {row.status === 'posted' ? (
+                            {canWrite && row.status === 'posted' ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -649,7 +659,7 @@ function IndividualSchedulesInner() {
                                 Отменить проведение
                               </button>
                             ) : null}
-                            {row.status !== 'posted' ? (
+                            {canWrite && row.status !== 'posted' ? (
                               <button
                                 type="button"
                                 className={styles.danger}
@@ -678,7 +688,7 @@ function IndividualSchedulesInner() {
       </div>
 
       <IndividualScheduleFormModal
-        open={modalOpen}
+        open={canWrite && modalOpen}
         editId={editId}
         initialKind={createKind}
         onClose={closeModal}
