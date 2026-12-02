@@ -43,6 +43,23 @@ export function isAccessBypassRole(role?: string | null) {
   return role === 'tenant_admin' || role === 'platform_admin';
 }
 
+/** Roles that may call GET /api/dashboard/overview|stats. */
+const DASHBOARD_API_ROLES = new Set(['platform_admin', 'tenant_admin', 'hr', 'manager']);
+
+export function canUseDashboardApi(role?: string | null) {
+  return Boolean(role && DASHBOARD_API_ROLES.has(role));
+}
+
+/** Post-login / ACL-fallback home: employees must not land on /dashboard (API 403). */
+export function homeHrefForRole(role?: string | null, allowed: string[] = []) {
+  if (canUseDashboardApi(role)) return '/dashboard';
+  const first = allowed.find((h) => {
+    const path = h.split('?')[0];
+    return path && path !== '/' && path !== '/dashboard';
+  });
+  return first?.split('?')[0] || '/ai-assistant';
+}
+
 /** True if current location is covered by an allowed grant href. */
 export function isHrefAllowed(
   pathname: string,

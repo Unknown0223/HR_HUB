@@ -87,6 +87,14 @@
   cursor: pointer;
 }
 
+.loading {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--d-pill);
+  color: var(--d-ink-2);
+  font-size: 13px;
+}
+
 /* ---------------- layout ---------------- */
 
 .main {
@@ -1241,10 +1249,48 @@ a.actName:hover {
   white-space: nowrap;
 }
 
+.skeleton .kpiValue,
+.skeleton .kpiTrend {
+  min-height: 1.2em;
+}
+
+.skeletonBar,
+.skeletonBarSm {
+  display: inline-block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--d-line-soft), var(--d-head), var(--d-line-soft));
+  background-size: 200% 100%;
+  animation: dashSkeleton 1.2s ease-in-out infinite;
+}
+
+.skeletonBar {
+  width: 64%;
+  height: 22px;
+}
+
+.skeletonBarSm {
+  width: 40%;
+  height: 12px;
+}
+
+@keyframes dashSkeleton {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .qaTile,
   .donutArc,
   .progress > span {
     transition: none;
+  }
+
+  .skeletonBar,
+  .skeletonBarSm {
+    animation: none;
   }
 }

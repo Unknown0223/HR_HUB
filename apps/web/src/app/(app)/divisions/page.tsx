@@ -584,6 +584,24 @@ function DivisionsPageInner() {
     if (searchParams?.get('create') === '1') openCreate();
   }, [searchParams]);
 
+  // Dashboard donut deep-link: ?highlight=<divisionId> selects + scrolls to the row.
+  useEffect(() => {
+    const highlight = searchParams?.get('highlight');
+    if (!highlight || !divisions.length) return;
+    if (!divisions.some((d) => d.id === highlight)) return;
+    setSelectedId(highlight);
+    const timer = window.setTimeout(() => {
+      document
+        .querySelector(`[data-division-id="${CSS.escape(highlight)}"]`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete('highlight');
+      const qs = params.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [divisions, searchParams, pathname, router]);
+
   function openCreate() {
     setCreateSaving(false);
     setCreateOpen(true);
@@ -1348,6 +1366,7 @@ function DivisionsPageInner() {
                   return (
                     <Fragment key={d.id}>
                       <tr
+                        data-division-id={d.id}
                         className={
                           open || isChecked ? list.rowSelected : undefined
                         }

@@ -7,6 +7,7 @@ import { BrandMark } from '@/components/BrandMark';
 import { SeasonalBackdrop } from '@/components/SeasonalBackdrop';
 import { TelegramLoginModal } from '@/components/auth/TelegramLoginModal';
 import { ForgotPasswordModal } from '@/components/auth/ForgotPasswordModal';
+import { homeHrefForRole } from '@/lib/role-access';
 import styles from './login.module.css';
 
 export default function LoginPage() {
@@ -49,7 +50,7 @@ export default function LoginPage() {
         body: JSON.stringify({ email, password }),
       });
       setSession(data);
-      router.replace('/dashboard');
+      router.replace(homeHrefForRole(data.user.role));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось выполнить вход. Проверьте данные.');
       shakeCard();
@@ -209,7 +210,7 @@ export default function LoginPage() {
         onSignedIn={(session) => {
           setDialog(null);
           setSession(session);
-          router.replace('/dashboard');
+          router.replace(homeHrefForRole(session.user.role));
         }}
       />
       <ForgotPasswordModal

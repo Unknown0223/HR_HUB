@@ -6,6 +6,7 @@ import {
   Prisma,
   RequestStatus,
 } from '@prisma/client';
+import { currentEmployeeScope } from '../common/data-scope';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 
@@ -177,7 +178,19 @@ export class DashboardOverviewService {
         select: { id: true, year: true, month: true },
       }),
       this.prisma.staffPosition.aggregate({
-        where: { tenantId, isActive: true },
+        where: (() => {
+          const scope = currentEmployeeScope();
+          const base: Prisma.StaffPositionWhereInput = { tenantId, isActive: true };
+          // StaffPosition is not employee-scoped by Prisma middleware — align planned
+          // headcount with the caller's location scope so % is not company-wide vs scoped.
+          if (scope?.locationIds?.length) {
+            return {
+              ...base,
+              division: { is: { locationId: { in: scope.locationIds } } },
+            };
+          }
+          return base;
+        })(),
         _sum: { headcount: true },
       }),
       this.prisma.employee.count({
@@ -367,12 +380,12 @@ export class DashboardOverviewService {
       const key = periodKey.get(r.periodId);
       if (key) paidHeads.set(key, (paidHeads.get(key) ?? 0) + 1);
     }
-    const avgSalaryAt = (date: Date) => {
+    const avgSalaryAt = (date: Date): number | null => {
       const key = ymKey(date);
       const heads = paidHeads.get(key) ?? 0;
-      return heads ? Math.round((fund.get(key) ?? 0) / heads) : 0;
+      return heads ? Math.round((fund.get(key) ?? 0) / heads) : null;
     };
-    const avgSalaryHistory = historyMonths.map(avgSalaryAt);
+    const avgSalaryHistory = historyMonths.map((d) => avgSalaryAt(d) ?? 0);
     const baseAvg = Math.round(Number(salaryAgg._avg.baseSalary ?? 0));
 
     /* ---------- divisions ---------- */
@@ -382,7 +395,7 @@ export class DashboardOverviewService {
     const divisionNames = new Map(
       (
         await this.prisma.division.findMany({
-          where: { id: { in: divisionIds } },
+          where: { tenantId, id: { in: divisionIds } },
           select: { id: true, name: true },
         })
       ).map((x) => [x.id, x.name]),
@@ -533,9 +546,11 @@ export class DashboardOverviewService {
       })),
       metrics: {
         avgSalary: {
-          value: avgSalaryAt(monthStart) || avgSalaryAt(prevMonthStart) || baseAvg,
+          // Current period only — null when payroll not posted (UI shows "—").
+          value: avgSalaryAt(monthStart),
           prev: avgSalaryAt(prevMonthStart),
           history: avgSalaryHistory,
+          baseFallback: baseAvg,
         },
         staffing: { value: staffingPct, planned, occupied: staffOccupied },
         late: {

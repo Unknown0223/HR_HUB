@@ -12,15 +12,21 @@ import {
 } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
 import { mediaSrc } from '@/lib/media';
 import { useI18n, type Lang } from '@/lib/i18n';
+import { canUseDashboardApi, filterMegaItems, homeHrefForRole } from '@/lib/role-access';
 import css from './page.module.css';
 
 /* ================= API contract (GET /api/dashboard/overview) ================= */
 
 type SeriesPoint = { present: number; absent: number };
-type MetricBlock = { value: number; prev: number; history: number[] };
+type MetricBlock = {
+  value: number | null;
+  prev: number | null;
+  history: number[];
+  baseFallback?: number | null;
+};
 type EmployeeStatus = 'active' | 'leave' | 'new';
 
 type Overview = {
@@ -94,16 +100,20 @@ const MONTHS_SHORT: Record<Lang, string[]> = {
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-function formatNumber(n: number, digits = 0) {
-  return new Intl.NumberFormat('ru-RU', {
+function localeOf(lang: Lang) {
+  return lang === 'uz' ? 'uz-UZ' : 'ru-RU';
+}
+
+function formatNumber(n: number, digits = 0, lang: Lang = 'ru') {
+  return new Intl.NumberFormat(localeOf(lang), {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   }).format(n);
 }
 
 /** Percent change; null when there is nothing to compare with. */
-function trendPct(cur: number, prev: number): number | null {
-  if (!prev) return null;
+function trendPct(cur: number | null | undefined, prev: number | null | undefined): number | null {
+  if (cur == null || prev == null || !prev) return null;
   return ((cur - prev) / prev) * 100;
 }
 
@@ -120,7 +130,7 @@ function dayLabel(ymd: string, todayYmd: string, lang: Lang, t: T) {
 function timeAgo(iso: string, todayYmd: string, lang: Lang, t: T) {
   const d = new Date(iso);
   const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent' }).format(d);
-  const hm = d.toLocaleTimeString('ru-RU', {
+  const hm = d.toLocaleTimeString(localeOf(lang), {
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
@@ -159,23 +169,49 @@ function useElementSize<E extends HTMLElement>() {
 
 export default function DashboardPage() {
   const { t } = useI18n();
+  const router = useRouter();
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
       setData(await apiFetch<Overview>('/api/dashboard/overview'));
       setError(null);
+      setRefreshError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const msg = e instanceof Error ? e.message : String(e);
+      setError(msg);
+      setRefreshError(msg);
     }
   }, []);
 
   useEffect(() => {
-    void load();
-    const id = window.setInterval(() => void load(), 60_000);
-    return () => window.clearInterval(id);
-  }, [load]);
+    let cancelled = false;
+    let intervalId: ReturnType<typeof setInterval> | undefined;
+    const role = getSession()?.user?.role;
+    (async () => {
+      if (role && !canUseDashboardApi(role)) {
+        let allowed: string[] = [];
+        try {
+          const access = await apiFetch<{ bypass: boolean; allowed: string[] }>('/api/settings/my-access');
+          allowed = access.allowed ?? [];
+        } catch {
+          /* fall through to homeHrefForRole default */
+        }
+        if (!cancelled) router.replace(homeHrefForRole(role, allowed));
+        return;
+      }
+      if (cancelled) return;
+      void load();
+      intervalId = setInterval(() => void load(), 60_000);
+      if (cancelled) clearInterval(intervalId);
+    })();
+    return () => {
+      cancelled = true;
+      if (intervalId != null) clearInterval(intervalId);
+    };
+  }, [load, router]);
 
   return (
     <div className={css.root}>
@@ -183,6 +219,15 @@ export default function DashboardPage() {
         <div className={css.error} role="alert">
           <i className="fas fa-exclamation-triangle" aria-hidden />
           <span>{t('Не удалось загрузить данные')}: {error}</span>
+          <button type="button" onClick={() => void load()}>
+            {t('Повторить')}
+          </button>
+        </div>
+      )}
+      {refreshError && data && (
+        <div className={css.error} role="status">
+          <i className="fas fa-exclamation-triangle" aria-hidden />
+          <span>{t('Данные могли устареть')}: {refreshError}</span>
           <button type="button" onClick={() => void load()}>
             {t('Повторить')}
           </button>
@@ -233,11 +278,21 @@ function PillLink({ href, children, label }: { href: string; children: ReactNode
   );
 }
 
-function Trend({ value, invert = false, signed = true }: { value: number | null; invert?: boolean; signed?: boolean }) {
+function Trend({
+  value,
+  invert = false,
+  signed = true,
+  lang = 'ru',
+}: {
+  value: number | null;
+  invert?: boolean;
+  signed?: boolean;
+  lang?: Lang;
+}) {
   if (value == null || !Number.isFinite(value)) return <span className={css.trendNone}>—</span>;
   const up = value >= 0;
   const good = up !== invert;
-  const num = formatNumber(Math.abs(value), Math.abs(value) < 10 ? 1 : 0);
+  const num = formatNumber(Math.abs(value), Math.abs(value) < 10 ? 1 : 0, lang);
   return (
     <span className={good ? css.trendOk : css.trendBad}>
       <span aria-hidden>{up ? '↑' : '↓'}</span> {signed ? `${up ? '+' : '-'}${num}%` : `${num}%`}
@@ -293,18 +348,21 @@ function Avatar({ src, name, size }: { src: string | null; name: string; size: n
 /* ================= KPI ================= */
 
 function KpiRow({ data }: { data: Overview | null }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const k = data?.kpi;
-  const millions = (n: number) => `${formatNumber(n / 1e6, 1)} ${t('млн')}`;
+  const n = (v: number, digits = 0) => formatNumber(v, digits, lang);
+  const millions = (v: number) => `${n(v / 1e6, 1)} ${t('млн')}`;
   return (
-    <div className={css.kpiRow}>
+    <div className={css.kpiRow} aria-busy={!data}>
       <KpiCard
         icon="fa-users"
         tone="blue"
         label={t('Всего сотрудников')}
-        value={k ? formatNumber(k.headcount) : '—'}
+        value={k ? n(k.headcount) : '—'}
         trend={k ? trendPct(k.headcount, k.headcountPrev) : null}
-        compare={k ? `${t('Прошлый месяц')}: ${formatNumber(k.headcountPrev)}` : ''}
+        compare={k ? `${t('Прошлый месяц')}: ${n(k.headcountPrev)}` : ''}
+        skeleton={!data}
+        lang={lang}
       />
       <KpiCard
         icon="fa-clock"
@@ -313,25 +371,28 @@ function KpiRow({ data }: { data: Overview | null }) {
         value={
           k ? (
             <>
-              {formatNumber(k.present)}
-              <span className={css.kpiValueSub}> / {formatNumber(k.headcount)}</span>
+              {n(k.present)}
+              <span className={css.kpiValueSub}> / {n(k.headcount)}</span>
             </>
           ) : (
             '—'
           )
         }
-        trend={k && k.headcount ? (k.present / k.headcount) * 100 : null}
-        signed={false}
-        compare={k ? `${t('Вчера')}: ${formatNumber(k.presentPrev)}` : ''}
+        trend={k ? trendPct(k.present, k.presentPrev) : null}
+        compare={k ? `${t('Вчера')}: ${n(k.presentPrev)}` : ''}
+        skeleton={!data}
+        lang={lang}
       />
       <KpiCard
         icon="fa-calendar-check"
         tone="mint"
         label={t('Отпуска и отсутствия')}
-        value={k ? formatNumber(k.away) : '—'}
+        value={k ? n(k.away) : '—'}
         trend={k ? trendPct(k.away, k.awayPrev) : null}
         invert
-        compare={k ? `${t('Месяц назад')}: ${formatNumber(k.awayPrev)}` : ''}
+        compare={k ? `${t('Месяц назад')}: ${n(k.awayPrev)}` : ''}
+        skeleton={!data}
+        lang={lang}
       />
       <KpiCard
         icon="fa-wallet"
@@ -340,7 +401,7 @@ function KpiRow({ data }: { data: Overview | null }) {
         value={
           k ? (
             <>
-              <span className={css.kpiMoney}>{formatNumber(k.payroll)}</span>
+              <span className={css.kpiMoney}>{n(k.payroll)}</span>
               <span className={css.kpiCurrency}>{t('сум')}</span>
             </>
           ) : (
@@ -349,7 +410,9 @@ function KpiRow({ data }: { data: Overview | null }) {
         }
         trend={k ? trendPct(k.payroll, k.payrollPrev) : null}
         compare={k ? `${t('Прошлый месяц')}: ${millions(k.payrollPrev)}` : ''}
-        compareTitle={k ? `${t('Прошлый месяц')}: ${formatNumber(k.payrollPrev)} ${t('сум')}` : undefined}
+        compareTitle={k ? `${t('Прошлый месяц')}: ${n(k.payrollPrev)} ${t('сум')}` : undefined}
+        skeleton={!data}
+        lang={lang}
       />
     </div>
   );
@@ -365,6 +428,8 @@ function KpiCard({
   invert = false,
   compare,
   compareTitle,
+  skeleton = false,
+  lang = 'ru',
 }: {
   icon: string;
   tone: 'blue' | 'mint';
@@ -375,21 +440,27 @@ function KpiCard({
   invert?: boolean;
   compare: string;
   compareTitle?: string;
+  skeleton?: boolean;
+  lang?: Lang;
 }) {
   return (
-    <article className={`${css.card} ${css.kpi}`}>
+    <article className={`${css.card} ${css.kpi} ${skeleton ? css.skeleton : ''}`}>
       <span className={`${css.iconTile} ${tone === 'mint' ? css.toneMint : css.toneBlue}`}>
         <i className={`fas ${icon}`} aria-hidden />
-        </span>
+      </span>
       <div className={css.kpiBody}>
         <div className={css.kpiLabel}>{label}</div>
-        <div className={css.kpiValue}>{value}</div>
+        <div className={css.kpiValue}>{skeleton ? <span className={css.skeletonBar} /> : value}</div>
         <div className={css.kpiTrend}>
-          <Trend value={trend} invert={invert} signed={signed} />
-      </div>
+          {skeleton ? (
+            <span className={css.skeletonBarSm} />
+          ) : (
+            <Trend value={trend} invert={invert} signed={signed} lang={lang} />
+          )}
+        </div>
         <div className={css.kpiCompare} title={compareTitle ?? compare}>
-          {compare || '\u00a0'}
-    </div>
+          {skeleton ? '\u00a0' : compare || '\u00a0'}
+        </div>
       </div>
     </article>
   );
@@ -563,7 +634,7 @@ function AttendanceChart({ data }: { data: Overview | null }) {
               <g key={v}>
                 <line x1={padL} x2={W - padR} y1={yAt(v)} y2={yAt(v)} className={css.gridLine} />
                 <text x={padL - 6} y={yAt(v)} className={css.axisText} textAnchor="end" dominantBaseline="middle">
-                  {formatNumber(v)}
+                  {formatNumber(v, 0, lang)}
                 </text>
               </g>
             ))}
@@ -610,8 +681,8 @@ function AttendanceChart({ data }: { data: Overview | null }) {
         {hp && (
           <div className={css.tooltip} style={{ left: tipLeft, top: 4 }}>
             <div className={css.tooltipHead}>{hp.heading}</div>
-            <TooltipRow color={C_PRESENT} label={t('Пришли')} value={hp.present} />
-            <TooltipRow color={C_ABSENT} label={t('Отсутствуют')} value={hp.absent} />
+            <TooltipRow color={C_PRESENT} label={t('Пришли')} value={hp.present} lang={lang} />
+            <TooltipRow color={C_ABSENT} label={t('Отсутствуют')} value={hp.absent} lang={lang} />
         </div>
       )}
     </div>
@@ -628,14 +699,24 @@ function LegendDot({ color, label }: { color: string; label: string }) {
   );
 }
 
-function TooltipRow({ color, label, value }: { color: string; label: string; value: number }) {
+function TooltipRow({
+  color,
+  label,
+  value,
+  lang = 'ru',
+}: {
+  color: string;
+  label: string;
+  value: number;
+  lang?: Lang;
+}) {
   return (
     <div className={css.tooltipRow}>
       <span>
         <span className={css.legendDot} style={{ background: color }} aria-hidden />
         {label}
       </span>
-      <b>{formatNumber(value)}</b>
+      <b>{formatNumber(value, 0, lang)}</b>
     </div>
   );
 }
@@ -656,7 +737,7 @@ function arcPath(cx: number, cy: number, rO: number, rI: number, a0: number, a1:
 }
 
 function DivisionChart({ data }: { data: Overview | null }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const router = useRouter();
   const [active, setActive] = useState<number | null>(null);
   const items = useMemo(
@@ -724,7 +805,7 @@ function DivisionChart({ data }: { data: Overview | null }) {
             )}
           </svg>
           <div className={css.donutCenter}>
-            <div className={css.donutValue}>{formatNumber(current ? current.count : total)}</div>
+            <div className={css.donutValue}>{formatNumber(current ? current.count : total, 0, lang)}</div>
             <div className={css.donutCaption}>{current ? current.label : t('всего сотрудников')}</div>
           </div>
                 </div>
@@ -738,14 +819,20 @@ function DivisionChart({ data }: { data: Overview | null }) {
                 onMouseLeave={() => setActive(null)}
                 onFocus={() => setActive(i)}
                 onBlur={() => setActive(null)}
-                onClick={() => router.push('/divisions')}
+                onClick={() => {
+                  if (d.id === 'other' || d.id === 'none') {
+                    router.push('/divisions');
+                    return;
+                  }
+                  router.push(`/divisions?tab=divisions&highlight=${encodeURIComponent(d.id)}`);
+                }}
               >
                 <span className={css.divName}>
                   <span className={css.legendDot} style={{ background: d.color }} aria-hidden />
                   <span title={d.label}>{d.label}</span>
                 </span>
-                <span className={css.divCount}>{formatNumber(d.count)}</span>
-                <span className={css.divPct}>{formatNumber(total ? (d.count / total) * 100 : 0, 1)}%</span>
+                <span className={css.divCount}>{formatNumber(d.count, 0, lang)}</span>
+                <span className={css.divPct}>{formatNumber(total ? (d.count / total) * 100 : 0, 1, lang)}%</span>
                 </button>
             </li>
           ))}
@@ -865,47 +952,51 @@ function WorkforceMetrics({ data }: { data: Overview | null }) {
           icon="fa-wallet"
           tone="mint"
           label={t('Средняя заработная плата')}
-          value={mx ? (mx.avgSalary.value ? `${formatNumber(mx.avgSalary.value)} ${t('сум')}` : '—') : '—'}
+          value={mx && mx.avgSalary.value != null ? `${formatNumber(mx.avgSalary.value, 0, lang)} ${t('сум')}` : '—'}
           trend={mx ? trendPct(mx.avgSalary.value, mx.avgSalary.prev) : null}
           caption={t('к прошлому месяцу')}
           history={mx?.avgSalary.history ?? []}
+          lang={lang}
         />
         <MiniMetric
           icon="fa-user-check"
           tone="blue"
           label={t('Укомплектованность')}
-          value={mx?.staffing.value != null ? `${formatNumber(mx.staffing.value, 1)}%` : '—'}
+          value={mx?.staffing.value != null ? `${formatNumber(mx.staffing.value, 1, lang)}%` : '—'}
           trend={null}
           caption={
             mx && mx.staffing.planned
               ? t('{occupied} из {planned} штатных единиц', {
-                  occupied: formatNumber(mx.staffing.occupied),
-                  planned: formatNumber(mx.staffing.planned),
+                  occupied: formatNumber(mx.staffing.occupied, 0, lang),
+                  planned: formatNumber(mx.staffing.planned, 0, lang),
                 })
               : t('от штатного расписания')
           }
           history={[]}
           progress={mx?.staffing.value ?? null}
+          lang={lang}
         />
         <MiniMetric
           icon="fa-stopwatch"
           tone="blue"
           label={t('Опоздания')}
-          value={mx ? formatNumber(mx.late.value) : '—'}
+          value={mx && mx.late.value != null ? formatNumber(mx.late.value, 0, lang) : '—'}
           trend={mx ? trendPct(mx.late.value, mx.late.prev) : null}
           invert
           caption={t('случаев за месяц')}
           history={mx?.late.history ?? []}
+          lang={lang}
         />
         <MiniMetric
           icon="fa-umbrella-beach"
           tone="blue"
           label={t('Дни отсутствия')}
-          value={mx ? formatNumber(mx.leaveDays.value) : '—'}
+          value={mx && mx.leaveDays.value != null ? formatNumber(mx.leaveDays.value, 0, lang) : '—'}
           trend={mx ? trendPct(mx.leaveDays.value, mx.leaveDays.prev) : null}
           invert
           caption={t('отпуск, больничный, командировка')}
           history={mx?.leaveDays.history ?? []}
+          lang={lang}
         />
                   </div>
     </article>
@@ -922,6 +1013,7 @@ function MiniMetric({
   caption,
   history,
   progress,
+  lang = 'ru',
 }: {
   icon: string;
   tone: 'blue' | 'mint';
@@ -932,6 +1024,7 @@ function MiniMetric({
   caption: string;
   history: number[];
   progress?: number | null;
+  lang?: Lang;
 }) {
   const good = trend == null || trend >= 0 !== invert;
                       return (
@@ -946,7 +1039,7 @@ function MiniMetric({
         </div>
       <div className={css.miniValueRow}>
         <span className={css.miniValue}>{value}</span>
-        {trend != null && <Trend value={trend} invert={invert} />}
+        {trend != null && <Trend value={trend} invert={invert} lang={lang} />}
       </div>
       <div className={css.miniCaption} title={caption}>
         {caption}
@@ -1007,17 +1100,39 @@ const QUICK_ACTIONS = [
 
 function QuickActions() {
   const { t } = useI18n();
+  const [items, setItems] = useState(QUICK_ACTIONS);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const access = await apiFetch<{ bypass: boolean; allowed: string[] }>('/api/settings/my-access');
+        if (cancelled) return;
+        if (access.bypass) {
+          setItems(QUICK_ACTIONS);
+          return;
+        }
+        setItems(filterMegaItems(QUICK_ACTIONS, { bypass: false, allowed: access.allowed }));
+      } catch {
+        // Fail closed: do not expose privileged shortcuts without ACL.
+        if (!cancelled) setItems([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  if (!items.length) return null;
   return (
     <section className={`${css.card} ${css.qaCard}`}>
       <h2 className={css.cardTitle}>{t('Быстрые действия')}</h2>
       <div className={css.qaGrid}>
-        {QUICK_ACTIONS.map((a) => (
+        {items.map((a) => (
           <Link key={a.href} href={a.href} className={css.qaTile}>
             <i className={`fas ${a.icon}`} aria-hidden />
             <span>{t(a.label)}</span>
           </Link>
-                  ))}
-                </div>
+        ))}
+      </div>
     </section>
   );
 }

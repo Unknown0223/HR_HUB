@@ -358,6 +358,7 @@ export const UZ: Record<string, string> = {
 
   // Dashboard
   'Не удалось загрузить данные': 'Ma’lumotlarni yuklab bo‘lmadi',
+  'Данные могли устареть': 'Ma’lumotlar eskirgan bo‘lishi mumkin',
   'Повторить': 'Qayta urinish',
   'млн': 'mln',
   'Всего сотрудников': 'Jami xodimlar',

@@ -25,6 +25,7 @@ import { buildPageIndex, searchPages } from '@/lib/page-search';
 import { SeasonalBackdrop } from '@/components/SeasonalBackdrop';
 import {
   filterNavItems,
+  homeHrefForRole,
   isHrefAllowed,
   type MyAccess,
 } from '@/lib/role-access';
@@ -220,7 +221,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!session || !access || access.bypass) return;
     if (isHrefAllowed(pathname, search, access.allowed, false)) return;
-    router.replace('/dashboard');
+    router.replace(homeHrefForRole(session.user.role, access.allowed));
   }, [session, access, pathname, search, router]);
 
   useEffect(() => {
