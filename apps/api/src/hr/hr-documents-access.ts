@@ -32,3 +32,13 @@ export function isHrDocumentsStaffRole(role?: string | null): boolean {
 export function canMutateHrDocuments(role?: string | null): boolean {
   return Boolean(role && HR_ADMIN.has(role));
 }
+
+/** /catalog/transfers — same page-grant surface as all HR documents API. */
+export function transfersPageAllowed(access: MyAccess): boolean {
+  return hrDocumentsPageAllowed(access);
+}
+
+/** Transfer create/post/unpost/cancel — same mutate ACL as HR documents. */
+export function canMutateTransfers(role?: string | null): boolean {
+  return canMutateHrDocuments(role);
+}

@@ -17,7 +17,7 @@ import { apiFetch, getSession, PageResult } from '@/lib/api';
 import type { ColumnDef } from '@/lib/catalog-columns';
 import { downloadCsv } from '@/lib/csv';
 import { downloadXlsxViaApi } from '@/lib/excel';
-import { canMutateHrDocuments } from '@/lib/role-access';
+import { canMutateTransfers } from '@/lib/role-access';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import styles from './page.module.css';
 import shared from '../../../page-shared.module.css';
@@ -126,7 +126,7 @@ function TransfersPageInner() {
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const prefs = useTablePrefs(transferPrefsCfg);
-  const canWrite = canMutateHrDocuments(getSession()?.user?.role);
+  const canWrite = canMutateTransfers(getSession()?.user?.role);
   const q = filters.q;
   const status = filters.status;
   const posted = filters.posted;
@@ -256,8 +256,8 @@ function TransfersPageInner() {
   }, [query]);
 
   useEffect(() => {
-    if (searchParams.get('action') === 'create') setPanel('create');
-  }, [searchParams]);
+    if (canWrite && searchParams.get('action') === 'create') setPanel('create');
+  }, [searchParams, canWrite]);
 
   useEffect(() => {
     apiFetch<{

@@ -87,6 +87,11 @@ export function canMutateHrDocuments(role?: string | null) {
   return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
 }
 
+/** Кадровые переводы — same mutate ACL as HR documents. */
+export function canMutateTransfers(role?: string | null) {
+  return canMutateHrDocuments(role);
+}
+
 /** Bitrix webhook test/sync — portal credential, admins only. */
 export function canOperateTenureBitrix(role?: string | null) {
   return role === 'platform_admin' || role === 'tenant_admin';

@@ -2173,13 +2173,14 @@ export class HrService {
       });
       if (!emp) throw new NotFoundException('Employee not found');
 
-      if (payload.oldDivisionId == null && emp.divisionId) {
-        payload.oldDivisionId = emp.divisionId;
-        payload.previousDivisionId = emp.divisionId;
+      // Always snapshot pre-transfer org (null = was unassigned) so unpost can restore.
+      if (!('oldDivisionId' in payload) && !('previousDivisionId' in payload)) {
+        payload.oldDivisionId = emp.divisionId ?? null;
+        payload.previousDivisionId = emp.divisionId ?? null;
       }
-      if (payload.oldPositionId == null && emp.positionId) {
-        payload.oldPositionId = emp.positionId;
-        payload.previousPositionId = emp.positionId;
+      if (!('oldPositionId' in payload) && !('previousPositionId' in payload)) {
+        payload.oldPositionId = emp.positionId ?? null;
+        payload.previousPositionId = emp.positionId ?? null;
       }
       if (!payload.fromPositionLabel) {
         payload.fromPositionLabel =
@@ -2611,33 +2612,32 @@ export class HrService {
       case DocumentType.other:
         break;
       case DocumentType.transfer: {
-        const hasOld =
-          payload.oldDivisionId != null ||
-          payload.oldPositionId != null ||
-          payload.previousDivisionId != null ||
-          payload.previousPositionId != null;
-        if (!hasOld) {
-          throw new BadRequestException(
-            'Cannot unpost transfer: missing previous division/position in payload',
-          );
-        }
-        const empUpdate: Prisma.EmployeeUpdateInput = {};
+        // Legacy / incomplete payload: still allow unpost (status only), like hire.
+        const hasDivKey =
+          'oldDivisionId' in payload || 'previousDivisionId' in payload;
+        const hasPosKey =
+          'oldPositionId' in payload || 'previousPositionId' in payload;
         const oldDiv = payload.oldDivisionId ?? payload.previousDivisionId;
         const oldPos = payload.oldPositionId ?? payload.previousPositionId;
-        if (oldDiv != null) {
-          empUpdate.division = oldDiv
-            ? { connect: { id: String(oldDiv) } }
-            : { disconnect: true };
+        if (hasDivKey || hasPosKey || oldDiv != null || oldPos != null) {
+          const empUpdate: Prisma.EmployeeUpdateInput = {};
+          if (hasDivKey || oldDiv != null) {
+            empUpdate.division = oldDiv
+              ? { connect: { id: String(oldDiv) } }
+              : { disconnect: true };
+          }
+          if (hasPosKey || oldPos != null) {
+            empUpdate.position = oldPos
+              ? { connect: { id: String(oldPos) } }
+              : { disconnect: true };
+          }
+          if (Object.keys(empUpdate).length) {
+            await this.prisma.employee.update({
+              where: { id: doc.employeeId },
+              data: empUpdate,
+            });
+          }
         }
-        if (oldPos != null) {
-          empUpdate.position = oldPos
-            ? { connect: { id: String(oldPos) } }
-            : { disconnect: true };
-        }
-        await this.prisma.employee.update({
-          where: { id: doc.employeeId },
-          data: empUpdate,
-        });
         break;
       }
       case DocumentType.hire: {
