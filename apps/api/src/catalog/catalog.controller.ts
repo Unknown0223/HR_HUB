@@ -47,12 +47,36 @@ import {
   isWageChangesStaffRole,
   wageChangesPageAllowed,
 } from './wage-changes-access';
+import {
+  canMutateClearanceSheets,
+  clearanceSheetsPageAllowed,
+  isClearanceSheetsStaffRole,
+} from './clearance-sheets-access';
+import {
+  canMutateClearanceTemplates,
+  clearanceTemplatesPageAllowed,
+  isClearanceTemplatesStaffRole,
+} from './clearance-templates-access';
+import {
+  canMutateIncidents,
+  incidentsPageAllowed,
+  isIncidentsStaffRole,
+} from './incidents-access';
+import {
+  canMutateIncidentTypes,
+  incidentTypesPageAllowed,
+  isIncidentTypesStaffRole,
+} from './incident-types-access';
 
 const PAGE_HARDENED = new Set([
   'gph-contracts',
   'relatives',
   'name-changes',
   'wage-changes',
+  'clearance-sheets',
+  'clearance-templates',
+  'incidents',
+  'incident-types',
 ]);
 
 @ApiTags('catalog')
@@ -71,6 +95,12 @@ export class CatalogController {
     if (resource === 'name-changes') return 'Нет доступа к разделу «Изменения имени»';
     if (resource === 'wage-changes') return 'Нет доступа к разделу «Изменения оплаты труда»';
     if (resource === 'relatives') return 'Нет доступа к разделу «Родственники»';
+    if (resource === 'clearance-sheets') return 'Нет доступа к разделу «Обходные листы»';
+    if (resource === 'clearance-templates') {
+      return 'Нет доступа к разделу «Шаблоны обходных листов»';
+    }
+    if (resource === 'incidents') return 'Нет доступа к разделу «Инциденты»';
+    if (resource === 'incident-types') return 'Нет доступа к разделу «Типы инцидента»';
     return 'Нет доступа к разделу';
   }
 
@@ -87,6 +117,18 @@ export class CatalogController {
     if (resource === 'relatives') {
       return 'Недостаточно прав для изменения родственников';
     }
+    if (resource === 'clearance-sheets') {
+      return 'Недостаточно прав для изменения обходных листов';
+    }
+    if (resource === 'clearance-templates') {
+      return 'Недостаточно прав для изменения шаблонов обходных листов';
+    }
+    if (resource === 'incidents') {
+      return 'Недостаточно прав для изменения инцидентов';
+    }
+    if (resource === 'incident-types') {
+      return 'Недостаточно прав для изменения типов инцидента';
+    }
     return 'Недостаточно прав для изменения';
   }
 
@@ -95,6 +137,10 @@ export class CatalogController {
     if (resource === 'name-changes') return isNameChangesStaffRole(role);
     if (resource === 'wage-changes') return isWageChangesStaffRole(role);
     if (resource === 'relatives') return isRelativesStaffRole(role);
+    if (resource === 'clearance-sheets') return isClearanceSheetsStaffRole(role);
+    if (resource === 'clearance-templates') return isClearanceTemplatesStaffRole(role);
+    if (resource === 'incidents') return isIncidentsStaffRole(role);
+    if (resource === 'incident-types') return isIncidentTypesStaffRole(role);
     return true;
   }
 
@@ -103,6 +149,10 @@ export class CatalogController {
     if (resource === 'name-changes') return nameChangesPageAllowed(access);
     if (resource === 'wage-changes') return wageChangesPageAllowed(access);
     if (resource === 'relatives') return relativesPageAllowed(access);
+    if (resource === 'clearance-sheets') return clearanceSheetsPageAllowed(access);
+    if (resource === 'clearance-templates') return clearanceTemplatesPageAllowed(access);
+    if (resource === 'incidents') return incidentsPageAllowed(access);
+    if (resource === 'incident-types') return incidentTypesPageAllowed(access);
     return true;
   }
 
@@ -111,6 +161,10 @@ export class CatalogController {
     if (resource === 'name-changes') return canMutateNameChanges(role);
     if (resource === 'wage-changes') return canMutateWageChanges(role);
     if (resource === 'relatives') return canMutateRelatives(role);
+    if (resource === 'clearance-sheets') return canMutateClearanceSheets(role);
+    if (resource === 'clearance-templates') return canMutateClearanceTemplates(role);
+    if (resource === 'incidents') return canMutateIncidents(role);
+    if (resource === 'incident-types') return canMutateIncidentTypes(role);
     return true;
   }
 
@@ -1472,22 +1526,27 @@ export class CatalogController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('clearance-templates/:id/items')
-  addTemplateItem(
+  async addTemplateItem(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() body: { title: string; department?: string; sortOrder?: number },
   ) {
-    return this.catalog.addClearanceTemplateItem(this.catalog.requireTenant(t), id, body);
+    const tenantId = await this.guardHardenedWrite(t, user, 'clearance-templates');
+    return this.catalog.addClearanceTemplateItem(tenantId, id, body);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Patch('clearance-items/:id')
-  updateClearanceItem(
+  async updateClearanceItem(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() body: { status?: string; note?: string },
   ) {
-    return this.catalog.updateClearanceItem(this.catalog.requireTenant(t), id, body);
+    // Item status updates belong to the sheet page (managers historically signed items).
+    const tenantId = await this.guardHardenedWrite(t, user, 'clearance-sheets');
+    return this.catalog.updateClearanceItem(tenantId, id, body);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
@@ -1868,52 +1927,58 @@ export class CatalogController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('clearance-sheets/:id/complete')
-  completeClearance(
+  async completeClearance(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.catalog.completeClearanceSheet(this.catalog.requireTenant(t), id);
+    const tenantId = await this.guardHardenedWrite(t, user, 'clearance-sheets');
+    return this.catalog.completeClearanceSheet(tenantId, id);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('clearance-sheets/:id/cancel')
-  cancelClearance(
+  async cancelClearance(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.catalog.cancelClearanceSheet(this.catalog.requireTenant(t), id);
+    const tenantId = await this.guardHardenedWrite(t, user, 'clearance-sheets');
+    return this.catalog.cancelClearanceSheet(tenantId, id);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('incidents/:id/investigate')
-  investigateIncident(
+  async investigateIncident(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.incidents.investigateIncident(this.catalog.requireTenant(t), id);
+    const tenantId = await this.guardHardenedWrite(t, user, 'incidents');
+    return this.incidents.investigateIncident(tenantId, id);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('incidents/:id/resolve')
-  resolveIncident(
+  async resolveIncident(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() body?: { resolution?: string | null },
   ) {
-    return this.incidents.resolveIncident(
-      this.catalog.requireTenant(t),
-      id,
-      body,
-    );
+    const tenantId = await this.guardHardenedWrite(t, user, 'incidents');
+    return this.incidents.resolveIncident(tenantId, id, body);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('incidents/:id/close')
-  closeIncident(
+  async closeIncident(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.incidents.closeIncident(this.catalog.requireTenant(t), id);
+    const tenantId = await this.guardHardenedWrite(t, user, 'incidents');
+    return this.incidents.closeIncident(tenantId, id);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)

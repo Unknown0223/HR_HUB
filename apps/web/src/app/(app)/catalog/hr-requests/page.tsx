@@ -10,11 +10,12 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
 import type { ColumnDef } from '@/lib/catalog-columns';
 import { downloadCsv } from '@/lib/csv';
 import { confirm } from '@/lib/dialogs';
 import { downloadXlsxViaApi } from '@/lib/excel';
+import { canMutateHrRequests } from '@/lib/role-access';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import { HrChangeRequestCreateModal } from './HrChangeRequestCreateModal';
 import styles from './page.module.css';
@@ -150,6 +151,7 @@ function HrRequestsInner() {
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const prefs = useTablePrefs(hrRequestPrefsCfg);
+  const canWrite = canMutateHrRequests(getSession()?.user?.role);
   const q = filters.q;
   const from = filters.from;
   const to = filters.to;
@@ -211,7 +213,7 @@ function HrRequestsInner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : hrRequestPrefsCfg.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
 
   const displayRows = useMemo(
     () => prefs.applySortToRows(filtered, cellOf),
@@ -445,35 +447,37 @@ function HrRequestsInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <div className={styles.createWrap} ref={createMenuRef}>
-            <button
-              type="button"
-              className={styles.createBtn}
-              onClick={() => setCreateMenuOpen((v) => !v)}
-              aria-expanded={createMenuOpen}
-            >
-              <i className="fas fa-plus" aria-hidden />
-              Создать
-              <i className="fas fa-chevron-down" aria-hidden />
-            </button>
-            {createMenuOpen ? (
-              <div className={styles.createMenu}>
-                {CREATE_PRESETS.map((p) => (
-                  <button
-                    key={p.kind}
-                    type="button"
-                    onClick={() => {
-                      setCreateMenuOpen(false);
-                      setError('');
-                      setCreateKind(p.kind);
-                    }}
-                  >
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </div>
+          {canWrite ? (
+            <div className={styles.createWrap} ref={createMenuRef}>
+              <button
+                type="button"
+                className={styles.createBtn}
+                onClick={() => setCreateMenuOpen((v) => !v)}
+                aria-expanded={createMenuOpen}
+              >
+                <i className="fas fa-plus" aria-hidden />
+                Создать
+                <i className="fas fa-chevron-down" aria-hidden />
+              </button>
+              {createMenuOpen ? (
+                <div className={styles.createMenu}>
+                  {CREATE_PRESETS.map((p) => (
+                    <button
+                      key={p.kind}
+                      type="button"
+                      onClick={() => {
+                        setCreateMenuOpen(false);
+                        setError('');
+                        setCreateKind(p.kind);
+                      }}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           <FilterPanel
             inline
             open={filtersOpen}
@@ -543,7 +547,7 @@ function HrRequestsInner() {
 
       {error ? <p className={styles.error}>{error}</p> : null}
 
-      {checkedRows.length > 0 ? (
+      {canWrite && checkedRows.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{checkedRows.length}</strong>
@@ -609,17 +613,19 @@ function HrRequestsInner() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th className={styles.checkCol}>
-                  <input
-                    type="checkbox"
-                    checked={allChecked}
-                    ref={(el) => {
-                      if (el) el.indeterminate = someChecked;
-                    }}
-                    onChange={(e) => toggleAll(e.target.checked)}
-                    aria-label="Выбрать все"
-                  />
-                </th>
+                {canWrite ? (
+                  <th className={styles.checkCol}>
+                    <input
+                      type="checkbox"
+                      checked={allChecked}
+                      ref={(el) => {
+                        if (el) el.indeterminate = someChecked;
+                      }}
+                      onChange={(e) => toggleAll(e.target.checked)}
+                      aria-label="Выбрать все"
+                    />
+                  </th>
+                ) : null}
                 {visibleCols.map((key) => (
                   <th key={key}>{prefs.labelOf(key)}</th>
                 ))}
@@ -636,7 +642,7 @@ function HrRequestsInner() {
               {!loading && displayRows.length === 0 ? (
                 <tr>
                   <td colSpan={colCount} className={styles.empty}>
-                    Нет данных — нажмите «Создать»
+                    {canWrite ? 'Нет данных — нажмите «Создать»' : 'Нет данных'}
                   </td>
                 </tr>
               ) : null}
@@ -652,15 +658,17 @@ function HrRequestsInner() {
                       onClick={() => setSelectedId(open ? null : row.id)}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td className={styles.checkCol}>
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleCheck(row.id)}
-                          onClick={(e) => e.stopPropagation()}
-                          aria-label={`Выбрать ${row.number || row.id}`}
-                        />
-                      </td>
+                      {canWrite ? (
+                        <td className={styles.checkCol}>
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleCheck(row.id)}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Выбрать ${row.number || row.id}`}
+                          />
+                        </td>
+                      ) : null}
                       {visibleCols.map((key) => {
                         if (key === 'position') {
                           return (
@@ -685,12 +693,14 @@ function HrRequestsInner() {
                           <div className={styles.rowActions}>
                             <Link href={`/catalog/hr-requests/${row.id}`}>
                               <i
-                                className={editable ? 'fas fa-pen' : 'fas fa-eye'}
+                                className={
+                                  canWrite && editable ? 'fas fa-pen' : 'fas fa-eye'
+                                }
                                 aria-hidden
                               />
-                              {editable ? 'Изменить' : 'Открыть'}
+                              {canWrite && editable ? 'Изменить' : 'Открыть'}
                             </Link>
-                            {row.status === 'draft' ? (
+                            {canWrite && row.status === 'draft' ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -700,7 +710,7 @@ function HrRequestsInner() {
                                 На рассмотрение
                               </button>
                             ) : null}
-                            {editable ? (
+                            {canWrite && editable ? (
                               <>
                                 <button
                                   type="button"
@@ -728,7 +738,7 @@ function HrRequestsInner() {
                                 </button>
                               </>
                             ) : null}
-                            {row.status !== 'approved' ? (
+                            {canWrite && row.status !== 'approved' ? (
                               <button
                                 type="button"
                                 className={styles.danger}
@@ -757,7 +767,7 @@ function HrRequestsInner() {
       </div>
 
       <HrChangeRequestCreateModal
-        open={createKind !== null}
+        open={canWrite && createKind !== null}
         kind={createKind ?? 'open_position'}
         onClose={() => setCreateKind(null)}
         onCreated={(id, openDoc) => {

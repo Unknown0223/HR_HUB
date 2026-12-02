@@ -102,6 +102,36 @@ export function canMutateWageChanges(role?: string | null) {
   return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
 }
 
+/** Заявки на кадровые изменения — HR/admins; managers read-only. */
+export function canMutateHrRequests(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Отсутствия create/post/cancel — HR/admins; managers read-only. */
+export function canMutateAbsences(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Обходные листы — HR/admins; managers read-only. */
+export function canMutateClearanceSheets(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Шаблоны обходных листов — HR/admins; managers read-only. */
+export function canMutateClearanceTemplates(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Инциденты lifecycle — HR/admins; managers read-only. */
+export function canMutateIncidents(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Типы инцидента — HR/admins; managers read-only. */
+export function canMutateIncidentTypes(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
 /** Bitrix webhook test/sync — portal credential, admins only. */
 export function canOperateTenureBitrix(role?: string | null) {
   return role === 'platform_admin' || role === 'tenant_admin';

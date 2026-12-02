@@ -119,7 +119,14 @@
     "smoke:pages-1-11-deep": "node scripts/smoke-pages-1-11-deep-verify.js",
     "smoke:pages-12-transfers": "node scripts/smoke-pages-12-transfers.js",
     "smoke:pages-13-name-changes": "node scripts/smoke-pages-13-name-changes.js",
-    "smoke:pages-14-wage-changes": "node scripts/smoke-pages-14-wage-changes.js"
+    "smoke:pages-14-wage-changes": "node scripts/smoke-pages-14-wage-changes.js",
+    "smoke:pages-15-hr-requests": "node scripts/smoke-pages-15-hr-requests.js",
+    "smoke:pages-16-absences": "node scripts/smoke-pages-16-absences.js",
+    "smoke:pages-17-clearance-sheets": "node scripts/smoke-pages-17-clearance-sheets.js",
+    "smoke:pages-18-clearance-templates": "node scripts/smoke-pages-18-clearance-templates.js",
+    "smoke:pages-19-incidents": "node scripts/smoke-pages-19-incidents.js",
+    "smoke:pages-20-incident-types": "node scripts/smoke-pages-20-incident-types.js",
+    "smoke:pages-hr-docs-deep": "node scripts/smoke-pages-hr-docs-deep-verify.js"
   },
   "engines": {
     "node": ">=20"

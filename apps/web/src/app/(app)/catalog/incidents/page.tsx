@@ -11,9 +11,10 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
 import { downloadXlsxViaApi } from '@/lib/excel';
+import { canMutateIncidents } from '@/lib/role-access';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import { IncidentFormModal } from './IncidentFormModal';
 import styles from './page.module.css';
@@ -145,6 +146,7 @@ function IncidentsInner() {
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const prefs = useTablePrefs(incidentListPrefs);
+  const canWrite = canMutateIncidents(getSession()?.user?.role);
   const q = filters.q;
   const status = filters.status;
   const from = filters.from;
@@ -166,7 +168,7 @@ function IncidentsInner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : incidentListPrefs.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
 
   const filtered = useMemo(() => {
     const qq = q.trim().toLowerCase();
@@ -462,17 +464,19 @@ function IncidentsInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button
-            type="button"
-            className={styles.createBtn}
-            onClick={() => {
-              setError('');
-              setCreateOpen(true);
-            }}
-          >
-            <i className="fas fa-plus" aria-hidden />
-            Создать инцидент
-          </button>
+          {canWrite ? (
+            <button
+              type="button"
+              className={styles.createBtn}
+              onClick={() => {
+                setError('');
+                setCreateOpen(true);
+              }}
+            >
+              <i className="fas fa-plus" aria-hidden />
+              Создать инцидент
+            </button>
+          ) : null}
           <FilterPanel
             inline
             open={filtersOpen}
@@ -524,7 +528,7 @@ function IncidentsInner() {
 
       {error ? <p className={styles.error}>{error}</p> : null}
 
-      {checkedIds.length > 0 ? (
+      {canWrite && checkedIds.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{checkedIds.length}</strong>
@@ -568,7 +572,7 @@ function IncidentsInner() {
       ) : null}
 
       <IncidentFormModal
-        open={createOpen}
+        open={canWrite && createOpen}
         onClose={closeCreate}
         onSaved={(id, openAfter) => void onCreated(id, openAfter)}
       />
@@ -578,17 +582,19 @@ function IncidentsInner() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th className={styles.checkCol}>
-                  <input
-                    type="checkbox"
-                    checked={allPageChecked}
-                    ref={(el) => {
-                      if (el) el.indeterminate = somePageChecked;
-                    }}
-                    onChange={(e) => toggleAllPage(e.target.checked)}
-                    aria-label="Выбрать все"
-                  />
-                </th>
+                {canWrite ? (
+                  <th className={styles.checkCol}>
+                    <input
+                      type="checkbox"
+                      checked={allPageChecked}
+                      ref={(el) => {
+                        if (el) el.indeterminate = somePageChecked;
+                      }}
+                      onChange={(e) => toggleAllPage(e.target.checked)}
+                      aria-label="Выбрать все"
+                    />
+                  </th>
+                ) : null}
                 {visibleCols.map((key) => (
                   <th key={key}>{prefs.labelOf(key)}</th>
                 ))}
@@ -605,7 +611,9 @@ function IncidentsInner() {
               {!loading && pageRows.length === 0 ? (
                 <tr>
                   <td colSpan={colCount} className={styles.empty}>
-                    Нет данных — нажмите «Создать инцидент»
+                    {canWrite
+                      ? 'Нет данных — нажмите «Создать инцидент»'
+                      : 'Нет данных'}
                   </td>
                 </tr>
               ) : null}
@@ -620,15 +628,17 @@ function IncidentsInner() {
                       onClick={() => setExpandedId(open ? null : row.id)}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td className={styles.checkCol}>
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleCheck(row.id)}
-                          onClick={(e) => e.stopPropagation()}
-                          aria-label={`Выбрать ${row.number || row.title}`}
-                        />
-                      </td>
+                      {canWrite ? (
+                        <td className={styles.checkCol}>
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleCheck(row.id)}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Выбрать ${row.number || row.title}`}
+                          />
+                        </td>
+                      ) : null}
                       {visibleCols.map((key) => {
                         if (key === 'person') {
                           return (
@@ -659,10 +669,13 @@ function IncidentsInner() {
                         <td colSpan={colCount}>
                           <div className={styles.rowActions}>
                             <Link href={`/catalog/incidents/${row.id}`}>
-                              <i className="fas fa-pen" aria-hidden />
-                              Изменить
+                              <i
+                                className={canWrite ? 'fas fa-pen' : 'fas fa-eye'}
+                                aria-hidden
+                              />
+                              {canWrite ? 'Изменить' : 'Открыть'}
                             </Link>
-                            {isOpenish(row) ? (
+                            {canWrite && isOpenish(row) ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -672,7 +685,7 @@ function IncidentsInner() {
                                 Завершить
                               </button>
                             ) : null}
-                            {(row.status || 'open') !== 'closed' ? (
+                            {canWrite && (row.status || 'open') !== 'closed' ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -682,15 +695,17 @@ function IncidentsInner() {
                                 Закрыть
                               </button>
                             ) : null}
-                            <button
-                              type="button"
-                              className={styles.danger}
-                              disabled={busy}
-                              onClick={() => void remove(row)}
-                            >
-                              <i className="fas fa-trash" aria-hidden />
-                              Удалить
-                            </button>
+                            {canWrite ? (
+                              <button
+                                type="button"
+                                className={styles.danger}
+                                disabled={busy}
+                                onClick={() => void remove(row)}
+                              >
+                                <i className="fas fa-trash" aria-hidden />
+                                Удалить
+                              </button>
+                            ) : null}
                           </div>
                         </td>
                       </tr>

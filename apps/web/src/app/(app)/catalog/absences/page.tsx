@@ -13,9 +13,10 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
 import type { ColumnDef } from '@/lib/catalog-columns';
 import { downloadCsv } from '@/lib/csv';
+import { canMutateAbsences } from '@/lib/role-access';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import styles from './page.module.css';
 import shared from '../../../page-shared.module.css';
@@ -173,6 +174,7 @@ function AbsencesPageInner() {
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const prefs = useTablePrefs(absencePrefsCfg);
+  const canWrite = canMutateAbsences(getSession()?.user?.role);
   const q = filters.q;
   const from = filters.from;
   const to = filters.to;
@@ -267,7 +269,7 @@ function AbsencesPageInner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : absencePrefsCfg.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
 
   const displayRows = useMemo(
     () => prefs.applySortToRows(filtered, cellOf),
@@ -574,29 +576,31 @@ function AbsencesPageInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <div className={styles.createWrap} ref={menuRef}>
-            <button
-              type="button"
-              className={styles.createBtn}
-              onClick={() => setMenuOpen((v) => !v)}
-            >
-              <i className="fas fa-plus" aria-hidden />
-              Добавить отсутствие
-            </button>
-            {menuOpen ? (
-              <div className={styles.createMenu}>
-                {DOC_TYPE_PRESETS.map((item) => (
-                  <button
-                    key={item.label}
-                    type="button"
-                    onClick={() => openCreate(item)}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </div>
+          {canWrite ? (
+            <div className={styles.createWrap} ref={menuRef}>
+              <button
+                type="button"
+                className={styles.createBtn}
+                onClick={() => setMenuOpen((v) => !v)}
+              >
+                <i className="fas fa-plus" aria-hidden />
+                Добавить отсутствие
+              </button>
+              {menuOpen ? (
+                <div className={styles.createMenu}>
+                  {DOC_TYPE_PRESETS.map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => openCreate(item)}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           <FilterPanel
             inline
             open={filtersOpen}
@@ -665,7 +669,7 @@ function AbsencesPageInner() {
         <p className={styles.error}>{error}</p>
       ) : null}
 
-      {checkedIds.length > 0 ? (
+      {canWrite && checkedIds.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{checkedIds.length}</strong>
@@ -709,7 +713,7 @@ function AbsencesPageInner() {
       ) : null}
 
       <FormModal
-        open={panel !== 'none'}
+        open={canWrite && panel !== 'none'}
         title={
           panel === 'edit'
             ? 'Изменить отсутствие'
@@ -871,17 +875,19 @@ function AbsencesPageInner() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th className={styles.checkCol}>
-                  <input
-                    type="checkbox"
-                    checked={allFilteredChecked}
-                    ref={(el) => {
-                      if (el) el.indeterminate = someFilteredChecked;
-                    }}
-                    onChange={(e) => toggleAllFiltered(e.target.checked)}
-                    aria-label="Выбрать все"
-                  />
-                </th>
+                {canWrite ? (
+                  <th className={styles.checkCol}>
+                    <input
+                      type="checkbox"
+                      checked={allFilteredChecked}
+                      ref={(el) => {
+                        if (el) el.indeterminate = someFilteredChecked;
+                      }}
+                      onChange={(e) => toggleAllFiltered(e.target.checked)}
+                      aria-label="Выбрать все"
+                    />
+                  </th>
+                ) : null}
                 {visibleCols.map((key) => (
                   <th key={key}>{prefs.labelOf(key)}</th>
                 ))}
@@ -914,15 +920,17 @@ function AbsencesPageInner() {
                       onClick={() => setSelectedId(open ? null : row.id)}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td className={styles.checkCol}>
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleCheck(row.id)}
-                          onClick={(e) => e.stopPropagation()}
-                          aria-label={`Выбрать ${rowNumber(row)}`}
-                        />
-                      </td>
+                      {canWrite ? (
+                        <td className={styles.checkCol}>
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleCheck(row.id)}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Выбрать ${rowNumber(row)}`}
+                          />
+                        </td>
+                      ) : null}
                       {visibleCols.map((key) => {
                         if (key === 'employee') {
                           return (
@@ -956,7 +964,7 @@ function AbsencesPageInner() {
                       <tr className={styles.actionsRow}>
                         <td colSpan={colCount}>
                           <div className={styles.rowActions}>
-                            {!isPosted(row) ? (
+                            {canWrite && !isPosted(row) ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -965,7 +973,8 @@ function AbsencesPageInner() {
                                 <i className="fas fa-check" aria-hidden />
                                 Провести
                               </button>
-                            ) : (
+                            ) : null}
+                            {canWrite && isPosted(row) ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -974,8 +983,8 @@ function AbsencesPageInner() {
                                 <i className="fas fa-undo" aria-hidden />
                                 Отменить проведение
                               </button>
-                            )}
-                            {!isPosted(row) ? (
+                            ) : null}
+                            {canWrite && !isPosted(row) ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -989,7 +998,8 @@ function AbsencesPageInner() {
                               <i className="fas fa-user" aria-hidden />
                               Карточка
                             </Link>
-                            {!isPosted(row) || row.status === 'cancelled' ? (
+                            {canWrite &&
+                            (!isPosted(row) || row.status === 'cancelled') ? (
                               <button
                                 type="button"
                                 className={styles.danger}

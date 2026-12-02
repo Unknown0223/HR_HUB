@@ -35,6 +35,8 @@ import { memoryStorage } from 'multer';
 import type { Response } from 'express';
 import { HrService } from './hr.service';
 import { canMutateHrDocuments, hrDocumentsPageAllowed } from './hr-documents-access';
+import { canMutateHrRequests, hrRequestsPageAllowed } from './hr-requests-access';
+import { absencesPageAllowed, canMutateAbsences } from './absences-access';
 import { Roles } from '../auth/decorators';
 import { CurrentTenant } from '../tenant/current-tenant.decorator';
 import { AuthUser, CurrentUser } from '../auth/current-user.decorator';
@@ -279,6 +281,52 @@ export class HrController {
     }
   }
 
+  private async requireHrRequestsPage(tenantId: string | null, user: AuthUser) {
+    const tid = this.hr.requireTenant(tenantId);
+    let access;
+    try {
+      access = await this.settings.getMyAccess(tid, user);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Не удалось проверить права доступа. Повторите позже.',
+      );
+    }
+    if (!hrRequestsPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Заявки на кадровые изменения»');
+    }
+    return tid;
+  }
+
+  private requireHrRequestsMutate(user: AuthUser) {
+    if (!canMutateHrRequests(user.role)) {
+      throw new ForbiddenException(
+        'Недостаточно прав для изменения заявок на кадровые изменения',
+      );
+    }
+  }
+
+  private async requireAbsencesPage(tenantId: string | null, user: AuthUser) {
+    const tid = this.hr.requireTenant(tenantId);
+    let access;
+    try {
+      access = await this.settings.getMyAccess(tid, user);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Не удалось проверить права доступа. Повторите позже.',
+      );
+    }
+    if (!absencesPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Отсутствия»');
+    }
+    return tid;
+  }
+
+  private requireAbsencesMutate(user: AuthUser) {
+    if (!canMutateAbsences(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения отсутствий');
+    }
+  }
+
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee)
   @Get('absence-types')
   listAbsenceTypes(
@@ -354,9 +402,9 @@ export class HrController {
     return this.hr.deleteAbsenceType(this.hr.requireTenant(t), id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('absences')
-  listAbsences(
+  async listAbsences(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Query('employeeId') employeeId?: string,
@@ -367,7 +415,8 @@ export class HrController {
     @Query('posted') posted?: string,
     @Query('scope') scope?: string,
   ) {
-    return this.hr.listAbsences(this.hr.requireTenant(t), {
+    const tid = await this.requireAbsencesPage(t, user);
+    return this.hr.listAbsences(tid, {
       employeeId,
       status,
       from,
@@ -381,124 +430,151 @@ export class HrController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('absences/bulk-action')
-  bulkAbsenceAction(
+  async bulkAbsenceAction(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Body() body: BulkAbsenceActionDto,
   ) {
-    return this.hr.bulkAbsenceAction(this.hr.requireTenant(t), body, {
+    const tid = await this.requireAbsencesPage(t, user);
+    this.requireAbsencesMutate(user);
+    return this.hr.bulkAbsenceAction(tid, body, {
       actorName: user?.email,
     });
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('absences/:id')
-  getAbsence(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.hr.getAbsence(this.hr.requireTenant(t), id);
+  async getAbsence(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requireAbsencesPage(t, user);
+    return this.hr.getAbsence(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('absences')
-  createAbsence(@CurrentTenant() t: string | null, @Body() dto: CreateAbsenceDto) {
-    return this.hr.createAbsence(this.hr.requireTenant(t), dto);
+  async createAbsence(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateAbsenceDto,
+  ) {
+    const tid = await this.requireAbsencesPage(t, user);
+    this.requireAbsencesMutate(user);
+    return this.hr.createAbsence(tid, dto);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Patch('absences/:id')
-  updateAbsence(
+  async updateAbsence(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: UpdateAbsenceDto,
   ) {
-    return this.hr.updateAbsence(this.hr.requireTenant(t), id, dto);
+    const tid = await this.requireAbsencesPage(t, user);
+    this.requireAbsencesMutate(user);
+    return this.hr.updateAbsence(tid, id, dto);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('absences/:id/post')
-  postAbsence(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.hr.updateAbsenceStatus(
-      this.hr.requireTenant(t),
-      id,
-      RequestStatus.approved,
-    );
+  async postAbsence(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requireAbsencesPage(t, user);
+    this.requireAbsencesMutate(user);
+    return this.hr.updateAbsenceStatus(tid, id, RequestStatus.approved);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('absences/:id/unpost')
-  unpostAbsence(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.hr.updateAbsenceStatus(
-      this.hr.requireTenant(t),
-      id,
-      RequestStatus.draft,
-    );
+  async unpostAbsence(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requireAbsencesPage(t, user);
+    this.requireAbsencesMutate(user);
+    return this.hr.updateAbsenceStatus(tid, id, RequestStatus.draft);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Delete('absences/:id')
-  deleteAbsence(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.hr.deleteAbsence(this.hr.requireTenant(t), id);
+  async deleteAbsence(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requireAbsencesPage(t, user);
+    this.requireAbsencesMutate(user);
+    return this.hr.deleteAbsence(tid, id);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Patch('absences/:id/status')
-  updateAbsenceStatus(
+  async updateAbsenceStatus(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() body: UpdateAbsenceStatusDto,
   ) {
-    const tenantId = this.hr.requireTenant(t);
+    const tid = await this.requireAbsencesPage(t, user);
+    this.requireAbsencesMutate(user);
     const actor = user?.email || undefined;
     if (body.action) {
-      return this.hr.applyAbsenceAction(tenantId, id, body.action, {
+      return this.hr.applyAbsenceAction(tid, id, body.action, {
         reviewNote: body.reviewNote,
         actorName: actor,
       });
     }
     if (!body.status) {
-      return this.hr.getAbsence(tenantId, id);
+      return this.hr.getAbsence(tid, id);
     }
-    return this.hr.updateAbsenceStatus(
-      tenantId,
-      id,
-      body.status,
-      body.reviewNote,
-      actor,
-    );
+    return this.hr.updateAbsenceStatus(tid, id, body.status, body.reviewNote, actor);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('absences/:id/complete')
-  completeAbsence(
+  async completeAbsence(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.hr.applyAbsenceAction(this.hr.requireTenant(t), id, 'complete', {
+    const tid = await this.requireAbsencesPage(t, user);
+    this.requireAbsencesMutate(user);
+    return this.hr.applyAbsenceAction(tid, id, 'complete', {
       actorName: user?.email,
     });
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('absences/:id/cancel')
-  cancelAbsence(
+  async cancelAbsence(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.hr.applyAbsenceAction(this.hr.requireTenant(t), id, 'cancel', {
+    const tid = await this.requireAbsencesPage(t, user);
+    this.requireAbsencesMutate(user);
+    return this.hr.applyAbsenceAction(tid, id, 'cancel', {
       actorName: user?.email,
     });
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('absences/:id/restore')
-  restoreAbsence(
+  async restoreAbsence(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.hr.applyAbsenceAction(this.hr.requireTenant(t), id, 'restore', {
+    const tid = await this.requireAbsencesPage(t, user);
+    this.requireAbsencesMutate(user);
+    return this.hr.applyAbsenceAction(tid, id, 'restore', {
       actorName: user?.email,
     });
   }
@@ -614,44 +690,55 @@ export class HrController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('change-requests')
-  listChangeRequests(
+  async listChangeRequests(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('kind') kind?: string,
     @Query('status') status?: RequestStatus,
   ) {
-    return this.hr.listChangeRequests(this.hr.requireTenant(t), { kind, status });
+    const tid = await this.requireHrRequestsPage(t, user);
+    return this.hr.listChangeRequests(tid, { kind, status });
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('change-requests/export.xlsx')
   async exportChangeRequests(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('kind') kind?: string,
     @Query('status') status?: RequestStatus,
     @Res() res?: Response,
   ) {
-    const { buffer, filename } = await this.hr.exportChangeRequests(
-      this.hr.requireTenant(t),
-      { kind, status },
-    );
+    const tid = await this.requireHrRequestsPage(t, user);
+    const { buffer, filename } = await this.hr.exportChangeRequests(tid, {
+      kind,
+      status,
+    });
     sendExcelAttachment(res!, buffer, filename);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('change-requests/:id')
-  getChangeRequest(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.hr.getChangeRequest(this.hr.requireTenant(t), id);
+  async getChangeRequest(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requireHrRequestsPage(t, user);
+    return this.hr.getChangeRequest(tid, id);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('change-requests')
-  createChangeRequest(
+  async createChangeRequest(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Body() dto: UpsertHrChangeRequestDto,
   ) {
+    const tid = await this.requireHrRequestsPage(t, user);
+    this.requireHrRequestsMutate(user);
     return this.hr.createChangeRequest(
-      this.hr.requireTenant(t),
+      tid,
       dto,
       user?.userId,
       user?.email ?? user?.userId,
@@ -660,44 +747,53 @@ export class HrController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Patch('change-requests/:id')
-  updateChangeRequest(
+  async updateChangeRequest(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: UpsertHrChangeRequestDto,
   ) {
-    return this.hr.updateChangeRequest(this.hr.requireTenant(t), id, dto);
+    const tid = await this.requireHrRequestsPage(t, user);
+    this.requireHrRequestsMutate(user);
+    return this.hr.updateChangeRequest(tid, id, dto);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Delete('change-requests/:id')
-  deleteChangeRequest(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.hr.deleteChangeRequest(this.hr.requireTenant(t), id);
-  }
-
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
-  @Post('change-requests/:id/submit')
-  submitChangeRequest(
+  async deleteChangeRequest(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.hr.submitChangeRequest(
-      this.hr.requireTenant(t),
-      id,
-      user?.email ?? user?.userId,
-    );
+    const tid = await this.requireHrRequestsPage(t, user);
+    this.requireHrRequestsMutate(user);
+    return this.hr.deleteChangeRequest(tid, id);
+  }
+
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Post('change-requests/:id/submit')
+  async submitChangeRequest(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requireHrRequestsPage(t, user);
+    this.requireHrRequestsMutate(user);
+    return this.hr.submitChangeRequest(tid, id, user?.email ?? user?.userId);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Patch('change-requests/:id/review')
-  reviewChangeRequest(
+  async reviewChangeRequest(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: ReviewRequestDto,
   ) {
+    const tid = await this.requireHrRequestsPage(t, user);
+    this.requireHrRequestsMutate(user);
     return this.hr.reviewChangeRequest(
-      this.hr.requireTenant(t),
+      tid,
       id,
       dto,
       user?.email ?? user?.userId,
@@ -706,16 +802,14 @@ export class HrController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('change-requests/:id/cancel')
-  cancelChangeRequest(
+  async cancelChangeRequest(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.hr.cancelChangeRequest(
-      this.hr.requireTenant(t),
-      id,
-      user?.email ?? user?.userId,
-    );
+    const tid = await this.requireHrRequestsPage(t, user);
+    this.requireHrRequestsMutate(user);
+    return this.hr.cancelChangeRequest(tid, id, user?.email ?? user?.userId);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
