@@ -117,7 +117,8 @@
     "smoke:pages-10-recruitment-analytics": "node scripts/smoke-pages-10-recruitment-analytics.js",
     "smoke:pages-11-hr-documents": "node scripts/smoke-pages-11-hr-documents.js",
     "smoke:pages-1-11-deep": "node scripts/smoke-pages-1-11-deep-verify.js",
-    "smoke:pages-12-transfers": "node scripts/smoke-pages-12-transfers.js"
+    "smoke:pages-12-transfers": "node scripts/smoke-pages-12-transfers.js",
+    "smoke:pages-13-name-changes": "node scripts/smoke-pages-13-name-changes.js"
   },
   "engines": {
     "node": ">=20"

@@ -12,10 +12,11 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
 import type { ColumnDef } from '@/lib/catalog-columns';
 import { downloadCsv } from '@/lib/csv';
 import { downloadXlsxViaApi } from '@/lib/excel';
+import { canMutateNameChanges } from '@/lib/role-access';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import modal from '@/components/form-modal.module.css';
 import styles from './page.module.css';
@@ -150,6 +151,7 @@ function NameChangesPageInner() {
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const prefs = useTablePrefs(nameChangePrefsCfg);
+  const canWrite = canMutateNameChanges(getSession()?.user?.role);
   const q = filters.q;
   const from = filters.from;
   const to = filters.to;
@@ -250,7 +252,7 @@ function NameChangesPageInner() {
     () => sorted.slice((page - 1) * pageSize, page * pageSize),
     [sorted, page, pageSize],
   );
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
   const rangeFrom = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const rangeTo = Math.min(page * pageSize, total);
 
@@ -549,10 +551,12 @@ function NameChangesPageInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <FilterPanel
             inline
             open={filtersOpen}
@@ -631,7 +635,7 @@ function NameChangesPageInner() {
 
       {error && panel === 'none' ? <p className={styles.error}>{error}</p> : null}
 
-      {checkedIds.length > 0 ? (
+      {canWrite && checkedIds.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{checkedIds.length}</strong>
@@ -675,7 +679,7 @@ function NameChangesPageInner() {
       ) : null}
 
       <FormModal
-        open={panel !== 'none'}
+        open={canWrite && panel !== 'none'}
         title={panel === 'edit' ? 'Изменить документ' : 'Создать изменение имени'}
         onClose={closePanel}
         width="lg"
@@ -801,17 +805,19 @@ function NameChangesPageInner() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th className={styles.checkCol}>
-                  <input
-                    type="checkbox"
-                    checked={allPageChecked}
-                    ref={(el) => {
-                      if (el) el.indeterminate = somePageChecked;
-                    }}
-                    onChange={(e) => toggleAllPage(e.target.checked)}
-                    aria-label="Выбрать все"
-                  />
-                </th>
+                {canWrite ? (
+                  <th className={styles.checkCol}>
+                    <input
+                      type="checkbox"
+                      checked={allPageChecked}
+                      ref={(el) => {
+                        if (el) el.indeterminate = somePageChecked;
+                      }}
+                      onChange={(e) => toggleAllPage(e.target.checked)}
+                      aria-label="Выбрать все"
+                    />
+                  </th>
+                ) : null}
                 {visibleCols.map((key) => (
                   <th key={key}>{prefs.labelOf(key)}</th>
                 ))}
@@ -828,7 +834,7 @@ function NameChangesPageInner() {
               {!loading && pageRows.length === 0 ? (
                 <tr>
                   <td colSpan={colCount} className={styles.empty}>
-                    Нет данных — нажмите «Создать»
+                    {canWrite ? 'Нет данных — нажмите «Создать»' : 'Нет данных'}
                   </td>
                 </tr>
               ) : null}
@@ -842,15 +848,17 @@ function NameChangesPageInner() {
                       onClick={() => setSelectedId(open ? null : row.id)}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td className={styles.checkCol}>
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleCheck(row.id)}
-                          onClick={(e) => e.stopPropagation()}
-                          aria-label={`Выбрать ${row.documentNumber || row.id}`}
-                        />
-                      </td>
+                      {canWrite ? (
+                        <td className={styles.checkCol}>
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleCheck(row.id)}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Выбрать ${row.documentNumber || row.id}`}
+                          />
+                        </td>
+                      ) : null}
                       {visibleCols.map((key) => {
                         if (key === 'employee') {
                           return (
@@ -886,7 +894,7 @@ function NameChangesPageInner() {
                       <tr className={styles.actionsRow}>
                         <td colSpan={colCount}>
                           <div className={styles.rowActions}>
-                            {canPost(row) ? (
+                            {canWrite && canPost(row) ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -896,7 +904,7 @@ function NameChangesPageInner() {
                                 Провести
                               </button>
                             ) : null}
-                            {canCancel(row) ? (
+                            {canWrite && canCancel(row) ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -906,7 +914,7 @@ function NameChangesPageInner() {
                                 Отменить
                               </button>
                             ) : null}
-                            {row.status === 'draft' ? (
+                            {canWrite && row.status === 'draft' ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -920,7 +928,7 @@ function NameChangesPageInner() {
                               <i className="fas fa-id-card" aria-hidden />
                               Карточка
                             </Link>
-                            {canDelete(row) ? (
+                            {canWrite && canDelete(row) ? (
                               <button
                                 type="button"
                                 className={styles.danger}

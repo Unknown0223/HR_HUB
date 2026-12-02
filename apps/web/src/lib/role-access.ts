@@ -92,6 +92,11 @@ export function canMutateTransfers(role?: string | null) {
   return canMutateHrDocuments(role);
 }
 
+/** Изменения имени create/post/cancel — HR/admins; managers read-only. */
+export function canMutateNameChanges(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
 /** Bitrix webhook test/sync — portal credential, admins only. */
 export function canOperateTenureBitrix(role?: string | null) {
   return role === 'platform_admin' || role === 'tenant_admin';
