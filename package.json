@@ -115,7 +115,8 @@
     "smoke:pages-8-candidates": "node scripts/smoke-pages-8-candidates.js",
     "smoke:pages-9-vacancies": "node scripts/smoke-pages-9-vacancies.js",
     "smoke:pages-10-recruitment-analytics": "node scripts/smoke-pages-10-recruitment-analytics.js",
-    "smoke:pages-11-hr-documents": "node scripts/smoke-pages-11-hr-documents.js"
+    "smoke:pages-11-hr-documents": "node scripts/smoke-pages-11-hr-documents.js",
+    "smoke:pages-1-11-deep": "node scripts/smoke-pages-1-11-deep-verify.js"
   },
   "engines": {
     "node": ">=20"

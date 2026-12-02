@@ -123,7 +123,24 @@ async function main() {
     });
     ok('patch draft');
 
+    await req('POST', `/api/hr/documents/${cid}/post`, admin);
+    ok('post draft');
+    await req('POST', `/api/hr/documents/${cid}/unpost`, admin);
+    ok('unpost');
     await req('POST', `/api/hr/documents/${cid}/cancel`, admin);
+    ok('cancel after unpost');
+
+    // second draft: cancel without posting
+    const draft2 = await req('POST', '/api/hr/documents', {
+      ...admin,
+      body: {
+        employeeId: emp.id,
+        type: 'other',
+        title: `Smoke HR cancel ${Date.now().toString().slice(-6)}`,
+        documentDate: new Date().toISOString().slice(0, 10),
+      },
+    });
+    await req('POST', `/api/hr/documents/${draft2.json.id}/cancel`, admin);
     ok('cancel draft');
   }
 
@@ -151,6 +168,14 @@ async function main() {
       title: 'X',
       documentDate: '2026-01-01',
     });
+    if (items[0]?.id) {
+      await expect403(
+        'manager denied post',
+        'POST',
+        `/api/hr/documents/${items[0].id}/post`,
+        mgr,
+      );
+    }
   } catch (e) {
     fail('manager ACL', e.message);
   }

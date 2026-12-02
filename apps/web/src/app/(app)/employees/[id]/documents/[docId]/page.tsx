@@ -4,7 +4,8 @@ import { confirm } from '@/lib/dialogs';
 import Link from 'next/link';
 import { FormEvent, Suspense, useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateHrDocuments } from '@/lib/role-access';
 import styles from './page.module.css';
 
 type HireView = {
@@ -162,7 +163,8 @@ function EmployeeDocumentViewInner() {
   const { id, docId } = useParams<{ id: string; docId: string }>();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const editing = searchParams.get('mode') === 'edit';
+  const canWrite = canMutateHrDocuments(getSession()?.user?.role);
+  const editing = canWrite && searchParams.get('mode') === 'edit';
   const openHistory = searchParams.get('side') === 'history';
 
   const [data, setData] = useState<HireView | null>(null);
@@ -485,7 +487,7 @@ function EmployeeDocumentViewInner() {
       <div className={styles.topBar}>
         <h1 className={styles.title}>{title}</h1>
         <div className={styles.actions}>
-          {editing && data.status === 'draft' && !data.synthetic ? (
+          {canWrite && editing && data.status === 'draft' && !data.synthetic ? (
             <>
               <button
                 type="submit"
@@ -505,7 +507,7 @@ function EmployeeDocumentViewInner() {
               </button>
             </>
           ) : null}
-          {!editing && data.status === 'draft' && !data.synthetic ? (
+          {canWrite && !editing && data.status === 'draft' && !data.synthetic ? (
             <Link
               className={styles.btn}
               href={`/employees/${id}/documents/${docId}?mode=edit`}
@@ -513,7 +515,7 @@ function EmployeeDocumentViewInner() {
               Изменить
             </Link>
           ) : null}
-          {!data.synthetic && data.status !== 'cancelled' ? (
+          {canWrite && !data.synthetic && data.status !== 'cancelled' ? (
             <button
               type="button"
               className={styles.btnDanger}
@@ -1013,21 +1015,23 @@ function EmployeeDocumentViewInner() {
 
               {tab === 'files' ? (
                 <div>
-                  <div className={styles.historyTop}>
-                    <label className={styles.btnGhost} style={{ cursor: 'pointer' }}>
-                      {uploading ? 'Загрузка…' : 'Прикрепить файл'}
-                      <input
-                        type="file"
-                        hidden
-                        multiple
-                        disabled={uploading || busy}
-                        onChange={(e) => {
-                          void onUploadFile(e.target.files);
-                          e.target.value = '';
-                        }}
-                      />
-                    </label>
-                  </div>
+                  {canWrite ? (
+                    <div className={styles.historyTop}>
+                      <label className={styles.btnGhost} style={{ cursor: 'pointer' }}>
+                        {uploading ? 'Загрузка…' : 'Прикрепить файл'}
+                        <input
+                          type="file"
+                          hidden
+                          multiple
+                          disabled={uploading || busy}
+                          onChange={(e) => {
+                            void onUploadFile(e.target.files);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                    </div>
+                  ) : null}
                   <div className={styles.tableWrap}>
                     <table className={styles.table}>
                       <thead>
@@ -1035,13 +1039,13 @@ function EmployeeDocumentViewInner() {
                           <th>Имя</th>
                           <th>Размер</th>
                           <th>Загружен</th>
-                          <th />
+                          {canWrite ? <th /> : null}
                         </tr>
                       </thead>
                       <tbody>
                         {files.length === 0 ? (
                           <tr>
-                            <td className={styles.empty} colSpan={4}>
+                            <td className={styles.empty} colSpan={canWrite ? 4 : 3}>
                               Файлы не прикреплены
                             </td>
                           </tr>
@@ -1063,16 +1067,18 @@ function EmployeeDocumentViewInner() {
                                   : '—'}
                               </td>
                               <td>{fmtDateTime(f.uploadedAt)}</td>
-                              <td>
-                                <button
-                                  type="button"
-                                  className={styles.btnGhost}
-                                  disabled={busy}
-                                  onClick={() => onDeleteFile(f.id)}
-                                >
-                                  Удалить
-                                </button>
-                              </td>
+                              {canWrite ? (
+                                <td>
+                                  <button
+                                    type="button"
+                                    className={styles.btnGhost}
+                                    disabled={busy}
+                                    onClick={() => onDeleteFile(f.id)}
+                                  >
+                                    Удалить
+                                  </button>
+                                </td>
+                              ) : null}
                             </tr>
                           ))
                         )}
@@ -1307,7 +1313,7 @@ function EmployeeDocumentViewInner() {
 
               {tab === 'files' ? (
                 <div>
-                  {!data.synthetic && data.status !== 'cancelled' ? (
+                  {canWrite && !data.synthetic && data.status !== 'cancelled' ? (
                     <div className={styles.historyTop}>
                       <label
                         className={styles.btnGhost}
@@ -1334,13 +1340,13 @@ function EmployeeDocumentViewInner() {
                           <th>Имя</th>
                           <th>Размер</th>
                           <th>Загружен</th>
-                          <th />
+                          {canWrite ? <th /> : null}
                         </tr>
                       </thead>
                       <tbody>
                         {files.length === 0 ? (
                           <tr>
-                            <td className={styles.empty} colSpan={4}>
+                            <td className={styles.empty} colSpan={canWrite ? 4 : 3}>
                               Файлы не прикреплены
                             </td>
                           </tr>
@@ -1366,19 +1372,21 @@ function EmployeeDocumentViewInner() {
                                   : '—'}
                               </td>
                               <td>{fmtDateTime(f.uploadedAt)}</td>
-                              <td>
-                                {!data.synthetic &&
-                                data.status !== 'cancelled' ? (
-                                  <button
-                                    type="button"
-                                    className={styles.btnGhost}
-                                    disabled={busy}
-                                    onClick={() => onDeleteFile(f.id)}
-                                  >
-                                    Удалить
-                                  </button>
-                                ) : null}
-                              </td>
+                              {canWrite ? (
+                                <td>
+                                  {!data.synthetic &&
+                                  data.status !== 'cancelled' ? (
+                                    <button
+                                      type="button"
+                                      className={styles.btnGhost}
+                                      disabled={busy}
+                                      onClick={() => onDeleteFile(f.id)}
+                                    >
+                                      Удалить
+                                    </button>
+                                  ) : null}
+                                </td>
+                              ) : null}
                             </tr>
                           ))
                         )}
