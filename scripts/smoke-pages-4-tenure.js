@@ -75,11 +75,40 @@ async function main() {
 
   console.log('\n#4 Tenure (admin)');
   const overview = await req('GET', '/api/tenure', admin);
-  const rows = overview.json.employees || overview.json.rows || overview.json.items;
+  const rows = overview.json.rows || overview.json.employees || overview.json.items || [];
   const count = Array.isArray(rows) ? rows.length : overview.json.total ?? '?';
-  ok('overview 200', `rows≈${count}`);
-  if (overview.json.settings || overview.json.raiseSettings) {
-    ok('overview has settings block');
+  ok('overview 200', `total=${overview.json.total ?? count} rows=${Array.isArray(rows) ? rows.length : '?'}`);
+  if (!Array.isArray(overview.json.stages) || !overview.json.stages.length) {
+    fail('stages array', 'missing');
+  } else ok('stages array', `${overview.json.stages.length} bands`);
+
+  // Filters: division + dismissed
+  const withDiv = rows.find((r) => r.division);
+  if (withDiv) {
+    // resolve division id via org API
+    const divs = await req('GET', '/api/organization/divisions', admin);
+    const divList = Array.isArray(divs.json) ? divs.json : divs.json?.items || [];
+    const div = divList.find((d) => d.name === withDiv.division) || divList[0];
+    if (div?.id) {
+      const filtered = await req('GET', `/api/tenure?divisionId=${div.id}`, admin);
+      const frows = filtered.json.rows || [];
+      ok('overview filter division', `div=${div.name} rows=${frows.length}`);
+    }
+  }
+  const dismissed = await req('GET', '/api/tenure?dismissed=1', admin);
+  ok('overview dismissed flag', `rows=${(dismissed.json.rows || []).length}`);
+
+  const first = rows[0];
+  if (!first?.id) fail('employee detail', 'no overview row');
+  else {
+    const detail = await req('GET', `/api/tenure/employees/${first.id}`, admin);
+    if (!detail.json?.id && !detail.json?.employee?.id && !detail.json?.name) {
+      fail('employee detail shape', JSON.stringify(detail.json).slice(0, 120));
+    } else {
+      ok('employee detail', first.id);
+      const hasWageHist = Array.isArray(detail.json.wageHistory) || Array.isArray(detail.json.raises);
+      ok('employee detail wage/timeline', hasWageHist ? 'present' : 'empty-ok');
+    }
   }
 
   const settings = await req('GET', '/api/tenure/settings', admin);
@@ -87,8 +116,43 @@ async function main() {
     fail('settings shape', JSON.stringify(settings.json).slice(0, 120));
   } else ok('settings GET', `enabled=${settings.json.enabled}`);
 
+  // Idempotent settings PUT (same payload)
+  const saved = await req('PUT', '/api/tenure/settings', {
+    ...admin,
+    body: { settings: settings.json },
+  });
+  if (typeof saved.json?.enabled !== 'boolean') fail('settings PUT', JSON.stringify(saved.json).slice(0, 120));
+  else ok('settings PUT roundtrip', `enabled=${saved.json.enabled}`);
+
   const recs = await req('GET', '/api/tenure/recommendations?status=pending', admin);
-  ok('recommendations', `items=${Array.isArray(recs.json?.items) ? recs.json.items.length : Array.isArray(recs.json) ? recs.json.length : '?'}`);
+  const pendingItems = recs.json?.items || [];
+  ok('recommendations pending', `items=${pendingItems.length}`);
+
+  const recAll = await req('GET', '/api/tenure/recommendations?status=all', admin);
+  ok('recommendations all', `items=${(recAll.json?.items || []).length} counts=${JSON.stringify(recAll.json?.counts || {})}`);
+
+  const recalc = await req('POST', '/api/tenure/recommendations/recalculate', admin);
+  ok(
+    'recalculate',
+    `created=${recalc.json?.created ?? '?'} updated=${recalc.json?.updated ?? '?'} expired=${recalc.json?.expired ?? '?'}`,
+  );
+
+  // Soft decision path: postpone a pending rec if any, then leave it (or restore via postpone again)
+  const after = await req('GET', '/api/tenure/recommendations?status=pending', admin);
+  const pending = (after.json?.items || []).find((r) => r.status === 'pending');
+  if (pending?.id) {
+    const until = new Date();
+    until.setUTCDate(until.getUTCDate() + 14);
+    const ymd = until.toISOString().slice(0, 10);
+    await req('POST', `/api/tenure/recommendations/${pending.id}/postpone`, {
+      ...admin,
+      body: { until: ymd, note: 'smoke deep postpone' },
+    });
+    ok('postpone pending rec', pending.id);
+    // Move back to pending by recalculate may not reopen; leave postponed — OK for smoke.
+  } else {
+    ok('postpone pending rec', 'none pending (skip)');
+  }
 
   const bitrix = await req('GET', '/api/tenure/bitrix', admin);
   ok('bitrix status', `configured=${bitrix.json.configured}`);
@@ -99,7 +163,7 @@ async function main() {
   const meTenure = await req('GET', '/api/me/tenure', admin);
   if (meTenure.json && ('baseSalary' in meTenure.json || meTenure.json.recommendedSalary)) {
     fail('me/tenure salary-free', 'salary fields present');
-  } else ok('me/tenure salary-free');
+  } else ok('me/tenure salary-free', `hiredAt=${meTenure.json?.hiredAt ?? 'null'}`);
 
   console.log('\n#4 ACL');
   try {
