@@ -62,6 +62,26 @@ export function canMutateTenure(role?: string | null) {
   return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
 }
 
+/** Физические лица create/edit/bulk — HR/admins; managers read-only. */
+export function canMutatePersons(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Договоры ГПХ create/edit/lifecycle — HR/admins; managers read-only. */
+export function canMutateGphContracts(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Каталог родственников create/edit/delete — HR/admins; managers read-only. */
+export function canMutateRelatives(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Подбор: кандидаты, вакансии, этапы — HR/admins; managers read-only. */
+export function canMutateRecruitment(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
 /** Bitrix webhook test/sync — portal credential, admins only. */
 export function canOperateTenureBitrix(role?: string | null) {
   return role === 'platform_admin' || role === 'tenant_admin';

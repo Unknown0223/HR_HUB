@@ -1,0 +1,154 @@
+#!/usr/bin/env node
+/**
+ * Deep smoke for sidebar #8: /catalog/candidates.
+ * Usage: node scripts/smoke-pages-8-candidates.js
+ */
+const API = (process.env.API_URL || 'http://127.0.0.1:3002').replace(/\/$/, '');
+const EMAIL = process.env.SMOKE_EMAIL || 'admin@demo.local';
+const PASSWORD = process.env.SMOKE_PASSWORD || 'Demo1234!';
+
+const results = [];
+function ok(name, detail = '') {
+  results.push({ name, pass: true, detail });
+  console.log(`  ✔ ${name}${detail ? ` — ${detail}` : ''}`);
+}
+function fail(name, detail) {
+  results.push({ name, pass: false, detail: String(detail) });
+  console.log(`  ✖ ${name} — ${detail}`);
+}
+
+async function req(method, path, { token, tenantId, body, expectStatus } = {}) {
+  const headers = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (tenantId) headers['X-Tenant-Id'] = tenantId;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const res = await fetch(`${API}${path}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  let json;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = text;
+  }
+  if (expectStatus != null && res.status !== expectStatus) {
+    throw new Error(`${method} ${path} → ${res.status} (want ${expectStatus}): ${text.slice(0, 300)}`);
+  }
+  if (expectStatus == null && !res.ok) {
+    throw new Error(`${method} ${path} → ${res.status}: ${text.slice(0, 300)}`);
+  }
+  return { status: res.status, json };
+}
+
+async function login(email, password = PASSWORD) {
+  const { json } = await req('POST', '/api/auth/login', { body: { email, password } });
+  return {
+    token: json.accessToken,
+    tenantId: json.tenant?.id || json.user?.tenantId,
+    user: json.user,
+  };
+}
+
+async function expect403(label, method, path, auth, body) {
+  const res = await fetch(`${API}${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${auth.token}`,
+      'X-Tenant-Id': auth.tenantId,
+      'Content-Type': 'application/json',
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  if (res.status === 403) ok(label);
+  else fail(label, `got ${res.status}`);
+}
+
+async function main() {
+  console.log(`API ${API}`);
+  await req('GET', '/api/health');
+  ok('health');
+  const admin = await login(EMAIL);
+  ok('login admin', admin.user?.role);
+
+  console.log('\n#8 Candidates (admin)');
+  await req('GET', '/api/recruitment/meta', admin);
+  ok('meta');
+  const list = await req('GET', '/api/recruitment/candidates', admin);
+  const rows = Array.isArray(list.json) ? list.json : [];
+  ok('list candidates', `count=${rows.length}`);
+
+  const tag = Date.now().toString().slice(-6);
+  const created = await req('POST', '/api/recruitment/candidates', {
+    ...admin,
+    body: { fullName: `Smoke Cand ${tag}`, phone: '+998901110099' },
+  });
+  const cid = created.json.id;
+  ok('create candidate', cid);
+  const one = await req('GET', `/api/recruitment/candidates/${cid}`, admin);
+  ok('detail', one.json.fullName);
+  await req('PATCH', `/api/recruitment/candidates/${cid}`, {
+    ...admin,
+    body: { note: 'smoke patch' },
+  });
+  ok('patch candidate');
+  await req('POST', `/api/recruitment/candidates/${cid}/stage`, {
+    ...admin,
+    body: { stage: 'interview', notifyCandidate: false },
+  });
+  ok('move stage');
+  await req('DELETE', `/api/recruitment/candidates/${cid}`, admin);
+  ok('delete candidate');
+
+  console.log('\n#8 ACL');
+  try {
+    const emp = await login('employee@demo.local');
+    await expect403('employee denied list', 'GET', '/api/recruitment/candidates', emp);
+    await expect403('employee denied meta', 'GET', '/api/recruitment/meta', emp);
+  } catch (e) {
+    fail('employee ACL', e.message);
+  }
+
+  try {
+    const mgr = await login('manager@demo.local');
+    ok('login manager');
+    const mlist = await req('GET', '/api/recruitment/candidates', mgr);
+    const mrows = Array.isArray(mlist.json) ? mlist.json : [];
+    ok('manager list 200', `count=${mrows.length}`);
+    if (mrows.some((c) => c.phone || c.email)) {
+      fail('manager PII redacted', 'phone/email present in list');
+    } else ok('manager PII redacted (list)');
+    await expect403('manager denied create', 'POST', '/api/recruitment/candidates', mgr, {
+      fullName: 'X Y',
+    });
+    await expect403('manager denied stage', 'POST', '/api/recruitment/candidates/00000000-0000-4000-8000-000000000099/stage', mgr, {
+      stage: 'interview',
+    });
+  } catch (e) {
+    fail('manager ACL', e.message);
+  }
+
+  try {
+    const hr = await login('hr@demo.local');
+    ok('login hr');
+    await req('GET', '/api/recruitment/candidates', hr);
+    ok('hr list 200');
+  } catch (e) {
+    console.log(`  · skip hr: ${e.message.slice(0, 80)}`);
+  }
+
+  const passed = results.filter((r) => r.pass).length;
+  const failed = results.filter((r) => !r.pass);
+  console.log(`\n—— ${passed}/${results.length} passed ——`);
+  if (failed.length) {
+    for (const f of failed) console.log(`  - ${f.name}: ${f.detail}`);
+    process.exit(1);
+  }
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

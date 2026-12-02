@@ -28,9 +28,11 @@ export function CandidateDrawer({
   onHire,
   onEdit,
   onDeleted,
+  canWrite = true,
 }: {
   candidateId: string | null;
   reloadKey: number;
+  canWrite?: boolean;
   onClose: () => void;
   onMove: (c: Candidate, stage: CandidateStage) => void;
   onHire: (c: Candidate) => void;
@@ -93,7 +95,7 @@ export function CandidateDrawer({
               </div>
             ) : null}
           </div>
-          {c ? (
+          {c && canWrite ? (
             <>
               <button type="button" className={styles.iconBtn} title="Редактировать" onClick={() => onEdit(c)}>
                 <i className="fas fa-pen" aria-hidden />
@@ -130,28 +132,36 @@ export function CandidateDrawer({
 
               <section className={styles.block}>
                 <h3 className={styles.blockTitle}>Этап</h3>
-                <div className={styles.stagePills}>
-                  {STAGES.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      className={c.stage === s ? styles.stagePillActive : styles.stagePill}
-                      style={{ ['--stage-color' as string]: STAGE_COLORS[s] }}
-                      disabled={c.stage === s}
-                      onClick={() => (s === 'hired' && !c.employeeId ? onHire(c) : onMove(c, s))}
-                    >
-                      <i className={`fas ${STAGE_ICONS[s]}`} aria-hidden />
-                      {STAGE_LABELS[s]}
-                    </button>
-                  ))}
-                </div>
-                {!c.employeeId && c.stage !== 'rejected' ? (
-                  <div>
-                    <button type="button" className={styles.btnSuccess} onClick={() => onHire(c)}>
-                      <i className="fas fa-user-check" aria-hidden /> Принять на работу
-                    </button>
-                  </div>
-                ) : null}
+                {canWrite ? (
+                  <>
+                    <div className={styles.stagePills}>
+                      {STAGES.map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          className={c.stage === s ? styles.stagePillActive : styles.stagePill}
+                          style={{ ['--stage-color' as string]: STAGE_COLORS[s] }}
+                          disabled={c.stage === s}
+                          onClick={() => (s === 'hired' && !c.employeeId ? onHire(c) : onMove(c, s))}
+                        >
+                          <i className={`fas ${STAGE_ICONS[s]}`} aria-hidden />
+                          {STAGE_LABELS[s]}
+                        </button>
+                      ))}
+                    </div>
+                    {!c.employeeId && c.stage !== 'rejected' ? (
+                      <div>
+                        <button type="button" className={styles.btnSuccess} onClick={() => onHire(c)}>
+                          <i className="fas fa-user-check" aria-hidden /> Принять на работу
+                        </button>
+                      </div>
+                    ) : null}
+                  </>
+                ) : (
+                  <p className={styles.muted} style={{ margin: 0 }}>
+                    {STAGE_LABELS[c.stage]}
+                  </p>
+                )}
                 {c.stage === 'rejected' && c.rejectReason ? (
                   <p className={styles.muted} style={{ margin: 0 }}>
                     Причина отказа: <b>{c.rejectReason}</b>

@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { FormModal } from '@/components/FormModal';
 import { PageSubnav } from '@/components/PageSubnav';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateRecruitment } from '@/lib/role-access';
 import { confirm } from '@/lib/dialogs';
 import {
   STAGES,
@@ -79,6 +80,7 @@ function VacanciesInner() {
   const [formError, setFormError] = useState('');
   const [defaultsOpen, setDefaultsOpen] = useState(false);
   const [defaults, setDefaults] = useState<RecruitQuestion[]>([]);
+  const canWrite = canMutateRecruitment(getSession()?.user?.role);
 
   const load = useCallback(async () => {
     setError('');
@@ -247,20 +249,24 @@ function VacanciesInner() {
           </p>
         </div>
         <div className={shared.pageHeaderActions}>
-          <button
-            type="button"
-            className={styles.btn}
-            onClick={() => {
-              setDefaults((meta?.defaultQuestions ?? []).map((x) => ({ ...x })));
-              setFormError('');
-              setDefaultsOpen(true);
-            }}
-          >
-            <i className="fas fa-list-ol" aria-hidden /> Анкета по умолчанию
-          </button>
-          <button type="button" className={styles.btnPrimary} onClick={() => openForm('new')}>
-            <i className="fas fa-plus" aria-hidden /> Вакансия
-          </button>
+          {canWrite ? (
+            <>
+              <button
+                type="button"
+                className={styles.btn}
+                onClick={() => {
+                  setDefaults((meta?.defaultQuestions ?? []).map((x) => ({ ...x })));
+                  setFormError('');
+                  setDefaultsOpen(true);
+                }}
+              >
+                <i className="fas fa-list-ol" aria-hidden /> Анкета по умолчанию
+              </button>
+              <button type="button" className={styles.btnPrimary} onClick={() => openForm('new')}>
+                <i className="fas fa-plus" aria-hidden /> Вакансия
+              </button>
+            </>
+          ) : null}
         </div>
       </div>
 
@@ -280,10 +286,14 @@ function VacanciesInner() {
               <Link href="/settings/telegram">Настройки</Link>
             </span>
           )}
-          <span className={styles.spacer} />
-          <button type="button" className={`${styles.btn} ${styles.btnSm}`} onClick={() => void rotateCareer()}>
-            <i className="fas fa-sync-alt" aria-hidden /> Новая ссылка
-          </button>
+          {canWrite ? (
+            <>
+              <span className={styles.spacer} />
+              <button type="button" className={`${styles.btn} ${styles.btnSm}`} onClick={() => void rotateCareer()}>
+                <i className="fas fa-sync-alt" aria-hidden /> Новая ссылка
+              </button>
+            </>
+          ) : null}
         </div>
       ) : null}
 
@@ -401,45 +411,47 @@ function VacanciesInner() {
                   ) : null}
                 </div>
               ) : null}
-              <div className={styles.vacActions}>
-                <button type="button" className={`${styles.btn} ${styles.btnSm}`} onClick={() => openForm(v)}>
-                  <i className="fas fa-pen" aria-hidden /> Изменить
-                </button>
-                {v.status === 'open' ? (
-                  <button type="button" className={`${styles.btn} ${styles.btnSm}`} onClick={() => void setStatus(v, 'paused')}>
-                    <i className="fas fa-pause" aria-hidden /> Пауза
+              {canWrite ? (
+                <div className={styles.vacActions}>
+                  <button type="button" className={`${styles.btn} ${styles.btnSm}`} onClick={() => openForm(v)}>
+                    <i className="fas fa-pen" aria-hidden /> Изменить
                   </button>
-                ) : null}
-                {v.status !== 'open' ? (
-                  <button type="button" className={`${styles.btn} ${styles.btnSm}`} onClick={() => void setStatus(v, 'open')}>
-                    <i className="fas fa-play" aria-hidden /> Открыть
+                  {v.status === 'open' ? (
+                    <button type="button" className={`${styles.btn} ${styles.btnSm}`} onClick={() => void setStatus(v, 'paused')}>
+                      <i className="fas fa-pause" aria-hidden /> Пауза
+                    </button>
+                  ) : null}
+                  {v.status !== 'open' ? (
+                    <button type="button" className={`${styles.btn} ${styles.btnSm}`} onClick={() => void setStatus(v, 'open')}>
+                      <i className="fas fa-play" aria-hidden /> Открыть
+                    </button>
+                  ) : null}
+                  {active ? (
+                    <button type="button" className={`${styles.btn} ${styles.btnSm}`} onClick={() => void setStatus(v, 'filled')}>
+                      <i className="fas fa-check" aria-hidden /> Набрано
+                    </button>
+                  ) : null}
+                  <span className={styles.spacer} />
+                  {active ? (
+                    <button type="button" className={styles.iconBtn} title="Новая ссылка" onClick={() => void rotate(v)}>
+                      <i className="fas fa-sync-alt" aria-hidden />
+                    </button>
+                  ) : null}
+                  {active ? (
+                    <button type="button" className={styles.iconBtn} title="Отменить вакансию" onClick={() => void setStatus(v, 'cancelled')}>
+                      <i className="fas fa-ban" aria-hidden />
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className={`${styles.iconBtn} ${styles.iconBtnDanger}`}
+                    title="Удалить"
+                    onClick={() => void remove(v)}
+                  >
+                    <i className="fas fa-trash-alt" aria-hidden />
                   </button>
-                ) : null}
-                {active ? (
-                  <button type="button" className={`${styles.btn} ${styles.btnSm}`} onClick={() => void setStatus(v, 'filled')}>
-                    <i className="fas fa-check" aria-hidden /> Набрано
-                  </button>
-                ) : null}
-                <span className={styles.spacer} />
-                {active ? (
-                  <button type="button" className={styles.iconBtn} title="Новая ссылка" onClick={() => void rotate(v)}>
-                    <i className="fas fa-sync-alt" aria-hidden />
-                  </button>
-                ) : null}
-                {active ? (
-                  <button type="button" className={styles.iconBtn} title="Отменить вакансию" onClick={() => void setStatus(v, 'cancelled')}>
-                    <i className="fas fa-ban" aria-hidden />
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  className={`${styles.iconBtn} ${styles.iconBtnDanger}`}
-                  title="Удалить"
-                  onClick={() => void remove(v)}
-                >
-                  <i className="fas fa-trash-alt" aria-hidden />
-                </button>
-              </div>
+                </div>
+              ) : null}
             </article>
           );
         })}

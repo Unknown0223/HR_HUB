@@ -108,7 +108,13 @@
     "catalog:bootstrap": "python scripts/catalog-bootstrap.py",
     "catalog:pack": "python scripts/catalog-pack-transfer.py",
     "catalog:restore": "python scripts/catalog-pack-transfer.py --restore",
-    "catalog:photos": "python scripts/_vf_live_photos.py && node apps/api/scripts/import-catalog-photos.js"
+    "catalog:photos": "python scripts/_vf_live_photos.py && node apps/api/scripts/import-catalog-photos.js",
+    "smoke:pages-5-persons": "node scripts/smoke-pages-5-persons.js",
+    "smoke:pages-6-gph": "node scripts/smoke-pages-6-gph.js",
+    "smoke:pages-7-relatives": "node scripts/smoke-pages-7-relatives.js",
+    "smoke:pages-8-candidates": "node scripts/smoke-pages-8-candidates.js",
+    "smoke:pages-9-vacancies": "node scripts/smoke-pages-9-vacancies.js",
+    "smoke:pages-10-recruitment-analytics": "node scripts/smoke-pages-10-recruitment-analytics.js"
   },
   "engines": {
     "node": ">=20"

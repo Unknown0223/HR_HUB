@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { PageSubnav } from '@/components/PageSubnav';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateRecruitment } from '@/lib/role-access';
 import {
   CHANNEL_ICONS,
   CHANNEL_LABELS,
@@ -50,6 +51,7 @@ function CandidatesInner() {
   const [hireFor, setHireFor] = useState<Candidate | null>(null);
   const [formFor, setFormFor] = useState<Candidate | 'new' | null>(null);
   const [drawerKey, setDrawerKey] = useState(0);
+  const canWrite = canMutateRecruitment(getSession()?.user?.role);
 
   useEffect(() => {
     const t = window.setTimeout(() => setDebouncedQ(q.trim()), 300);
@@ -113,6 +115,7 @@ function CandidatesInner() {
   };
 
   const requestMove = (c: Candidate, stage: CandidateStage) => {
+    if (!canWrite) return;
     if (c.stage === stage) return;
     if (stage === 'hired' && !c.employeeId) {
       setHireFor(c);
@@ -154,9 +157,11 @@ function CandidatesInner() {
           <Link href="/catalog/recruitment-analytics" className={styles.btn}>
             <i className="fas fa-chart-bar" aria-hidden /> Аналитика
           </Link>
-          <button type="button" className={styles.btnPrimary} onClick={() => setFormFor('new')}>
-            <i className="fas fa-plus" aria-hidden /> Кандидат
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.btnPrimary} onClick={() => setFormFor('new')}>
+              <i className="fas fa-plus" aria-hidden /> Кандидат
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -238,7 +243,7 @@ function CandidatesInner() {
                 <button
                   key={c.id}
                   type="button"
-                  draggable
+                  draggable={canWrite}
                   className={`${styles.candCard} ${dragId === c.id ? styles.candCardDragging : ''}`}
                   onDragStart={(e) => {
                     e.dataTransfer.effectAllowed = 'move';
@@ -292,6 +297,7 @@ function CandidatesInner() {
       <CandidateDrawer
         candidateId={openId || null}
         reloadKey={drawerKey}
+        canWrite={canWrite}
         onClose={closeDrawer}
         onMove={requestMove}
         onHire={setHireFor}
