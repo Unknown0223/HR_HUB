@@ -126,7 +126,15 @@
     "smoke:pages-18-clearance-templates": "node scripts/smoke-pages-18-clearance-templates.js",
     "smoke:pages-19-incidents": "node scripts/smoke-pages-19-incidents.js",
     "smoke:pages-20-incident-types": "node scripts/smoke-pages-20-incident-types.js",
-    "smoke:pages-hr-docs-deep": "node scripts/smoke-pages-hr-docs-deep-verify.js"
+    "smoke:pages-hr-docs-deep": "node scripts/smoke-pages-hr-docs-deep-verify.js",
+    "smoke:pages-21-divisions": "node scripts/smoke-pages-21-divisions.js",
+    "smoke:pages-22-positions": "node scripts/smoke-pages-22-positions.js",
+    "smoke:pages-23-grades": "node scripts/smoke-pages-23-grades.js",
+    "smoke:pages-24-grade-history": "node scripts/smoke-pages-24-grade-history.js",
+    "smoke:pages-25-tariff-groups": "node scripts/smoke-pages-25-tariff-groups.js",
+    "smoke:pages-26-tariff-approvals": "node scripts/smoke-pages-26-tariff-approvals.js",
+    "smoke:pages-27-career-paths": "node scripts/smoke-pages-27-career-paths.js",
+    "smoke:pages-org-deep": "node scripts/smoke-pages-org-deep-verify.js"
   },
   "engines": {
     "node": ">=20"

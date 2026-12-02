@@ -13,7 +13,8 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutatePositions } from '@/lib/role-access';
 import type { ColumnDef } from '@/lib/catalog-columns';
 import { downloadCsv } from '@/lib/csv';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
@@ -160,6 +161,7 @@ function PositionsPageInner() {
   const posPrefs = useTablePrefs(positionPrefsCfg);
   const groupPrefs = useTablePrefs(positionGroupPrefsCfg);
   const prefs = tab === 'groups' ? groupPrefs : posPrefs;
+  const canWrite = canMutatePositions(getSession()?.user?.role);
   const [positions, setPositions] = useState<Position[]>([]);
   const [groups, setGroups] = useState<PositionGroupRow[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -582,15 +584,17 @@ function PositionsPageInner() {
       <div className={list.toolbar}>
         <div className={list.leftActions}>
           {tab === 'groups' ? (
-            <button
-              type="button"
-              className={list.createBtn}
-              onClick={() => openGroupForm()}
-            >
-              <i className="fas fa-plus" aria-hidden />
-              Создать
-            </button>
-          ) : (
+            canWrite ? (
+              <button
+                type="button"
+                className={list.createBtn}
+                onClick={() => openGroupForm()}
+              >
+                <i className="fas fa-plus" aria-hidden />
+                Создать
+              </button>
+            ) : null
+          ) : canWrite ? (
             <>
               <button type="button" className={list.createBtn} onClick={openCreate}>
                 <i className="fas fa-plus" aria-hidden />
@@ -601,7 +605,7 @@ function PositionsPageInner() {
                 Импорт
               </Link>
             </>
-          )}
+          ) : null}
         </div>
 
         <div className={list.rightTools}>
@@ -695,7 +699,7 @@ function PositionsPageInner() {
 
       {error ? <p className={list.error}>{error}</p> : null}
 
-      {tab === 'positions' && checkedPosIds.length > 0 ? (
+      {tab === 'positions' && canWrite && checkedPosIds.length > 0 ? (
         <div className={list.bulkBar}>
           <span className={list.bulkMeta}>
             Выбрано: <strong>{checkedPosIds.length}</strong>
@@ -738,7 +742,7 @@ function PositionsPageInner() {
         </div>
       ) : null}
 
-      {tab === 'groups' && checkedGroupIds.length > 0 ? (
+      {tab === 'groups' && canWrite && checkedGroupIds.length > 0 ? (
         <div className={list.bulkBar}>
           <span className={list.bulkMeta}>
             Выбрано: <strong>{checkedGroupIds.length}</strong>
@@ -847,51 +851,57 @@ function PositionsPageInner() {
                         <tr className={list.actionsRow}>
                           <td colSpan={posColCount}>
                             <div className={list.rowActions}>
-                              <Link href={`/positions/${d.id}/edit`}>
-                                <i className="fas fa-pen" aria-hidden />
-                                Изменить
-                              </Link>
+                              {canWrite ? (
+                                <Link href={`/positions/${d.id}/edit`}>
+                                  <i className="fas fa-pen" aria-hidden />
+                                  Изменить
+                                </Link>
+                              ) : null}
                               <Link href={`/employees?positionId=${d.id}`}>
                                 <i className="fas fa-users" aria-hidden />
                                 Сотрудники
                               </Link>
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={async () => {
-                                  try {
-                                    await apiFetch(
-                                      `/api/organization/positions/${d.id}/active`,
-                                      {
-                                        method: 'PATCH',
-                                        body: JSON.stringify({
-                                          isActive: !d.isActive,
-                                        }),
-                                      },
-                                    );
-                                    await load();
-                                  } catch (err) {
-                                    setError(
-                                      err instanceof Error ? err.message : 'Ошибка',
-                                    );
-                                  }
-                                }}
-                              >
-                                <i
-                                  className={`fas ${d.isActive ? 'fa-pause' : 'fa-check'}`}
-                                  aria-hidden
-                                />
-                                {d.isActive ? 'Неактивный' : 'Активный'}
-                              </button>
-                              <button
-                                type="button"
-                                className={list.danger}
-                                disabled={busy}
-                                onClick={() => void deletePosition(d.id)}
-                              >
-                                <i className="fas fa-trash-alt" aria-hidden />
-                                Удалить
-                              </button>
+                              {canWrite ? (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={async () => {
+                                    try {
+                                      await apiFetch(
+                                        `/api/organization/positions/${d.id}/active`,
+                                        {
+                                          method: 'PATCH',
+                                          body: JSON.stringify({
+                                            isActive: !d.isActive,
+                                          }),
+                                        },
+                                      );
+                                      await load();
+                                    } catch (err) {
+                                      setError(
+                                        err instanceof Error ? err.message : 'Ошибка',
+                                      );
+                                    }
+                                  }}
+                                >
+                                  <i
+                                    className={`fas ${d.isActive ? 'fa-pause' : 'fa-check'}`}
+                                    aria-hidden
+                                  />
+                                  {d.isActive ? 'Неактивный' : 'Активный'}
+                                </button>
+                              ) : null}
+                              {canWrite ? (
+                                <button
+                                  type="button"
+                                  className={list.danger}
+                                  disabled={busy}
+                                  onClick={() => void deletePosition(d.id)}
+                                >
+                                  <i className="fas fa-trash-alt" aria-hidden />
+                                  Удалить
+                                </button>
+                              ) : null}
                             </div>
                           </td>
                         </tr>
@@ -987,65 +997,71 @@ function PositionsPageInner() {
                         <tr className={list.actionsRow}>
                           <td colSpan={groupColCount}>
                             <div className={list.rowActions}>
-                              <button type="button" onClick={() => openGroupForm(g)}>
-                                <i className="fas fa-pen" aria-hidden />
-                                Изменить
-                              </button>
+                              {canWrite ? (
+                                <button type="button" onClick={() => openGroupForm(g)}>
+                                  <i className="fas fa-pen" aria-hidden />
+                                  Изменить
+                                </button>
+                              ) : null}
                               <Link href={`/positions?tab=positions&groupId=${g.id}`}>
                                 <i className="fas fa-id-badge" aria-hidden />
                                 Должности
                               </Link>
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={async () => {
-                                  try {
-                                    await apiFetch(
-                                      `/api/catalog/position-groups/${g.id}`,
-                                      {
-                                        method: 'PATCH',
-                                        body: JSON.stringify({
-                                          isActive: !g.isActive,
-                                        }),
-                                      },
-                                    );
-                                    await load();
-                                  } catch (err) {
-                                    setError(
-                                      err instanceof Error ? err.message : 'Ошибка',
-                                    );
-                                  }
-                                }}
-                              >
-                                <i
-                                  className={`fas ${g.isActive ? 'fa-pause' : 'fa-check'}`}
-                                  aria-hidden
-                                />
-                                {g.isActive ? 'Неактивный' : 'Активный'}
-                              </button>
-                              <button
-                                type="button"
-                                className={list.danger}
-                                disabled={busy}
-                                onClick={async () => {
-                                  if (!(await confirm('Удалить группу?'))) return;
-                                  try {
-                                    await apiFetch(
-                                      `/api/catalog/position-groups/${g.id}`,
-                                      { method: 'DELETE' },
-                                    );
-                                    setSelectedGroupId(null);
-                                    await load();
-                                  } catch (err) {
-                                    setError(
-                                      err instanceof Error ? err.message : 'Ошибка',
-                                    );
-                                  }
-                                }}
-                              >
-                                <i className="fas fa-trash-alt" aria-hidden />
-                                Удалить
-                              </button>
+                              {canWrite ? (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={async () => {
+                                    try {
+                                      await apiFetch(
+                                        `/api/catalog/position-groups/${g.id}`,
+                                        {
+                                          method: 'PATCH',
+                                          body: JSON.stringify({
+                                            isActive: !g.isActive,
+                                          }),
+                                        },
+                                      );
+                                      await load();
+                                    } catch (err) {
+                                      setError(
+                                        err instanceof Error ? err.message : 'Ошибка',
+                                      );
+                                    }
+                                  }}
+                                >
+                                  <i
+                                    className={`fas ${g.isActive ? 'fa-pause' : 'fa-check'}`}
+                                    aria-hidden
+                                  />
+                                  {g.isActive ? 'Неактивный' : 'Активный'}
+                                </button>
+                              ) : null}
+                              {canWrite ? (
+                                <button
+                                  type="button"
+                                  className={list.danger}
+                                  disabled={busy}
+                                  onClick={async () => {
+                                    if (!(await confirm('Удалить группу?'))) return;
+                                    try {
+                                      await apiFetch(
+                                        `/api/catalog/position-groups/${g.id}`,
+                                        { method: 'DELETE' },
+                                      );
+                                      setSelectedGroupId(null);
+                                      await load();
+                                    } catch (err) {
+                                      setError(
+                                        err instanceof Error ? err.message : 'Ошибка',
+                                      );
+                                    }
+                                  }}
+                                >
+                                  <i className="fas fa-trash-alt" aria-hidden />
+                                  Удалить
+                                </button>
+                              ) : null}
                             </div>
                           </td>
                         </tr>
@@ -1076,7 +1092,7 @@ function PositionsPageInner() {
       ) : null}
 
       <FormModal
-        open={createOpen}
+        open={canWrite && createOpen}
         title="Должность (создание)"
         onClose={closeCreate}
         width="lg"
@@ -1109,7 +1125,7 @@ function PositionsPageInner() {
       </FormModal>
 
       <FormModal
-        open={groupOpen}
+        open={canWrite && groupOpen}
         title={
           groupEditId ? 'Группа должностей (изменение)' : 'Группа должностей (создание)'
         }

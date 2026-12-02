@@ -132,6 +132,41 @@ export function canMutateIncidentTypes(role?: string | null) {
   return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
 }
 
+/** Подразделения / группы — HR/admins; managers read-only. */
+export function canMutateDivisions(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Должности / группы — HR/admins; managers read-only. */
+export function canMutatePositions(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Разряды — HR/admins; managers read-only. */
+export function canMutateGrades(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Повышение разрядов — HR/admins; managers read-only. */
+export function canMutateGradeHistory(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Тарифные группы — HR/admins; managers read-only. */
+export function canMutateTariffGroups(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Утверждения тарифных групп — HR/admins; managers read-only. */
+export function canMutateTariffApprovals(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Карьерный путь — HR/admins; managers read-only. */
+export function canMutateCareerPaths(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
 /** Bitrix webhook test/sync — portal credential, admins only. */
 export function canOperateTenureBitrix(role?: string | null) {
   return role === 'platform_admin' || role === 'tenant_admin';

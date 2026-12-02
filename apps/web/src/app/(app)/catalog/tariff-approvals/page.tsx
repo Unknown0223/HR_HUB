@@ -12,7 +12,8 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateTariffApprovals } from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import { TariffApprovalFormModal } from './TariffApprovalFormModal';
@@ -126,6 +127,7 @@ function ApprovalsInner() {
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl(FILTER_KEYS);
   const prefs = useTablePrefs(approvalListPrefs);
+  const canWrite = canMutateTariffApprovals(getSession()?.user?.role);
   const q = filters.q;
   const [rows, setRows] = useState<Approval[]>([]);
   const [groups, setGroups] = useState<{ id: string; label: string }[]>([]);
@@ -243,7 +245,7 @@ function ApprovalsInner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : approvalListPrefs.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
 
   const checkedIds = useMemo(
     () => Object.keys(checked).filter((id) => checked[id]),
@@ -464,14 +466,16 @@ function ApprovalsInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button
-            type="button"
-            className={styles.createBtn}
-            onClick={() => setModalOpen(true)}
-          >
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button
+              type="button"
+              className={styles.createBtn}
+              onClick={() => setModalOpen(true)}
+            >
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <FilterPanel
             inline
             urlSync
@@ -545,7 +549,7 @@ function ApprovalsInner() {
 
       {error ? <p className={styles.error}>{error}</p> : null}
 
-      {checkedIds.length > 0 ? (
+      {canWrite && checkedIds.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{checkedIds.length}</strong>
@@ -593,17 +597,19 @@ function ApprovalsInner() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th className={styles.checkCol}>
-                  <input
-                    type="checkbox"
-                    checked={allPageChecked}
-                    ref={(el) => {
-                      if (el) el.indeterminate = somePageChecked;
-                    }}
-                    onChange={(e) => toggleAllPage(e.target.checked)}
-                    aria-label="Выбрать все"
-                  />
-                </th>
+                {canWrite ? (
+                  <th className={styles.checkCol}>
+                    <input
+                      type="checkbox"
+                      checked={allPageChecked}
+                      ref={(el) => {
+                        if (el) el.indeterminate = somePageChecked;
+                      }}
+                      onChange={(e) => toggleAllPage(e.target.checked)}
+                      aria-label="Выбрать все"
+                    />
+                  </th>
+                ) : null}
                 {visibleCols.map((key) => (
                   <th key={key}>{prefs.labelOf(key)}</th>
                 ))}
@@ -620,7 +626,7 @@ function ApprovalsInner() {
               {!loading && displayRows.length === 0 ? (
                 <tr>
                   <td colSpan={colCount} className={styles.empty}>
-                    Нет данных — нажмите «Создать»
+                    {canWrite ? 'Нет данных — нажмите «Создать»' : 'Нет данных'}
                   </td>
                 </tr>
               ) : null}
@@ -637,15 +643,17 @@ function ApprovalsInner() {
                       onClick={() => setSelectedId(open ? null : row.id)}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td className={styles.checkCol}>
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleCheck(row.id)}
-                          onClick={(e) => e.stopPropagation()}
-                          aria-label="Выбрать документ"
-                        />
-                      </td>
+                      {canWrite ? (
+                        <td className={styles.checkCol}>
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleCheck(row.id)}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label="Выбрать документ"
+                          />
+                        </td>
+                      ) : null}
                       {visibleCols.map((key) => {
                         if (key === 'documentDate') {
                           return (
@@ -709,13 +717,13 @@ function ApprovalsInner() {
                               <i className="fas fa-eye" aria-hidden />
                               Просмотреть
                             </Link>
-                            {canPost ? (
+                            {canWrite && canPost ? (
                               <Link href={`/catalog/tariff-approvals/${row.id}?edit=1`}>
                                 <i className="fas fa-pen" aria-hidden />
                                 Изменить
                               </Link>
                             ) : null}
-                            {canPost ? (
+                            {canWrite && canPost ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -725,7 +733,7 @@ function ApprovalsInner() {
                                 Провести
                               </button>
                             ) : null}
-                            {canReject ? (
+                            {canWrite && canReject ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -735,7 +743,7 @@ function ApprovalsInner() {
                                 Отклонить
                               </button>
                             ) : null}
-                            {canDelete ? (
+                            {canWrite && canDelete ? (
                               <button
                                 type="button"
                                 className={styles.danger}
@@ -764,7 +772,7 @@ function ApprovalsInner() {
       </div>
 
       <TariffApprovalFormModal
-        open={modalOpen}
+        open={canWrite && modalOpen}
         onClose={closeModal}
         onSaved={() => {
           closeModal();

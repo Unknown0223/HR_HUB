@@ -10,7 +10,16 @@ import {
   useTablePrefs,
 } from '@/components/table-prefs';
 import { apiFetch, getSession } from '@/lib/api';
-import { canMutateRelatives } from '@/lib/role-access';
+import {
+  canMutateCareerPaths,
+  canMutateDivisions,
+  canMutateGradeHistory,
+  canMutateGrades,
+  canMutatePositions,
+  canMutateRelatives,
+  canMutateTariffApprovals,
+  canMutateTariffGroups,
+} from '@/lib/role-access';
 import { RESOURCE_META, FieldDef } from '@/lib/catalog-nav';
 import { columnsForResource, labelFor, ColumnDef } from '@/lib/catalog-columns';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
@@ -540,8 +549,25 @@ export default function CatalogResourcePage() {
   const postedFilter = urlFilters.posted ?? '';
 
   const title = meta?.title || resource;
+  const role = getSession()?.user?.role;
   const canWrite =
-    resource === 'relatives' ? canMutateRelatives(getSession()?.user?.role) : true;
+    resource === 'relatives'
+      ? canMutateRelatives(role)
+      : resource === 'division-groups'
+        ? canMutateDivisions(role)
+        : resource === 'position-groups'
+          ? canMutatePositions(role)
+          : resource === 'grades'
+            ? canMutateGrades(role)
+            : resource === 'grade-history' || resource === 'grade-recommendations'
+              ? canMutateGradeHistory(role)
+              : resource === 'tariff-groups'
+                ? canMutateTariffGroups(role)
+                : resource === 'tariff-approvals'
+                  ? canMutateTariffApprovals(role)
+                  : resource === 'career-paths' || resource === 'career-steps'
+                    ? canMutateCareerPaths(role)
+                    : true;
   const urlType = searchParams?.get('type') || typeFromFilter;
   const legacy = LEGACY_ROUTES[resource];
   const canExportExcel = !['persons', 'hr-documents'].includes(resource);

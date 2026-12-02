@@ -10,7 +10,8 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateGradeHistory } from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { confirm } from '@/lib/dialogs';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
@@ -111,6 +112,7 @@ function GradeHistoryInner() {
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const prefs = useTablePrefs(gradeHistoryPrefs);
+  const canWrite = canMutateGradeHistory(getSession()?.user?.role);
 
   const [rows, setRows] = useState<Promotion[]>([]);
   const [divisions, setDivisions] = useState<{ id: string; label: string }[]>([]);
@@ -131,7 +133,7 @@ function GradeHistoryInner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : gradeHistoryPrefs.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
 
   async function load() {
     setLoading(true);
@@ -401,17 +403,19 @@ function GradeHistoryInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button
-            type="button"
-            className={styles.createBtn}
-            onClick={() => {
-              setError('');
-              setModalOpen(true);
-            }}
-          >
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button
+              type="button"
+              className={styles.createBtn}
+              onClick={() => {
+                setError('');
+                setModalOpen(true);
+              }}
+            >
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <Link href="/catalog/grade-history/recommendations" className={styles.toolBtn}>
             <i className="fas fa-clock" aria-hidden />
             Рекомендации в ожидании
@@ -482,7 +486,7 @@ function GradeHistoryInner() {
 
       {error ? <p className={styles.error}>{error}</p> : null}
 
-      {checkedIds.length > 0 ? (
+      {canWrite && checkedIds.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{checkedIds.length}</strong>
@@ -530,17 +534,19 @@ function GradeHistoryInner() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th className={styles.checkCol}>
-                  <input
-                    type="checkbox"
-                    checked={allPageChecked}
-                    ref={(el) => {
-                      if (el) el.indeterminate = somePageChecked;
-                    }}
-                    onChange={(e) => toggleAllPage(e.target.checked)}
-                    aria-label="Выбрать все"
-                  />
-                </th>
+                {canWrite ? (
+                  <th className={styles.checkCol}>
+                    <input
+                      type="checkbox"
+                      checked={allPageChecked}
+                      ref={(el) => {
+                        if (el) el.indeterminate = somePageChecked;
+                      }}
+                      onChange={(e) => toggleAllPage(e.target.checked)}
+                      aria-label="Выбрать все"
+                    />
+                  </th>
+                ) : null}
                 {visibleCols.map((key) => (
                   <th key={key}>{prefs.labelOf(key)}</th>
                 ))}
@@ -557,7 +563,7 @@ function GradeHistoryInner() {
               {!loading && displayRows.length === 0 ? (
                 <tr>
                   <td colSpan={colCount} className={styles.empty}>
-                    Нет данных — нажмите «Создать»
+                    {canWrite ? 'Нет данных — нажмите «Создать»' : 'Нет данных'}
                   </td>
                 </tr>
               ) : null}
@@ -574,15 +580,17 @@ function GradeHistoryInner() {
                       onClick={() => setSelectedId(open ? null : row.id)}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td className={styles.checkCol}>
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleCheck(row.id)}
-                          onClick={(e) => e.stopPropagation()}
-                          aria-label={`Выбрать ${row.documentNumber || row.id}`}
-                        />
-                      </td>
+                      {canWrite ? (
+                        <td className={styles.checkCol}>
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleCheck(row.id)}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Выбрать ${row.documentNumber || row.id}`}
+                          />
+                        </td>
+                      ) : null}
                       {visibleCols.map((key) => {
                         if (key === 'documentDate') {
                           return (
@@ -637,13 +645,13 @@ function GradeHistoryInner() {
                               <i className="fas fa-eye" aria-hidden />
                               Просмотреть
                             </Link>
-                            {canEdit ? (
+                            {canWrite && canEdit ? (
                               <Link href={`/catalog/grade-history/${row.id}?edit=1`}>
                                 <i className="fas fa-pen" aria-hidden />
                                 Изменить
                               </Link>
                             ) : null}
-                            {canEdit ? (
+                            {canWrite && canEdit ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -653,7 +661,7 @@ function GradeHistoryInner() {
                                 Провести
                               </button>
                             ) : null}
-                            {canEdit ? (
+                            {canWrite && canEdit ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -663,7 +671,7 @@ function GradeHistoryInner() {
                                 Отменить
                               </button>
                             ) : null}
-                            {canDelete ? (
+                            {canWrite && canDelete ? (
                               <button
                                 type="button"
                                 className={styles.danger}
@@ -692,7 +700,7 @@ function GradeHistoryInner() {
       </div>
 
       <GradePromotionFormModal
-        open={modalOpen}
+        open={canWrite && modalOpen}
         onClose={closeModal}
         onSaved={() => {
           closeModal();

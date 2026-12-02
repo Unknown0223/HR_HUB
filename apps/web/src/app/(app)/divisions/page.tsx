@@ -13,7 +13,8 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiDownload, apiFetch } from '@/lib/api';
+import { apiDownload, apiFetch, getSession } from '@/lib/api';
+import { canMutateDivisions } from '@/lib/role-access';
 import type { ColumnDef } from '@/lib/catalog-columns';
 import { downloadCsv } from '@/lib/csv';
 import { downloadXlsxViaApi } from '@/lib/excel';
@@ -537,6 +538,7 @@ function DivisionsPageInner() {
   const divPrefs = useTablePrefs(divisionPrefsCfg);
   const groupPrefs = useTablePrefs(divisionGroupPrefsCfg);
   const prefs = tab === 'groups' ? groupPrefs : divPrefs;
+  const canWrite = canMutateDivisions(getSession()?.user?.role);
   const [tree, setTree] = useState<TreeNode[]>([]);
   const [divisions, setDivisions] = useState<Division[]>([]);
   const [groups, setGroups] = useState<DivisionGroupRow[]>([]);
@@ -1078,15 +1080,17 @@ function DivisionsPageInner() {
               ) : null}
             </div>
           ) : tab === 'groups' ? (
-            <button
-              type="button"
-              className={list.createBtn}
-              onClick={openGroupCreate}
-            >
-              <i className="fas fa-plus" aria-hidden />
-              Создать
-            </button>
-          ) : (
+            canWrite ? (
+              <button
+                type="button"
+                className={list.createBtn}
+                onClick={openGroupCreate}
+              >
+                <i className="fas fa-plus" aria-hidden />
+                Создать
+              </button>
+            ) : null
+          ) : canWrite ? (
             <>
               <button
                 type="button"
@@ -1101,7 +1105,7 @@ function DivisionsPageInner() {
                 Импорт
               </Link>
             </>
-          )}
+          ) : null}
           {tab === 'divisions' || tab === 'groups' ? (
             <FilterPanel
               inline
@@ -1210,7 +1214,7 @@ function DivisionsPageInner() {
 
       {error ? <p className={list.error}>{error}</p> : null}
 
-      {tab === 'divisions' && checkedDivIds.length > 0 ? (
+      {tab === 'divisions' && canWrite && checkedDivIds.length > 0 ? (
         <div className={list.bulkBar}>
           <span className={list.bulkMeta}>
             Выбрано: <strong>{checkedDivIds.length}</strong>
@@ -1253,7 +1257,7 @@ function DivisionsPageInner() {
         </div>
       ) : null}
 
-      {tab === 'groups' && checkedGroupIds.length > 0 ? (
+      {tab === 'groups' && canWrite && checkedGroupIds.length > 0 ? (
         <div className={list.bulkBar}>
           <span className={list.bulkMeta}>
             Выбрано: <strong>{checkedGroupIds.length}</strong>
@@ -1410,10 +1414,12 @@ function DivisionsPageInner() {
                                 <i className="fas fa-eye" aria-hidden />
                                 Просмотреть
                               </Link>
-                              <Link href={`/divisions/${d.id}/edit`}>
-                                <i className="fas fa-pen" aria-hidden />
-                                Изменить
-                              </Link>
+                              {canWrite ? (
+                                <Link href={`/divisions/${d.id}/edit`}>
+                                  <i className="fas fa-pen" aria-hidden />
+                                  Изменить
+                                </Link>
+                              ) : null}
                               <Link href="/divisions?tab=tree">
                                 <i className="fas fa-project-diagram" aria-hidden />
                                 Структура
@@ -1422,15 +1428,17 @@ function DivisionsPageInner() {
                                 <i className="fas fa-users" aria-hidden />
                                 Сотрудники
                               </Link>
-                              <button
-                                type="button"
-                                className={list.danger}
-                                disabled={busy}
-                                onClick={() => void deleteDivision(d.id)}
-                              >
-                                <i className="fas fa-trash-alt" aria-hidden />
-                                Удалить
-                              </button>
+                              {canWrite ? (
+                                <button
+                                  type="button"
+                                  className={list.danger}
+                                  disabled={busy}
+                                  onClick={() => void deleteDivision(d.id)}
+                                >
+                                  <i className="fas fa-trash-alt" aria-hidden />
+                                  Удалить
+                                </button>
+                              ) : null}
                             </div>
                           </td>
                         </tr>
@@ -1532,61 +1540,67 @@ function DivisionsPageInner() {
                                 <i className="fas fa-eye" aria-hidden />
                                 Просмотреть
                               </Link>
-                              <Link href="/catalog/division-groups">
-                                <i className="fas fa-pen" aria-hidden />
-                                Изменить
-                              </Link>
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={async () => {
-                                  try {
-                                    await apiFetch(
-                                      `/api/catalog/division-groups/${g.id}`,
-                                      {
-                                        method: 'PATCH',
-                                        body: JSON.stringify({
-                                          isActive: !g.isActive,
-                                        }),
-                                      },
-                                    );
-                                    await load();
-                                  } catch (err) {
-                                    setError(
-                                      err instanceof Error ? err.message : 'Ошибка',
-                                    );
-                                  }
-                                }}
-                              >
-                                <i
-                                  className={`fas ${g.isActive ? 'fa-pause' : 'fa-check'}`}
-                                  aria-hidden
-                                />
-                                {g.isActive ? 'Неактивный' : 'Активный'}
-                              </button>
-                              <button
-                                type="button"
-                                className={list.danger}
-                                disabled={busy}
-                                onClick={async () => {
-                                  if (!(await confirm('Удалить группу?'))) return;
-                                  try {
-                                    await apiFetch(
-                                      `/api/catalog/division-groups/${g.id}`,
-                                      { method: 'DELETE' },
-                                    );
-                                    setSelectedGroupId(null);
-                                    await load();
-                                  } catch (err) {
-                                    setError(
-                                      err instanceof Error ? err.message : 'Ошибка',
-                                    );
-                                  }
-                                }}
-                              >
-                                <i className="fas fa-trash-alt" aria-hidden />
-                                Удалить
-                              </button>
+                              {canWrite ? (
+                                <Link href="/catalog/division-groups">
+                                  <i className="fas fa-pen" aria-hidden />
+                                  Изменить
+                                </Link>
+                              ) : null}
+                              {canWrite ? (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={async () => {
+                                    try {
+                                      await apiFetch(
+                                        `/api/catalog/division-groups/${g.id}`,
+                                        {
+                                          method: 'PATCH',
+                                          body: JSON.stringify({
+                                            isActive: !g.isActive,
+                                          }),
+                                        },
+                                      );
+                                      await load();
+                                    } catch (err) {
+                                      setError(
+                                        err instanceof Error ? err.message : 'Ошибка',
+                                      );
+                                    }
+                                  }}
+                                >
+                                  <i
+                                    className={`fas ${g.isActive ? 'fa-pause' : 'fa-check'}`}
+                                    aria-hidden
+                                  />
+                                  {g.isActive ? 'Неактивный' : 'Активный'}
+                                </button>
+                              ) : null}
+                              {canWrite ? (
+                                <button
+                                  type="button"
+                                  className={list.danger}
+                                  disabled={busy}
+                                  onClick={async () => {
+                                    if (!(await confirm('Удалить группу?'))) return;
+                                    try {
+                                      await apiFetch(
+                                        `/api/catalog/division-groups/${g.id}`,
+                                        { method: 'DELETE' },
+                                      );
+                                      setSelectedGroupId(null);
+                                      await load();
+                                    } catch (err) {
+                                      setError(
+                                        err instanceof Error ? err.message : 'Ошибка',
+                                      );
+                                    }
+                                  }}
+                                >
+                                  <i className="fas fa-trash-alt" aria-hidden />
+                                  Удалить
+                                </button>
+                              ) : null}
                             </div>
                           </td>
                         </tr>
@@ -1617,7 +1631,7 @@ function DivisionsPageInner() {
       ) : null}
 
       <FormModal
-        open={createOpen}
+        open={canWrite && createOpen}
         title="Подразделение (создание)"
         onClose={closeCreate}
         width="lg"
@@ -1650,7 +1664,7 @@ function DivisionsPageInner() {
       </FormModal>
 
       <FormModal
-        open={groupOpen}
+        open={canWrite && groupOpen}
         title="Группа отделов (создание)"
         onClose={() => setGroupOpen(false)}
         width="sm"

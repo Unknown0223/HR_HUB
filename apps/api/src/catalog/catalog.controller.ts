@@ -67,6 +67,41 @@ import {
   incidentTypesPageAllowed,
   isIncidentTypesStaffRole,
 } from './incident-types-access';
+import {
+  canMutateGrades,
+  gradesPageAllowed,
+  isGradesStaffRole,
+} from './grades-access';
+import {
+  canMutateGradeHistory,
+  gradeHistoryPageAllowed,
+  isGradeHistoryStaffRole,
+} from './grade-history-access';
+import {
+  canMutateTariffGroups,
+  isTariffGroupsStaffRole,
+  tariffGroupsPageAllowed,
+} from './tariff-groups-access';
+import {
+  canMutateTariffApprovals,
+  isTariffApprovalsStaffRole,
+  tariffApprovalsPageAllowed,
+} from './tariff-approvals-access';
+import {
+  canMutateCareerPaths,
+  careerPathsPageAllowed,
+  isCareerPathsStaffRole,
+} from './career-paths-access';
+import {
+  canMutateDivisions,
+  divisionsPageAllowed,
+  isDivisionsStaffRole,
+} from '../organization/divisions-access';
+import {
+  canMutatePositions,
+  isPositionsStaffRole,
+  positionsPageAllowed,
+} from '../organization/positions-access';
 
 const PAGE_HARDENED = new Set([
   'gph-contracts',
@@ -77,6 +112,15 @@ const PAGE_HARDENED = new Set([
   'clearance-templates',
   'incidents',
   'incident-types',
+  'division-groups',
+  'position-groups',
+  'grades',
+  'grade-history',
+  'grade-recommendations',
+  'tariff-groups',
+  'tariff-approvals',
+  'career-paths',
+  'career-steps',
 ]);
 
 @ApiTags('catalog')
@@ -101,6 +145,19 @@ export class CatalogController {
     }
     if (resource === 'incidents') return 'Нет доступа к разделу «Инциденты»';
     if (resource === 'incident-types') return 'Нет доступа к разделу «Типы инцидента»';
+    if (resource === 'division-groups') return 'Нет доступа к разделу «Подразделения»';
+    if (resource === 'position-groups') return 'Нет доступа к разделу «Должности»';
+    if (resource === 'grades') return 'Нет доступа к разделу «Разряды»';
+    if (resource === 'grade-history' || resource === 'grade-recommendations') {
+      return 'Нет доступа к разделу «Повышение разрядов»';
+    }
+    if (resource === 'tariff-groups') return 'Нет доступа к разделу «Тарифные группы»';
+    if (resource === 'tariff-approvals') {
+      return 'Нет доступа к разделу «Утверждения тарифных групп»';
+    }
+    if (resource === 'career-paths' || resource === 'career-steps') {
+      return 'Нет доступа к разделу «Карьерный путь»';
+    }
     return 'Нет доступа к разделу';
   }
 
@@ -129,6 +186,27 @@ export class CatalogController {
     if (resource === 'incident-types') {
       return 'Недостаточно прав для изменения типов инцидента';
     }
+    if (resource === 'division-groups') {
+      return 'Недостаточно прав для изменения подразделений';
+    }
+    if (resource === 'position-groups') {
+      return 'Недостаточно прав для изменения должностей';
+    }
+    if (resource === 'grades') {
+      return 'Недостаточно прав для изменения разрядов';
+    }
+    if (resource === 'grade-history' || resource === 'grade-recommendations') {
+      return 'Недостаточно прав для изменения повышений разрядов';
+    }
+    if (resource === 'tariff-groups') {
+      return 'Недостаточно прав для изменения тарифных групп';
+    }
+    if (resource === 'tariff-approvals') {
+      return 'Недостаточно прав для изменения утверждений тарифных групп';
+    }
+    if (resource === 'career-paths' || resource === 'career-steps') {
+      return 'Недостаточно прав для изменения карьерного пути';
+    }
     return 'Недостаточно прав для изменения';
   }
 
@@ -141,6 +219,17 @@ export class CatalogController {
     if (resource === 'clearance-templates') return isClearanceTemplatesStaffRole(role);
     if (resource === 'incidents') return isIncidentsStaffRole(role);
     if (resource === 'incident-types') return isIncidentTypesStaffRole(role);
+    if (resource === 'division-groups') return isDivisionsStaffRole(role);
+    if (resource === 'position-groups') return isPositionsStaffRole(role);
+    if (resource === 'grades') return isGradesStaffRole(role);
+    if (resource === 'grade-history' || resource === 'grade-recommendations') {
+      return isGradeHistoryStaffRole(role);
+    }
+    if (resource === 'tariff-groups') return isTariffGroupsStaffRole(role);
+    if (resource === 'tariff-approvals') return isTariffApprovalsStaffRole(role);
+    if (resource === 'career-paths' || resource === 'career-steps') {
+      return isCareerPathsStaffRole(role);
+    }
     return true;
   }
 
@@ -153,6 +242,17 @@ export class CatalogController {
     if (resource === 'clearance-templates') return clearanceTemplatesPageAllowed(access);
     if (resource === 'incidents') return incidentsPageAllowed(access);
     if (resource === 'incident-types') return incidentTypesPageAllowed(access);
+    if (resource === 'division-groups') return divisionsPageAllowed(access);
+    if (resource === 'position-groups') return positionsPageAllowed(access);
+    if (resource === 'grades') return gradesPageAllowed(access);
+    if (resource === 'grade-history' || resource === 'grade-recommendations') {
+      return gradeHistoryPageAllowed(access);
+    }
+    if (resource === 'tariff-groups') return tariffGroupsPageAllowed(access);
+    if (resource === 'tariff-approvals') return tariffApprovalsPageAllowed(access);
+    if (resource === 'career-paths' || resource === 'career-steps') {
+      return careerPathsPageAllowed(access);
+    }
     return true;
   }
 
@@ -165,6 +265,17 @@ export class CatalogController {
     if (resource === 'clearance-templates') return canMutateClearanceTemplates(role);
     if (resource === 'incidents') return canMutateIncidents(role);
     if (resource === 'incident-types') return canMutateIncidentTypes(role);
+    if (resource === 'division-groups') return canMutateDivisions(role);
+    if (resource === 'position-groups') return canMutatePositions(role);
+    if (resource === 'grades') return canMutateGrades(role);
+    if (resource === 'grade-history' || resource === 'grade-recommendations') {
+      return canMutateGradeHistory(role);
+    }
+    if (resource === 'tariff-groups') return canMutateTariffGroups(role);
+    if (resource === 'tariff-approvals') return canMutateTariffApprovals(role);
+    if (resource === 'career-paths' || resource === 'career-steps') {
+      return canMutateCareerPaths(role);
+    }
     return true;
   }
 
@@ -1551,11 +1662,13 @@ export class CatalogController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('grade-history/fill')
-  fillGradePromotion(
+  async fillGradePromotion(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() body: { divisionId?: string; employeeIds?: string[] },
   ) {
-    return this.catalog.fillGradePromotionLines(this.catalog.requireTenant(t), {
+    const tenantId = await this.guardHardenedWrite(t, user, 'grade-history');
+    return this.catalog.fillGradePromotionLines(tenantId, {
       divisionId: body.divisionId,
       employeeIds: body.employeeIds,
     });
@@ -1563,21 +1676,24 @@ export class CatalogController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('grade-history/recommendations')
-  gradeRecommendations(@CurrentTenant() t: string | null) {
-    return this.catalog.listPendingGradeRecommendations(
-      this.catalog.requireTenant(t),
-    );
+  async gradeRecommendations(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const tenantId = await this.guardHardenedRead(t, user, 'grade-history');
+    return this.catalog.listPendingGradeRecommendations(tenantId);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('grade-history/:id/post')
-  postGradePromotion(
+  async postGradePromotion(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
+    const tenantId = await this.guardHardenedWrite(t, user, 'grade-history');
     return this.catalog.postGradePromotion(
-      this.catalog.requireTenant(t),
+      tenantId,
       id,
       user?.email ?? user?.userId,
     );
@@ -1983,13 +2099,14 @@ export class CatalogController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('tariff-approvals/bulk-post')
-  bulkPostTariffApprovals(
+  async bulkPostTariffApprovals(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Body() body: { ids?: string[] },
   ) {
+    const tenantId = await this.guardHardenedWrite(t, user, 'tariff-approvals');
     return this.catalog.bulkPostTariffApprovals(
-      this.catalog.requireTenant(t),
+      tenantId,
       body.ids ?? [],
       user?.email ?? user?.userId,
     );
@@ -1997,25 +2114,25 @@ export class CatalogController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('tariff-approvals/bulk-delete')
-  bulkDeleteTariffApprovals(
+  async bulkDeleteTariffApprovals(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() body: { ids?: string[] },
   ) {
-    return this.catalog.bulkDeleteTariffApprovals(
-      this.catalog.requireTenant(t),
-      body.ids ?? [],
-    );
+    const tenantId = await this.guardHardenedWrite(t, user, 'tariff-approvals');
+    return this.catalog.bulkDeleteTariffApprovals(tenantId, body.ids ?? []);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('tariff-approvals/:id/approve')
-  approveTariffApproval(
+  async approveTariffApproval(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
+    const tenantId = await this.guardHardenedWrite(t, user, 'tariff-approvals');
     return this.catalog.approveTariffApproval(
-      this.catalog.requireTenant(t),
+      tenantId,
       id,
       user?.email ?? user?.userId,
     );
@@ -2023,13 +2140,14 @@ export class CatalogController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('tariff-approvals/:id/post')
-  postTariffApproval(
+  async postTariffApproval(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
+    const tenantId = await this.guardHardenedWrite(t, user, 'tariff-approvals');
     return this.catalog.postTariffApproval(
-      this.catalog.requireTenant(t),
+      tenantId,
       id,
       user?.email ?? user?.userId,
     );
@@ -2037,13 +2155,14 @@ export class CatalogController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('tariff-approvals/:id/reject')
-  rejectTariffApproval(
+  async rejectTariffApproval(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
+    const tenantId = await this.guardHardenedWrite(t, user, 'tariff-approvals');
     return this.catalog.rejectTariffApproval(
-      this.catalog.requireTenant(t),
+      tenantId,
       id,
       user?.email ?? user?.userId,
     );
