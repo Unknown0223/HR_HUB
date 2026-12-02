@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   ParseUUIDPipe,
@@ -10,6 +11,7 @@ import {
   Post,
   Query,
   Res,
+  ServiceUnavailableException,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -24,6 +26,19 @@ import { sendExcelAttachment } from '../common/excel';
 import { excelImportMulterOptions } from '../common/excel-import';
 import { CatalogService } from './catalog.service';
 import { IncidentsCatalogService } from './incidents-catalog.service';
+import { SettingsService } from '../settings/settings.service';
+import {
+  canMutateGphContracts,
+  gphContractsPageAllowed,
+  isGphContractsStaffRole,
+} from './gph-contracts-access';
+import {
+  canMutateRelatives,
+  isRelativesStaffRole,
+  relativesPageAllowed,
+} from './relatives-access';
+
+const PAGE_HARDENED = new Set(['gph-contracts', 'relatives']);
 
 @ApiTags('catalog')
 @ApiBearerAuth()
@@ -33,7 +48,91 @@ export class CatalogController {
   constructor(
     private readonly catalog: CatalogService,
     private readonly incidents: IncidentsCatalogService,
+    private readonly settings: SettingsService,
   ) {}
+
+  private pageDeny(resource: string): string {
+    if (resource === 'gph-contracts') return 'Нет доступа к разделу «Договор ГПХ»';
+    if (resource === 'relatives') return 'Нет доступа к разделу «Родственники»';
+    return 'Нет доступа к разделу';
+  }
+
+  private mutateDeny(resource: string): string {
+    if (resource === 'gph-contracts') {
+      return 'Недостаточно прав для изменения договоров ГПХ';
+    }
+    if (resource === 'relatives') {
+      return 'Недостаточно прав для изменения родственников';
+    }
+    return 'Недостаточно прав для изменения';
+  }
+
+  private staffRoleOk(resource: string, role?: string | null): boolean {
+    if (resource === 'gph-contracts') return isGphContractsStaffRole(role);
+    if (resource === 'relatives') return isRelativesStaffRole(role);
+    return true;
+  }
+
+  private pageAllowedFor(resource: string, access: { bypass: boolean; allowed: string[] }): boolean {
+    if (resource === 'gph-contracts') return gphContractsPageAllowed(access);
+    if (resource === 'relatives') return relativesPageAllowed(access);
+    return true;
+  }
+
+  private canMutateResource(resource: string, role?: string | null): boolean {
+    if (resource === 'gph-contracts') return canMutateGphContracts(role);
+    if (resource === 'relatives') return canMutateRelatives(role);
+    return true;
+  }
+
+  private async requireHardenedPage(
+    tenantId: string,
+    user: AuthUser,
+    resource: string,
+  ): Promise<void> {
+    if (!PAGE_HARDENED.has(resource)) return;
+    if (!this.staffRoleOk(resource, user.role)) {
+      throw new ForbiddenException(this.pageDeny(resource));
+    }
+    let access;
+    try {
+      access = await this.settings.getMyAccess(tenantId, user);
+    } catch {
+      throw new ServiceUnavailableException('Не удалось проверить права доступа. Повторите позже.');
+    }
+    if (!this.pageAllowedFor(resource, access)) {
+      throw new ForbiddenException(this.pageDeny(resource));
+    }
+  }
+
+  private requireHardenedMutate(user: AuthUser, resource: string): void {
+    if (!PAGE_HARDENED.has(resource)) return;
+    if (!this.canMutateResource(resource, user.role)) {
+      throw new ForbiddenException(this.mutateDeny(resource));
+    }
+  }
+
+  private async guardHardenedRead(
+    t: string | null,
+    user: AuthUser,
+    resource: string,
+  ): Promise<string> {
+    const tenantId = this.catalog.requireTenant(t);
+    await this.requireHardenedPage(tenantId, user, resource);
+    this.catalog.assertReadable(resource, user.role);
+    return tenantId;
+  }
+
+  private async guardHardenedWrite(
+    t: string | null,
+    user: AuthUser,
+    resource: string,
+  ): Promise<string> {
+    const tenantId = this.catalog.requireTenant(t);
+    await this.requireHardenedPage(tenantId, user, resource);
+    this.requireHardenedMutate(user, resource);
+    return tenantId;
+  }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee)
   @Get('resources')
@@ -1913,34 +2012,46 @@ export class CatalogController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('gph-contracts/:id/activate')
-  activateGphContract(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.catalog.activateGphContract(this.catalog.requireTenant(t), id);
-  }
-
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
-  @Post('gph-contracts/:id/close')
-  closeGphContract(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.catalog.closeGphContract(this.catalog.requireTenant(t), id);
-  }
-
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
-  @Post('gph-contracts/:id/post')
-  postGphContract(
+  async activateGphContract(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.catalog.postGphContract(
-      this.catalog.requireTenant(t),
-      id,
-      user?.email ?? user?.userId,
-    );
+    const tenantId = await this.guardHardenedWrite(t, user, 'gph-contracts');
+    return this.catalog.activateGphContract(tenantId, id);
+  }
+
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Post('gph-contracts/:id/close')
+  async closeGphContract(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tenantId = await this.guardHardenedWrite(t, user, 'gph-contracts');
+    return this.catalog.closeGphContract(tenantId, id);
+  }
+
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Post('gph-contracts/:id/post')
+  async postGphContract(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tenantId = await this.guardHardenedWrite(t, user, 'gph-contracts');
+    return this.catalog.postGphContract(tenantId, id, user?.email ?? user?.userId);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('gph-contracts/:id/unpost')
-  unpostGphContract(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.catalog.unpostGphContract(this.catalog.requireTenant(t), id);
+  async unpostGphContract(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tenantId = await this.guardHardenedWrite(t, user, 'gph-contracts');
+    return this.catalog.unpostGphContract(tenantId, id);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
@@ -1991,9 +2102,9 @@ export class CatalogController {
         : isActive === '0' || isActive === 'false'
           ? false
           : undefined;
-    this.catalog.assertReadable(resource, user.role);
+    const tenantId = await this.guardHardenedRead(t, user, resource);
     const { buffer, filename } = await this.catalog.exportResource(
-      this.catalog.requireTenant(t),
+      tenantId,
       resource,
       {
         activeOnly: active === '1' || active === 'true',
@@ -2011,19 +2122,19 @@ export class CatalogController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee)
   @Get(':resource/:id')
-  getOne(
+  async getOne(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('resource') resource: string,
     @Param('id') id: string,
   ) {
-    this.catalog.assertReadable(resource, user.role);
-    return this.catalog.getOne(this.catalog.requireTenant(t), resource, id);
+    const tenantId = await this.guardHardenedRead(t, user, resource);
+    return this.catalog.getOne(tenantId, resource, id);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee)
   @Get(':resource')
-  list(
+  async list(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('resource') resource: string,
@@ -2046,8 +2157,8 @@ export class CatalogController {
           : undefined;
     const pageNum = page != null && page !== '' ? Number(page) : undefined;
     const limitNum = limit != null && limit !== '' ? Number(limit) : undefined;
-    this.catalog.assertReadable(resource, user.role);
-    return this.catalog.list(this.catalog.requireTenant(t), resource, {
+    const tenantId = await this.guardHardenedRead(t, user, resource);
+    return this.catalog.list(tenantId, resource, {
       activeOnly: active === '1' || active === 'true',
       employeeId,
       contractId,
@@ -2065,10 +2176,11 @@ export class CatalogController {
   @Post(':resource')
   async create(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('resource') resource: string,
     @Body() body: Record<string, unknown>,
   ) {
-    const tenantId = this.catalog.requireTenant(t);
+    const tenantId = await this.guardHardenedWrite(t, user, resource);
     const row = await this.catalog.create(tenantId, resource, body);
     await this.catalog.invalidateLookups(tenantId);
     return row;
@@ -2078,11 +2190,12 @@ export class CatalogController {
   @Patch(':resource/:id')
   async update(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('resource') resource: string,
     @Param('id') id: string,
     @Body() body: Record<string, unknown>,
   ) {
-    const tenantId = this.catalog.requireTenant(t);
+    const tenantId = await this.guardHardenedWrite(t, user, resource);
     const row = await this.catalog.update(tenantId, resource, id, body);
     await this.catalog.invalidateLookups(tenantId);
     return row;
@@ -2092,10 +2205,11 @@ export class CatalogController {
   @Delete(':resource/:id')
   async remove(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('resource') resource: string,
     @Param('id') id: string,
   ) {
-    const tenantId = this.catalog.requireTenant(t);
+    const tenantId = await this.guardHardenedWrite(t, user, resource);
     const row = await this.catalog.remove(tenantId, resource, id);
     await this.catalog.invalidateLookups(tenantId);
     return row;

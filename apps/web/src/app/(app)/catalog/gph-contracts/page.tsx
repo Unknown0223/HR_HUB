@@ -13,7 +13,8 @@ import {
   useTablePrefs,
 } from '@/components/table-prefs';
 import modal from '@/components/form-modal.module.css';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateGphContracts } from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { downloadXlsxViaApi } from '@/lib/excel';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
@@ -156,6 +157,7 @@ function GphContractsPageInner() {
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const prefs = useTablePrefs(gphListPrefs);
+  const canWrite = canMutateGphContracts(getSession()?.user?.role);
   const q = filters.q;
   const status = filters.status;
   const from = filters.from;
@@ -187,7 +189,7 @@ function GphContractsPageInner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : gphListPrefs.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
 
   const filtered = useMemo(() => {
     let list = rows;
@@ -311,8 +313,8 @@ function GphContractsPageInner() {
   }, [q, numberFilter, employeeIdFilter, divisionIdFilter, status, postedFilter, from, to]);
 
   useEffect(() => {
-    if (searchParams.get('action') === 'create') setPanel('create');
-  }, [searchParams]);
+    if (canWrite && searchParams.get('action') === 'create') setPanel('create');
+  }, [searchParams, canWrite]);
 
   useEffect(() => {
     apiFetch<{
@@ -563,10 +565,12 @@ function GphContractsPageInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <FilterPanel
             inline
             open={filtersOpen}
@@ -645,7 +649,7 @@ function GphContractsPageInner() {
 
       {error && panel === 'none' ? <p className={styles.error}>{error}</p> : null}
 
-      {checkedRows.length > 0 ? (
+      {canWrite && checkedRows.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{checkedRows.length}</strong>
@@ -827,17 +831,19 @@ function GphContractsPageInner() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th className={styles.checkCol}>
-                  <input
-                    type="checkbox"
-                    checked={allPageChecked}
-                    ref={(el) => {
-                      if (el) el.indeterminate = somePageChecked;
-                    }}
-                    onChange={(e) => toggleAllPage(e.target.checked)}
-                    aria-label="Выбрать все"
-                  />
-                </th>
+                {canWrite ? (
+                  <th className={styles.checkCol}>
+                    <input
+                      type="checkbox"
+                      checked={allPageChecked}
+                      ref={(el) => {
+                        if (el) el.indeterminate = somePageChecked;
+                      }}
+                      onChange={(e) => toggleAllPage(e.target.checked)}
+                      aria-label="Выбрать все"
+                    />
+                  </th>
+                ) : null}
                 {visibleCols.map((key) => (
                   <th key={key}>{prefs.labelOf(key)}</th>
                 ))}
@@ -854,7 +860,7 @@ function GphContractsPageInner() {
               {!loading && displayRows.length === 0 ? (
                 <tr>
                   <td colSpan={colCount} className={styles.empty}>
-                    Нет данных — нажмите «Создать»
+                    {canWrite ? 'Нет данных — нажмите «Создать»' : 'Нет данных'}
                   </td>
                 </tr>
               ) : null}
@@ -868,15 +874,17 @@ function GphContractsPageInner() {
                       onClick={() => setSelectedId(open ? null : row.id)}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td className={styles.checkCol}>
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleCheck(row.id)}
-                          onClick={(e) => e.stopPropagation()}
-                          aria-label={`Выбрать ${row.number || row.id}`}
-                        />
-                      </td>
+                      {canWrite ? (
+                        <td className={styles.checkCol}>
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleCheck(row.id)}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Выбрать ${row.number || row.id}`}
+                          />
+                        </td>
+                      ) : null}
                       {visibleCols.map((key) => {
                         if (key === 'number') {
                           return (
@@ -926,7 +934,7 @@ function GphContractsPageInner() {
                         return <td key={key}>{gphCell(row, key) || '—'}</td>;
                       })}
                     </tr>
-                    {open ? (
+                    {open && canWrite ? (
                       <tr className={styles.actionsRow}>
                         <td colSpan={colCount}>
                           <div className={styles.rowActions}>

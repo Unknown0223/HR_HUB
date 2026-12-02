@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { SettingsModule } from '../settings/settings.module';
 import { CatalogController } from './catalog.controller';
 import { CatalogService } from './catalog.service';
 import { IncidentsCatalogService } from './incidents-catalog.service';
@@ -13,7 +14,7 @@ import { SchedulesCatalogService } from './schedules-catalog.service';
 import { ReportsCatalogService } from './reports-catalog.service';
 
 @Module({
-  imports: [NotificationsModule],
+  imports: [NotificationsModule, SettingsModule],
   controllers: [CatalogController],
   providers: [
     CatalogService,

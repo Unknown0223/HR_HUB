@@ -9,7 +9,8 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateRelatives } from '@/lib/role-access';
 import { RESOURCE_META, FieldDef } from '@/lib/catalog-nav';
 import { columnsForResource, labelFor, ColumnDef } from '@/lib/catalog-columns';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
@@ -539,6 +540,8 @@ export default function CatalogResourcePage() {
   const postedFilter = urlFilters.posted ?? '';
 
   const title = meta?.title || resource;
+  const canWrite =
+    resource === 'relatives' ? canMutateRelatives(getSession()?.user?.role) : true;
   const urlType = searchParams?.get('type') || typeFromFilter;
   const legacy = LEGACY_ROUTES[resource];
   const canExportExcel = !['persons', 'hr-documents'].includes(resource);
@@ -940,17 +943,19 @@ export default function CatalogResourcePage() {
                     className="noPrint"
                     style={{ padding: '0.55rem 0.85rem', whiteSpace: 'nowrap' }}
                   >
-                    {actions.map((a) => (
-                      <button
-                        key={a.label}
-                        type="button"
-                        className={`${styles.btnGhost} ${styles.btnSm}`}
-                        onClick={() => void runLifecycleAction(a.endpoint)}
-                      >
-                        {a.label}
-                      </button>
-                    ))}{' '}
-                    {typeof row.id === 'string' && !legacy ? (
+                    {canWrite
+                      ? actions.map((a) => (
+                          <button
+                            key={a.label}
+                            type="button"
+                            className={`${styles.btnGhost} ${styles.btnSm}`}
+                            onClick={() => void runLifecycleAction(a.endpoint)}
+                          >
+                            {a.label}
+                          </button>
+                        ))
+                      : null}{' '}
+                    {canWrite && typeof row.id === 'string' && !legacy ? (
                       <>
                         <button
                           type="button"
@@ -1020,11 +1025,11 @@ export default function CatalogResourcePage() {
           <button type="button" className={styles.btnSecondary} onClick={() => load()}>
             Обновить
           </button>
-          {meta && (
+          {meta && canWrite ? (
             <button type="button" className={styles.btnSuccess} onClick={openCreate}>
               Создать
             </button>
-          )}
+          ) : null}
           <TablePrefsMenuButton
             prefs={prefs}
             onExport={() => {
