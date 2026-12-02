@@ -11,7 +11,8 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateInternalTrips } from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import { InternalTripCreateModal } from './InternalTripCreateModal';
@@ -149,6 +150,7 @@ function InternalTripsInner() {
   const scope = parseScope(searchParams.get('scope'));
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const prefs = useTablePrefs(internalTripPrefs);
+  const canWrite = canMutateInternalTrips(getSession()?.user?.role);
   const [rows, setRows] = useState<Row[]>([]);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
@@ -165,7 +167,7 @@ function InternalTripsInner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : internalTripPrefs.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
 
   useEffect(() => {
     if (searchParams.get('create') === '1') setCreateOpen(true);
@@ -359,7 +361,7 @@ function InternalTripsInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          {showCreate ? (
+          {canWrite && showCreate ? (
             <button
               type="button"
               className={styles.createBtn}
@@ -445,7 +447,7 @@ function InternalTripsInner() {
       {error ? <p className={styles.error}>{error}</p> : null}
       {info ? <p className={styles.info}>{info}</p> : null}
 
-      {selectedIds.length > 0 ? (
+      {canWrite && selectedIds.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{selectedIds.length}</strong>
@@ -484,8 +486,11 @@ function InternalTripsInner() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th className={styles.checkCol}>
-                  <input
+                {canWrite ? (
+
+                  <th className={styles.checkCol}>
+
+                    <input
                     type="checkbox"
                     checked={allFilteredChecked}
                     ref={(el) => {
@@ -496,8 +501,12 @@ function InternalTripsInner() {
                     disabled={!displayRows.length}
                     title="Выбрать все"
                     aria-label="Выбрать все"
-                  />
-                </th>
+
+                    />
+
+                  </th>
+
+                ) : null}
                 {visibleCols.map((key) => (
                   <th key={key}>{prefs.labelOf(key)}</th>
                 ))}
@@ -513,7 +522,7 @@ function InternalTripsInner() {
               ) : displayRows.length === 0 ? (
                 <tr>
                   <td colSpan={colCount} className={styles.empty}>
-                    {showCreate ? 'Нет данных — нажмите «Создать»' : 'Нет данных'}
+                    {canWrite && showCreate ? 'Нет данных — нажмите «Создать»' : 'Нет данных'}
                   </td>
                 </tr>
               ) : (
@@ -530,15 +539,22 @@ function InternalTripsInner() {
                         onClick={() => setExpandedId(expanded ? null : row.id)}
                         style={{ cursor: 'pointer' }}
                       >
-                        <td className={styles.checkCol}>
-                          <input
+                        {canWrite ? (
+
+                          <td className={styles.checkCol}>
+
+                            <input
                             type="checkbox"
                             checked={isChecked}
                             onChange={(e) => toggleOne(row.id, e)}
                             onClick={(e) => e.stopPropagation()}
                             aria-label={`Выбрать ${empName(row.employee)}`}
-                          />
-                        </td>
+
+                            />
+
+                          </td>
+
+                        ) : null}
                         {visibleCols.map((key) => {
                           if (key === 'employee') {
                             return (
@@ -565,7 +581,7 @@ function InternalTripsInner() {
                                 <i className="fas fa-eye" aria-hidden />
                                 Открыть
                               </Link>
-                              {row.requestStatus === 'pending' ? (
+                              {canWrite && row.requestStatus === 'pending' ? (
                                 <>
                                   <button
                                     type="button"
@@ -608,7 +624,7 @@ function InternalTripsInner() {
       </div>
 
       <InternalTripCreateModal
-        open={createOpen}
+        open={canWrite && createOpen}
         onClose={() => {
           setCreateOpen(false);
           if (searchParams.get('create') === '1') {

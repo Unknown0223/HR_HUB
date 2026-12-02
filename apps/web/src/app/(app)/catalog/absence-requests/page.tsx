@@ -12,7 +12,8 @@ import {
   useTablePrefs,
 } from '@/components/table-prefs';
 import { absenceRequestsPrefs } from '@/lib/table-field-defs/absence-requests';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateAbsenceRequests } from '@/lib/role-access';
 import { AbsenceRequestCreateModal } from './AbsenceRequestCreateModal';
 import styles from './page.module.css';
 import shared from '../../../page-shared.module.css';
@@ -151,6 +152,7 @@ function AbsenceRequestsInner() {
   const scope = searchParams.get('scope') === 'mine' ? 'mine' : 'available';
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const prefs = useTablePrefs(absenceRequestsPrefs(scope));
+  const canWrite = canMutateAbsenceRequests(getSession()?.user?.role);
   const [rows, setRows] = useState<Row[]>([]);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
@@ -202,7 +204,7 @@ function AbsenceRequestsInner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : absenceRequestsPrefs(scope).defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
 
   function exportExcel() {
     const head = visibleCols.map((k) => prefs.labelOf(k));
@@ -359,14 +361,16 @@ function AbsenceRequestsInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button
-            type="button"
-            className={styles.createBtn}
-            onClick={() => setCreateOpen(true)}
-          >
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button
+              type="button"
+              className={styles.createBtn}
+              onClick={() => setCreateOpen(true)}
+            >
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <div className={styles.scopeTabs}>
             <button
               type="button"
@@ -436,7 +440,7 @@ function AbsenceRequestsInner() {
       {error ? <p className={styles.error}>{error}</p> : null}
       {info ? <p className={styles.info}>{info}</p> : null}
 
-      {selectedIds.length > 0 ? (
+      {canWrite && selectedIds.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{selectedIds.length}</strong>
@@ -506,20 +510,22 @@ function AbsenceRequestsInner() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th className={styles.checkCol}>
-                  <input
-                    type="checkbox"
-                    checked={allFilteredChecked}
-                    ref={(el) => {
-                      if (el)
-                        el.indeterminate = someFilteredChecked && !allFilteredChecked;
-                    }}
-                    onChange={toggleAll}
-                    disabled={!filtered.length}
-                    title="Выбрать все"
-                    aria-label="Выбрать все"
-                  />
-                </th>
+                {canWrite ? (
+                  <th className={styles.checkCol}>
+                    <input
+                      type="checkbox"
+                      checked={allFilteredChecked}
+                      ref={(el) => {
+                        if (el)
+                          el.indeterminate = someFilteredChecked && !allFilteredChecked;
+                      }}
+                      onChange={toggleAll}
+                      disabled={!filtered.length}
+                      title="Выбрать все"
+                      aria-label="Выбрать все"
+                    />
+                  </th>
+                ) : null}
                 {visibleCols.map((key) => (
                   <th key={key}>{prefs.labelOf(key)}</th>
                 ))}
@@ -536,7 +542,7 @@ function AbsenceRequestsInner() {
               {!loading && !filtered.length ? (
                 <tr>
                   <td colSpan={colCount} className={styles.empty}>
-                    Нет данных — нажмите «Создать»
+                    {canWrite ? 'Нет данных — нажмите «Создать»' : 'Нет данных'}
                   </td>
                 </tr>
               ) : null}
@@ -553,15 +559,17 @@ function AbsenceRequestsInner() {
                       onClick={() => setExpandedId(expanded ? null : row.id)}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td className={styles.checkCol}>
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={(e) => toggleOne(row.id, e)}
-                          onClick={(e) => e.stopPropagation()}
-                          aria-label={`Выбрать ${empName(row.employee)}`}
-                        />
-                      </td>
+                      {canWrite ? (
+                        <td className={styles.checkCol}>
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={(e) => toggleOne(row.id, e)}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Выбрать ${empName(row.employee)}`}
+                          />
+                        </td>
+                      ) : null}
                       {visibleCols.map((key) => {
                         if (key === 'status_name') {
                           return (
@@ -588,7 +596,7 @@ function AbsenceRequestsInner() {
                               <i className="fas fa-eye" aria-hidden />
                               Просмотреть
                             </Link>
-                            {scope === 'available' ? (
+                            {canWrite && scope === 'available' ? (
                               <>
                                 <button
                                   type="button"
@@ -624,7 +632,8 @@ function AbsenceRequestsInner() {
                                   Восстановить
                                 </button>
                               </>
-                            ) : (
+                            ) : null}
+                            {canWrite && scope !== 'available' ? (
                               <button
                                 type="button"
                                 className={styles.danger}
@@ -634,7 +643,7 @@ function AbsenceRequestsInner() {
                                 <i className="fas fa-ban" aria-hidden />
                                 Отменить
                               </button>
-                            )}
+                            ) : null}
                           </div>
                         </td>
                       </tr>
@@ -648,7 +657,7 @@ function AbsenceRequestsInner() {
       </div>
 
       <AbsenceRequestCreateModal
-        open={createOpen}
+        open={canWrite && createOpen}
         onClose={() => {
           setCreateOpen(false);
           if (searchParams.get('create') === '1') {

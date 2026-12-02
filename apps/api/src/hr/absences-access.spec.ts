@@ -6,9 +6,14 @@ import {
   isAbsencesStaffRole,
 } from './absences-access';
 
-test('absences page grant: bypass or /catalog/absences', () => {
+test('absences page grant: absences, absence-requests, or attendance journal', () => {
   assert.equal(absencesPageAllowed({ bypass: true, allowed: [] }), true);
   assert.equal(absencesPageAllowed({ bypass: false, allowed: ['/catalog/absences'] }), true);
+  assert.equal(
+    absencesPageAllowed({ bypass: false, allowed: ['/catalog/absence-requests'] }),
+    true,
+  );
+  assert.equal(absencesPageAllowed({ bypass: false, allowed: ['/attendance'] }), true);
   assert.equal(absencesPageAllowed({ bypass: false, allowed: ['/catalog/hr-documents'] }), false);
   assert.equal(absencesPageAllowed({ bypass: false, allowed: ['/catalog/clearance-sheets'] }), false);
 });

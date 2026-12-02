@@ -37,6 +37,12 @@ import { HrService } from './hr.service';
 import { canMutateHrDocuments, hrDocumentsPageAllowed } from './hr-documents-access';
 import { canMutateHrRequests, hrRequestsPageAllowed } from './hr-requests-access';
 import { absencesPageAllowed, canMutateAbsences } from './absences-access';
+import {
+  canMutateEmployeeRequests,
+  employeeRequestTypePageAllowed,
+  isEmployeeSelfServiceRole,
+  isRequestsStaffRole,
+} from './requests-access';
 import { Roles } from '../auth/decorators';
 import { CurrentTenant } from '../tenant/current-tenant.decorator';
 import { AuthUser, CurrentUser } from '../auth/current-user.decorator';
@@ -327,6 +333,49 @@ export class HrController {
     }
   }
 
+  private async requireEmployeeRequestsPage(
+    tenantId: string | null,
+    user: AuthUser,
+    type?: string | null,
+  ) {
+    const tid = this.hr.requireTenant(tenantId);
+    if (isEmployeeSelfServiceRole(user.role)) return tid;
+    if (!isRequestsStaffRole(user.role)) {
+      throw new ForbiddenException('Нет доступа к разделу «Заявки»');
+    }
+    let access;
+    try {
+      access = await this.settings.getMyAccess(tid, user);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Не удалось проверить права доступа. Повторите позже.',
+      );
+    }
+    if (!employeeRequestTypePageAllowed(access, type)) {
+      throw new ForbiddenException('Нет доступа к разделу «Заявки»');
+    }
+    return tid;
+  }
+
+  private requireEmployeeRequestsMutate(user: AuthUser) {
+    if (!canMutateEmployeeRequests(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения заявок');
+    }
+  }
+
+  private async requireEmployeeRequestsPageForId(
+    tenantId: string | null,
+    user: AuthUser,
+    id: string,
+  ) {
+    const tid = this.hr.requireTenant(tenantId);
+    if (isEmployeeSelfServiceRole(user.role)) return { tid, type: null as string | null };
+    const row = await this.hr.getRequest(tid, id);
+    const type = row?.type ? String(row.type) : null;
+    await this.requireEmployeeRequestsPage(tid, user, type);
+    return { tid, type };
+  }
+
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee)
   @Get('absence-types')
   listAbsenceTypes(
@@ -581,7 +630,7 @@ export class HrController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee)
   @Get('requests')
-  listRequests(
+  async listRequests(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Query('status') status?: RequestStatus,
@@ -589,7 +638,8 @@ export class HrController {
     @Query('scope') scope?: string,
     @Query('q') q?: string,
   ) {
-    return this.hr.listRequests(this.hr.requireTenant(t), {
+    const tid = await this.requireEmployeeRequestsPage(t, user, type);
+    return this.hr.listRequests(tid, {
       status,
       type,
       scope,
@@ -600,90 +650,109 @@ export class HrController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('requests/bulk-action')
-  bulkRequestAction(
+  async bulkRequestAction(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Body() body: BulkRequestActionDto,
   ) {
-    return this.hr.bulkRequestAction(this.hr.requireTenant(t), body, {
+    this.requireEmployeeRequestsMutate(user);
+    const tid = await this.requireEmployeeRequestsPage(t, user);
+    return this.hr.bulkRequestAction(tid, body, {
       actorName: user?.email ?? user?.userId,
     });
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee)
   @Get('requests/:id')
-  getRequest(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.hr.getRequest(this.hr.requireTenant(t), id);
+  async getRequest(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const { tid } = await this.requireEmployeeRequestsPageForId(t, user, id);
+    return this.hr.getRequest(tid, id);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee)
   @Post('requests')
-  createRequest(
+  async createRequest(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateRequestDto,
   ) {
-    return this.hr.createRequest(this.hr.requireTenant(t), dto, user?.userId);
+    const tid = await this.requireEmployeeRequestsPage(t, user, dto.type);
+    if (!isEmployeeSelfServiceRole(user.role)) {
+      this.requireEmployeeRequestsMutate(user);
+    }
+    return this.hr.createRequest(tid, dto, user?.userId);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee)
   @Patch('requests/:id')
-  updateRequest(
+  async updateRequest(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: UpdateRequestDto,
   ) {
-    return this.hr.updateRequest(this.hr.requireTenant(t), id, dto);
+    const { tid } = await this.requireEmployeeRequestsPageForId(t, user, id);
+    if (!isEmployeeSelfServiceRole(user.role)) {
+      this.requireEmployeeRequestsMutate(user);
+    }
+    return this.hr.updateRequest(tid, id, dto);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee)
   @Delete('requests/:id')
-  deleteRequest(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.hr.deleteRequest(this.hr.requireTenant(t), id);
+  async deleteRequest(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const { tid } = await this.requireEmployeeRequestsPageForId(t, user, id);
+    if (!isEmployeeSelfServiceRole(user.role)) {
+      this.requireEmployeeRequestsMutate(user);
+    }
+    return this.hr.deleteRequest(tid, id);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Patch('requests/:id/review')
-  reviewRequest(
+  async reviewRequest(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: ReviewRequestDto,
   ) {
-    return this.hr.reviewRequest(
-      this.hr.requireTenant(t),
-      id,
-      dto,
-      user?.email ?? user?.userId,
-    );
+    this.requireEmployeeRequestsMutate(user);
+    const { tid } = await this.requireEmployeeRequestsPageForId(t, user, id);
+    return this.hr.reviewRequest(tid, id, dto, user?.email ?? user?.userId);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('requests/:id/restore')
-  restoreRequest(
+  async restoreRequest(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.hr.restoreRequest(
-      this.hr.requireTenant(t),
-      id,
-      user?.email ?? user?.userId,
-    );
+    this.requireEmployeeRequestsMutate(user);
+    const { tid } = await this.requireEmployeeRequestsPageForId(t, user, id);
+    return this.hr.restoreRequest(tid, id, user?.email ?? user?.userId);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee)
   @Post('requests/:id/cancel')
-  cancelRequest(
+  async cancelRequest(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.hr.cancelRequest(
-      this.hr.requireTenant(t),
-      id,
-      user?.email ?? user?.userId,
-    );
+    const { tid } = await this.requireEmployeeRequestsPageForId(t, user, id);
+    if (!isEmployeeSelfServiceRole(user.role)) {
+      this.requireEmployeeRequestsMutate(user);
+    }
+    return this.hr.cancelRequest(tid, id, user?.email ?? user?.userId);
   }
 
   // —— Personnel change requests (каталог) ——

@@ -11,7 +11,8 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateScheduleChangeRequests } from '@/lib/role-access';
 import type { ColumnDef } from '@/lib/catalog-columns';
 import { downloadCsv } from '@/lib/csv';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
@@ -155,6 +156,7 @@ function ScheduleChangeRequestsInner() {
   const scope = searchParams.get('scope') === 'mine' ? 'mine' : 'available';
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const prefs = useTablePrefs(scheduleChangePrefsCfg);
+  const canWrite = canMutateScheduleChangeRequests(getSession()?.user?.role);
   const [rows, setRows] = useState<Row[]>([]);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
@@ -217,7 +219,7 @@ function ScheduleChangeRequestsInner() {
     ? prefs.columns
     : scheduleChangePrefsCfg.defaultColumns
   ).filter((k) => scopeKeys.includes(k));
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
 
   const displayRows = useMemo(
     () => prefs.applySortToRows(filtered, cellOf),
@@ -372,14 +374,16 @@ function ScheduleChangeRequestsInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button
-            type="button"
-            className={styles.createBtn}
-            onClick={() => setCreateOpen(true)}
-          >
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button
+              type="button"
+              className={styles.createBtn}
+              onClick={() => setCreateOpen(true)}
+            >
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <div className={styles.scopeTabs}>
             <button
               type="button"
@@ -448,12 +452,12 @@ function ScheduleChangeRequestsInner() {
       {error ? <p className={styles.error}>{error}</p> : null}
       {info ? <p className={styles.info}>{info}</p> : null}
 
-      {selectedIds.length > 0 ? (
+      {canWrite && selectedIds.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{selectedIds.length}</strong>
           </span>
-          {scope === 'available' ? (
+          {canWrite && scope === 'available' ? (
             <>
               <button
                 type="button"
@@ -509,8 +513,11 @@ function ScheduleChangeRequestsInner() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th className={styles.checkCol}>
-                  <input
+                {canWrite ? (
+
+                  <th className={styles.checkCol}>
+
+                    <input
                     type="checkbox"
                     checked={allFilteredChecked}
                     ref={(el) => {
@@ -521,8 +528,12 @@ function ScheduleChangeRequestsInner() {
                     disabled={!displayRows.length}
                     title="Выбрать все"
                     aria-label="Выбрать все"
-                  />
-                </th>
+
+                    />
+
+                  </th>
+
+                ) : null}
                 {visibleCols.map((key) => (
                   <th key={key}>{prefs.labelOf(key)}</th>
                 ))}
@@ -538,9 +549,7 @@ function ScheduleChangeRequestsInner() {
               ) : null}
               {!loading && !displayRows.length ? (
                 <tr>
-                  <td colSpan={colCount} className={styles.empty}>
-                    Нет данных — нажмите «Создать»
-                  </td>
+                  <td colSpan={colCount} className={styles.empty}>{canWrite ? 'Нет данных — нажмите «Создать»' : 'Нет данных'}</td>
                 </tr>
               ) : null}
               {displayRows.map((row) => {
@@ -556,15 +565,22 @@ function ScheduleChangeRequestsInner() {
                       onClick={() => setExpandedId(expanded ? null : row.id)}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td className={styles.checkCol}>
-                        <input
+                      {canWrite ? (
+
+                        <td className={styles.checkCol}>
+
+                          <input
                           type="checkbox"
                           checked={isChecked}
                           onChange={(e) => toggleOne(row.id, e)}
                           onClick={(e) => e.stopPropagation()}
                           aria-label={`Выбрать ${empName(row.employee)}`}
-                        />
-                      </td>
+
+                          />
+
+                        </td>
+
+                      ) : null}
                       {visibleCols.map((key) => {
                         if (key === 'employee') {
                           return (
@@ -591,13 +607,15 @@ function ScheduleChangeRequestsInner() {
                               <i className="fas fa-eye" aria-hidden />
                               Просмотреть
                             </Link>
-                            <Link
-                              href={`/catalog/schedule-change-requests/${row.id}?edit=1`}
-                            >
-                              <i className="fas fa-pen" aria-hidden />
-                              Изменить
-                            </Link>
-                            {scope === 'available' ? (
+                            {canWrite ? (
+                              <Link
+                                href={`/catalog/schedule-change-requests/${row.id}?edit=1`}
+                              >
+                                <i className="fas fa-pen" aria-hidden />
+                                Изменить
+                              </Link>
+                            ) : null}
+                            {canWrite && scope === 'available' ? (
                               <>
                                 <button
                                   type="button"
@@ -625,15 +643,17 @@ function ScheduleChangeRequestsInner() {
                                 </button>
                               </>
                             ) : null}
-                            <button
-                              type="button"
-                              className={styles.danger}
-                              disabled={busy}
-                              onClick={() => void action(row.id, 'delete')}
-                            >
-                              <i className="fas fa-trash" aria-hidden />
-                              Удалить
-                            </button>
+                            {canWrite ? (
+                              <button
+                                type="button"
+                                className={styles.danger}
+                                disabled={busy}
+                                onClick={() => void action(row.id, 'delete')}
+                              >
+                                <i className="fas fa-trash" aria-hidden />
+                                Удалить
+                              </button>
+                            ) : null}
                           </div>
                         </td>
                       </tr>
@@ -647,7 +667,7 @@ function ScheduleChangeRequestsInner() {
       </div>
 
       <ScheduleChangeCreateModal
-        open={createOpen}
+        open={canWrite && createOpen}
         onClose={() => {
           setCreateOpen(false);
           if (searchParams.get('create') === '1') {

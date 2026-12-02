@@ -150,7 +150,14 @@
     "smoke:pages-39-position-schedules": "node scripts/smoke-pages-39-position-schedules.js",
     "smoke:pages-40-rosters": "node scripts/smoke-pages-40-rosters.js",
     "smoke:pages-41-schedule-shifts": "node scripts/smoke-pages-41-schedule-shifts.js",
-    "smoke:pages-schedules-deep": "node scripts/smoke-pages-schedules-deep-verify.js"
+    "smoke:pages-schedules-deep": "node scripts/smoke-pages-schedules-deep-verify.js",
+    "smoke:pages-42-absence-requests": "node scripts/smoke-pages-42-absence-requests.js",
+    "smoke:pages-43-schedule-change-requests": "node scripts/smoke-pages-43-schedule-change-requests.js",
+    "smoke:pages-44-roster-change-requests": "node scripts/smoke-pages-44-roster-change-requests.js",
+    "smoke:pages-45-overtime-requests": "node scripts/smoke-pages-45-overtime-requests.js",
+    "smoke:pages-46-location-requests": "node scripts/smoke-pages-46-location-requests.js",
+    "smoke:pages-47-internal-trips": "node scripts/smoke-pages-47-internal-trips.js",
+    "smoke:pages-requests-deep": "node scripts/smoke-pages-requests-deep-verify.js"
   },
   "engines": {
     "node": ">=20"

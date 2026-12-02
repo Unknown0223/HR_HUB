@@ -10,7 +10,8 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateRosterChangeRequests } from '@/lib/role-access';
 import type { ColumnDef } from '@/lib/catalog-columns';
 import { downloadCsv } from '@/lib/csv';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
@@ -166,6 +167,7 @@ function RosterChangeRequestsInner() {
   const scope = parseScope(searchParams.get('scope'));
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const prefs = useTablePrefs(rosterChangePrefsCfg);
+  const canWrite = canMutateRosterChangeRequests(getSession()?.user?.role);
   const [rows, setRows] = useState<Row[]>([]);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
@@ -236,7 +238,7 @@ function RosterChangeRequestsInner() {
     ? prefs.columns
     : rosterChangePrefsCfg.defaultColumns
   ).filter((k) => scopeKeys.includes(k));
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
   const showCreate = scope !== 'my_requests';
 
   const displayRows = useMemo(
@@ -394,7 +396,7 @@ function RosterChangeRequestsInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          {showCreate ? (
+          {canWrite && showCreate ? (
             <button
               type="button"
               className={styles.createBtn}
@@ -479,7 +481,7 @@ function RosterChangeRequestsInner() {
       {error ? <p className={styles.error}>{error}</p> : null}
       {info ? <p className={styles.info}>{info}</p> : null}
 
-      {selectedIds.length > 0 ? (
+      {canWrite && selectedIds.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{selectedIds.length}</strong>
@@ -518,8 +520,11 @@ function RosterChangeRequestsInner() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th className={styles.checkCol}>
-                  <input
+                {canWrite ? (
+
+                  <th className={styles.checkCol}>
+
+                    <input
                     type="checkbox"
                     checked={allFilteredChecked}
                     ref={(el) => {
@@ -530,8 +535,12 @@ function RosterChangeRequestsInner() {
                     disabled={!displayRows.length}
                     title="Выбрать все"
                     aria-label="Выбрать все"
-                  />
-                </th>
+
+                    />
+
+                  </th>
+
+                ) : null}
                 {visibleCols.map((key) => (
                   <th key={key}>{prefs.labelOf(key)}</th>
                 ))}
@@ -548,7 +557,7 @@ function RosterChangeRequestsInner() {
               {!loading && !displayRows.length ? (
                 <tr>
                   <td colSpan={colCount} className={styles.empty}>
-                    {showCreate ? 'Нет данных — нажмите «Создать»' : 'Нет данных'}
+                    {canWrite && showCreate ? 'Нет данных — нажмите «Создать»' : 'Нет данных'}
                   </td>
                 </tr>
               ) : null}
@@ -565,15 +574,22 @@ function RosterChangeRequestsInner() {
                       onClick={() => setExpandedId(expanded ? null : row.id)}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td className={styles.checkCol}>
-                        <input
+                      {canWrite ? (
+
+                        <td className={styles.checkCol}>
+
+                          <input
                           type="checkbox"
                           checked={isChecked}
                           onChange={(e) => toggleOne(row.id, e)}
                           onClick={(e) => e.stopPropagation()}
                           aria-label={`Выбрать ${empName(row.employee)}`}
-                        />
-                      </td>
+
+                          />
+
+                        </td>
+
+                      ) : null}
                       {visibleCols.map((key) => {
                         if (key === 'employee') {
                           return (
@@ -596,9 +612,10 @@ function RosterChangeRequestsInner() {
                       <tr className={styles.actionsRow}>
                         <td colSpan={colCount}>
                           <div className={styles.rowActions}>
-                            {(row.status === 'pending' ||
+                            {canWrite &&
+                            (row.status === 'pending' ||
                               row.status === 'draft' ||
-                              row.status === 'rejected') && (
+                              row.status === 'rejected') ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -607,8 +624,8 @@ function RosterChangeRequestsInner() {
                                 <i className="fas fa-pen" aria-hidden />
                                 Изменить
                               </button>
-                            )}
-                            {row.status === 'pending' ? (
+                            ) : null}
+                            {canWrite && row.status === 'pending' ? (
                               <>
                                 <button
                                   type="button"
@@ -628,15 +645,17 @@ function RosterChangeRequestsInner() {
                                 </button>
                               </>
                             ) : null}
-                            <button
-                              type="button"
-                              className={styles.danger}
-                              disabled={busy}
-                              onClick={() => void remove(row.id)}
-                            >
-                              <i className="fas fa-trash" aria-hidden />
-                              Удалить
-                            </button>
+                            {canWrite ? (
+                              <button
+                                type="button"
+                                className={styles.danger}
+                                disabled={busy}
+                                onClick={() => void remove(row.id)}
+                              >
+                                <i className="fas fa-trash" aria-hidden />
+                                Удалить
+                              </button>
+                            ) : null}
                           </div>
                         </td>
                       </tr>
@@ -649,7 +668,7 @@ function RosterChangeRequestsInner() {
         </div>
       </div>
 
-      {showCreate ? (
+      {canWrite && showCreate ? (
         <RosterChangeFormModal
           open={createOpen}
           mode={scope === 'mine' ? 'personal' : 'manager'}
@@ -662,7 +681,7 @@ function RosterChangeRequestsInner() {
       ) : null}
 
       <RosterChangeFormModal
-        open={Boolean(editRow)}
+        open={canWrite && Boolean(editRow)}
         mode={scope === 'available' ? 'manager' : 'personal'}
         editId={editRow?.id}
         initial={editRow ? toFormValues(editRow) : null}

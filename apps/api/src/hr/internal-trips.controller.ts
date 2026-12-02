@@ -1,11 +1,13 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Param,
   Patch,
   Post,
   Query,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiProperty, ApiPropertyOptional, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
@@ -22,6 +24,13 @@ import {
 import { Roles } from '../auth/decorators';
 import { AuthUser, CurrentUser } from '../auth/current-user.decorator';
 import { CurrentTenant } from '../tenant/current-tenant.decorator';
+import { SettingsService } from '../settings/settings.service';
+import {
+  canMutateInternalTrips,
+  internalTripsPageAllowed,
+  isEmployeeSelfServiceRole,
+  isRequestsStaffRole,
+} from './requests-access';
 import {
   CreateInternalTripDto,
   InternalTripsService,
@@ -74,18 +83,50 @@ export class BulkInternalTripBody {
 @ApiSecurity('tenant')
 @Controller('hr/internal-trips')
 export class InternalTripsController {
-  constructor(private readonly trips: InternalTripsService) {}
+  constructor(
+    private readonly trips: InternalTripsService,
+    private readonly settings: SettingsService,
+  ) {}
+
+  private async requireInternalTripsPage(tenantId: string | null, user: AuthUser) {
+    const tid = this.trips.requireTenant(tenantId);
+    if (isEmployeeSelfServiceRole(user.role)) return tid;
+    if (!isRequestsStaffRole(user.role)) {
+      throw new ForbiddenException('Нет доступа к разделу «Внутренние командировки»');
+    }
+    let access;
+    try {
+      access = await this.settings.getMyAccess(tid, user);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Не удалось проверить права доступа. Повторите позже.',
+      );
+    }
+    if (!internalTripsPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Внутренние командировки»');
+    }
+    return tid;
+  }
+
+  private requireInternalTripsMutate(user: AuthUser) {
+    if (!canMutateInternalTrips(user.role)) {
+      throw new ForbiddenException(
+        'Недостаточно прав для изменения внутренних командировок',
+      );
+    }
+  }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee)
   @Get()
-  list(
+  async list(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Query('scope') scope?: string,
     @Query('status') status?: string,
     @Query('q') q?: string,
   ) {
-    return this.trips.list(this.trips.requireTenant(t), {
+    const tid = await this.requireInternalTripsPage(t, user);
+    return this.trips.list(tid, {
       scope,
       status,
       q,
@@ -96,30 +137,41 @@ export class InternalTripsController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('bulk-action')
-  bulk(
+  async bulk(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Body() body: BulkInternalTripBody,
   ) {
-    return this.trips.bulkAction(this.trips.requireTenant(t), body, {
+    this.requireInternalTripsMutate(user);
+    const tid = await this.requireInternalTripsPage(t, user);
+    return this.trips.bulkAction(tid, body, {
       email: user?.email,
     });
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee)
   @Get(':id')
-  get(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.trips.get(this.trips.requireTenant(t), id);
+  async get(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requireInternalTripsPage(t, user);
+    return this.trips.get(tid, id);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee)
   @Post()
-  create(
+  async create(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateInternalTripBody,
   ) {
-    return this.trips.create(this.trips.requireTenant(t), dto, {
+    const tid = await this.requireInternalTripsPage(t, user);
+    if (!isEmployeeSelfServiceRole(user.role)) {
+      this.requireInternalTripsMutate(user);
+    }
+    return this.trips.create(tid, dto, {
       userId: user?.userId,
       email: user?.email,
     });
@@ -127,23 +179,28 @@ export class InternalTripsController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Patch(':id')
-  update(
+  async update(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: UpdateInternalTripBody,
   ) {
-    return this.trips.update(this.trips.requireTenant(t), id, dto);
+    this.requireInternalTripsMutate(user);
+    const tid = await this.requireInternalTripsPage(t, user);
+    return this.trips.update(tid, id, dto);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post(':id/review')
-  review(
+  async review(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() body: ReviewInternalTripBody,
   ) {
-    return this.trips.review(this.trips.requireTenant(t), id, body.status, {
+    this.requireInternalTripsMutate(user);
+    const tid = await this.requireInternalTripsPage(t, user);
+    return this.trips.review(tid, id, body.status, {
       reviewNote: body.reviewNote,
       actorName: user?.email,
     });
@@ -151,11 +208,15 @@ export class InternalTripsController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee)
   @Post(':id/cancel')
-  cancel(
+  async cancel(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.trips.cancel(this.trips.requireTenant(t), id, user?.email);
+    const tid = await this.requireInternalTripsPage(t, user);
+    if (!isEmployeeSelfServiceRole(user.role)) {
+      this.requireInternalTripsMutate(user);
+    }
+    return this.trips.cancel(tid, id, user?.email);
   }
 }
