@@ -2,7 +2,11 @@
 
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import {
+  canDeleteDictionaryItems,
+  canMutateDictionaries,
+} from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { useUrlParam } from '@/lib/use-url-state';
 import { FormModal } from '@/components/FormModal';
@@ -154,6 +158,9 @@ function sysLabel(s: string) {
 
 export default function SettingsPage() {
   const router = useRouter();
+  const role = getSession()?.user?.role;
+  const canWriteDictionaries = canMutateDictionaries(role);
+  const canDeleteDictionaries = canDeleteDictionaryItems(role);
   const [tab, setTab] = useUrlParam('tab', 'main', TABS);
   const [dictCode, setDictCode] = useUrlParam('dict', '');
   const [sysCode, setSysCode] = useUrlParam('sys', '');
@@ -617,18 +624,20 @@ export default function SettingsPage() {
             </div>
             <div className={styles.toolbar} style={{ padding: '0 1rem', marginBottom: 8 }}>
               <div className={styles.leftActions}>
-                <button
-                  type="button"
-                  className={styles.createBtn}
-                  onClick={() => {
-                    setNewDictCode('');
-                    setNewDictName('');
-                    setDictModalOpen(true);
-                  }}
-                >
-                  <i className="fas fa-plus" aria-hidden />
-                  Справочник
-                </button>
+                {canWriteDictionaries ? (
+                  <button
+                    type="button"
+                    className={styles.createBtn}
+                    onClick={() => {
+                      setNewDictCode('');
+                      setNewDictName('');
+                      setDictModalOpen(true);
+                    }}
+                  >
+                    <i className="fas fa-plus" aria-hidden />
+                    Справочник
+                  </button>
+                ) : null}
               </div>
               <div className={styles.rightTools}>
                 <span className={styles.countBadge}>{dicts.length}</span>
@@ -656,15 +665,17 @@ export default function SettingsPage() {
           <div>
             <div className={styles.toolbar}>
               <div className={styles.leftActions}>
-                <button
-                  type="button"
-                  className={styles.createBtn}
-                  disabled={!dictId}
-                  onClick={openCreateItem}
-                >
-                  <i className="fas fa-plus" aria-hidden />
-                  Создать
-                </button>
+                {canWriteDictionaries ? (
+                  <button
+                    type="button"
+                    className={styles.createBtn}
+                    disabled={!dictId}
+                    onClick={openCreateItem}
+                  >
+                    <i className="fas fa-plus" aria-hidden />
+                    Создать
+                  </button>
+                ) : null}
               </div>
               <div className={styles.rightTools}>
                 <div className={styles.searchWrap}>
@@ -738,22 +749,28 @@ export default function SettingsPage() {
                           </>
                         ) : null}
                         <td className={styles.actionsCell}>
-                          <span className={styles.rowHoverActions}>
-                            <button
-                              type="button"
-                              className={styles.rowActionBtn}
-                              onClick={() => openEditItem(i)}
-                            >
-                              Изменить
-                            </button>
-                            <button
-                              type="button"
-                              className={styles.btnGhost}
-                              onClick={() => void deleteItem(i.id)}
-                            >
-                              Удалить
-                            </button>
-                          </span>
+                          {canWriteDictionaries || canDeleteDictionaries ? (
+                            <span className={styles.rowHoverActions}>
+                              {canWriteDictionaries ? (
+                                <button
+                                  type="button"
+                                  className={styles.rowActionBtn}
+                                  onClick={() => openEditItem(i)}
+                                >
+                                  Изменить
+                                </button>
+                              ) : null}
+                              {canDeleteDictionaries ? (
+                                <button
+                                  type="button"
+                                  className={styles.btnGhost}
+                                  onClick={() => void deleteItem(i.id)}
+                                >
+                                  Удалить
+                                </button>
+                              ) : null}
+                            </span>
+                          ) : null}
                         </td>
                       </tr>
                     );
@@ -774,7 +791,7 @@ export default function SettingsPage() {
         </div>
 
         <FormModal
-          open={dictModalOpen}
+          open={canWriteDictionaries && dictModalOpen}
           title="Новый справочник"
           width="sm"
           onClose={() => setDictModalOpen(false)}
@@ -825,7 +842,9 @@ export default function SettingsPage() {
         </FormModal>
 
         <FormModal
-          open={itemMode === 'create' || itemMode === 'edit'}
+          open={
+            canWriteDictionaries && (itemMode === 'create' || itemMode === 'edit')
+          }
           title={
             itemMode === 'edit'
               ? `${selected?.name ?? 'Элемент'} (изменение)`

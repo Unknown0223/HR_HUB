@@ -11,7 +11,11 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import {
+  canDeleteDictionaryItems,
+  canMutateDictionaries,
+} from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import styles from '../absence-types/page.module.css';
@@ -77,6 +81,9 @@ function DocumentTypesPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const prefs = useTablePrefs(documentTypesListPrefs);
+  const role = getSession()?.user?.role;
+  const canWrite = canMutateDictionaries(role);
+  const canDelete = canDeleteDictionaryItems(role);
   const q = searchParams?.get('q') || '';
 
   const [dictId, setDictId] = useState<string | null>(null);
@@ -100,7 +107,7 @@ function DocumentTypesPageInner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : documentTypesListPrefs.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
 
   const filtered = useMemo(() => {
     const qq = q.trim().toLowerCase();
@@ -357,13 +364,15 @@ function DocumentTypesPageInner() {
           }}
         />
         <div className={formStyles.actions} style={{ marginBottom: '0.5rem' }}>
-          <button
-            type="button"
-            className={styles.createBtn}
-            onClick={() => openEdit(viewRow)}
-          >
-            Изменить
-          </button>
+          {canWrite ? (
+            <button
+              type="button"
+              className={styles.createBtn}
+              onClick={() => openEdit(viewRow)}
+            >
+              Изменить
+            </button>
+          ) : null}
           <button
             type="button"
             className={formStyles.btnClose}
@@ -439,29 +448,35 @@ function DocumentTypesPageInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
-          <button
-            type="button"
-            className={local.btnOutline}
-            disabled={!selected.size || busy}
-            onClick={() => void setHireSelected()}
-          >
-            <i className="fas fa-file-signature" aria-hidden />
-            Установить как документ при приеме
-            {selected.size ? ` (${selected.size})` : ''}
-          </button>
-          <button
-            type="button"
-            className={local.btnDanger}
-            disabled={!selected.size || busy}
-            onClick={() => void deleteSelected()}
-          >
-            <i className="fas fa-trash-alt" aria-hidden />
-            Удалить{selected.size ? ` (${selected.size})` : ''}
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
+          {canWrite ? (
+            <button
+              type="button"
+              className={local.btnOutline}
+              disabled={!selected.size || busy}
+              onClick={() => void setHireSelected()}
+            >
+              <i className="fas fa-file-signature" aria-hidden />
+              Установить как документ при приеме
+              {selected.size ? ` (${selected.size})` : ''}
+            </button>
+          ) : null}
+          {canDelete ? (
+            <button
+              type="button"
+              className={local.btnDanger}
+              disabled={!selected.size || busy}
+              onClick={() => void deleteSelected()}
+            >
+              <i className="fas fa-trash-alt" aria-hidden />
+              Удалить{selected.size ? ` (${selected.size})` : ''}
+            </button>
+          ) : null}
         </div>
         <div className={styles.rightTools}>
           <input
@@ -497,19 +512,21 @@ function DocumentTypesPageInner() {
         <table className={styles.table}>
           <thead>
             <tr>
-              <th style={{ width: 36 }}>
-                <input
-                  type="checkbox"
-                  checked={
-                    displayRows.length > 0 &&
-                    displayRows.every((r) => selected.has(r.id))
-                  }
-                  onChange={(e) => {
-                    if (!e.target.checked) setSelected(new Set());
-                    else setSelected(new Set(displayRows.map((r) => r.id)));
-                  }}
-                />
-              </th>
+              {canWrite ? (
+                <th style={{ width: 36 }}>
+                  <input
+                    type="checkbox"
+                    checked={
+                      displayRows.length > 0 &&
+                      displayRows.every((r) => selected.has(r.id))
+                    }
+                    onChange={(e) => {
+                      if (!e.target.checked) setSelected(new Set());
+                      else setSelected(new Set(displayRows.map((r) => r.id)));
+                    }}
+                  />
+                </th>
+              ) : null}
               {visibleCols.map((key) => (
                 <th key={key}>{prefs.labelOf(key)}</th>
               ))}
@@ -539,20 +556,22 @@ function DocumentTypesPageInner() {
                   onClick={() => setFocusId(open ? null : row.id)}
                   style={{ cursor: 'pointer' }}
                 >
-                  <td onClick={(e) => e.stopPropagation()}>
-                    <input
-                      type="checkbox"
-                      checked={selected.has(row.id)}
-                      onChange={(e) => {
-                        setSelected((prev) => {
-                          const next = new Set(prev);
-                          if (e.target.checked) next.add(row.id);
-                          else next.delete(row.id);
-                          return next;
-                        });
-                      }}
-                    />
-                  </td>
+                  {canWrite ? (
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        checked={selected.has(row.id)}
+                        onChange={(e) => {
+                          setSelected((prev) => {
+                            const next = new Set(prev);
+                            if (e.target.checked) next.add(row.id);
+                            else next.delete(row.id);
+                            return next;
+                          });
+                        }}
+                      />
+                    </td>
+                  ) : null}
                   {visibleCols.map((key) => {
                     if (key === 'code') {
                       return <td key={key}>{row.code}</td>;
@@ -569,26 +588,32 @@ function DocumentTypesPageInner() {
                               <button type="button" onClick={() => openView(row)}>
                                 Просмотреть
                               </button>
-                              <button type="button" onClick={() => openEdit(row)}>
-                                Изменить
-                              </button>
-                              <button
-                                type="button"
-                                disabled={busy || row.meta?.isMandatory}
-                                onClick={() =>
-                                  void patchMeta(row, { isMandatory: true })
-                                }
-                              >
-                                Сделать обязательным
-                              </button>
-                              <button
-                                type="button"
-                                className={styles.danger}
-                                disabled={busy}
-                                onClick={() => void runDelete(row)}
-                              >
-                                Удалить
-                              </button>
+                              {canWrite ? (
+                                <button type="button" onClick={() => openEdit(row)}>
+                                  Изменить
+                                </button>
+                              ) : null}
+                              {canWrite ? (
+                                <button
+                                  type="button"
+                                  disabled={busy || row.meta?.isMandatory}
+                                  onClick={() =>
+                                    void patchMeta(row, { isMandatory: true })
+                                  }
+                                >
+                                  Сделать обязательным
+                                </button>
+                              ) : null}
+                              {canDelete ? (
+                                <button
+                                  type="button"
+                                  className={styles.danger}
+                                  disabled={busy}
+                                  onClick={() => void runDelete(row)}
+                                >
+                                  Удалить
+                                </button>
+                              ) : null}
                             </div>
                           ) : null}
                         </td>
@@ -606,7 +631,7 @@ function DocumentTypesPageInner() {
       </div>
 
       <FormModal
-        open={mode === 'create' || mode === 'edit'}
+        open={canWrite && (mode === 'create' || mode === 'edit')}
         title={
           mode === 'edit'
             ? 'Тип документа (изменение)'

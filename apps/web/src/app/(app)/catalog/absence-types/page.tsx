@@ -14,7 +14,8 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateAbsenceTypes } from '@/lib/role-access';
 import type { ColumnDef } from '@/lib/catalog-columns';
 import { downloadCsv } from '@/lib/csv';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
@@ -137,6 +138,7 @@ function AbsenceTypesPageInner() {
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const prefs = useTablePrefs(absenceTypePrefs);
+  const canWrite = canMutateAbsenceTypes(getSession()?.user?.role);
   const q = filters.q;
   const statusFilter = filters.status;
 
@@ -154,7 +156,7 @@ function AbsenceTypesPageInner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : absenceTypePrefs.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
 
   const filtered = useMemo(() => {
     let list = rows;
@@ -403,10 +405,12 @@ function AbsenceTypesPageInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <FilterPanel
             inline
             open={filtersOpen}
@@ -455,7 +459,7 @@ function AbsenceTypesPageInner() {
 
       {error ? <p className={styles.error}>{error}</p> : null}
 
-      {checkedIds.length > 0 ? (
+      {canWrite && checkedIds.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{checkedIds.length}</strong>
@@ -503,17 +507,19 @@ function AbsenceTypesPageInner() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th className={styles.checkCol}>
-                  <input
-                    type="checkbox"
-                    checked={allPageChecked}
-                    ref={(el) => {
-                      if (el) el.indeterminate = somePageChecked;
-                    }}
-                    onChange={(e) => toggleAllPage(e.target.checked)}
-                    aria-label="Выбрать все"
-                  />
-                </th>
+                {canWrite ? (
+                  <th className={styles.checkCol}>
+                    <input
+                      type="checkbox"
+                      checked={allPageChecked}
+                      ref={(el) => {
+                        if (el) el.indeterminate = somePageChecked;
+                      }}
+                      onChange={(e) => toggleAllPage(e.target.checked)}
+                      aria-label="Выбрать все"
+                    />
+                  </th>
+                ) : null}
                 {visibleCols.map((key) => {
                   const flag =
                     key === 'isAnnual' ||
@@ -539,7 +545,7 @@ function AbsenceTypesPageInner() {
               {!loading && displayRows.length === 0 ? (
                 <tr>
                   <td colSpan={colCount} className={styles.empty}>
-                    Нет данных — нажмите «Создать»
+                    {canWrite ? 'Нет данных — нажмите «Создать»' : 'Нет данных'}
                   </td>
                 </tr>
               ) : null}
@@ -553,15 +559,17 @@ function AbsenceTypesPageInner() {
                       onClick={() => setSelectedId(open ? null : row.id)}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td className={styles.checkCol}>
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleCheck(row.id)}
-                          onClick={(e) => e.stopPropagation()}
-                          aria-label={`Выбрать ${row.name}`}
-                        />
-                      </td>
+                      {canWrite ? (
+                        <td className={styles.checkCol}>
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleCheck(row.id)}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Выбрать ${row.name}`}
+                          />
+                        </td>
+                      ) : null}
                       {visibleCols.map((key) => {
                         if (key === 'name') {
                           return (
@@ -575,7 +583,7 @@ function AbsenceTypesPageInner() {
                             <td key={key} className={styles.flagCell}>
                               <FlagSwitch
                                 title="Является ежегодным"
-                                disabled={busy}
+                                disabled={busy || !canWrite}
                                 checked={!!(row.isAnnual ?? row.calcKind === 'annual')}
                                 onChange={(v) => void toggleFlag(row, 'isAnnual', v)}
                               />
@@ -587,7 +595,7 @@ function AbsenceTypesPageInner() {
                             <td key={key} className={styles.flagCell}>
                               <FlagSwitch
                                 title="Ограничение времени запроса"
-                                disabled={busy}
+                                disabled={busy || !canWrite}
                                 checked={!!row.requestTimeLimit}
                                 onChange={(v) =>
                                   void toggleFlag(row, 'requestTimeLimit', v)
@@ -601,7 +609,7 @@ function AbsenceTypesPageInner() {
                             <td key={key} className={styles.flagCell}>
                               <FlagSwitch
                                 title="Разрешить сотрудникам создавать запрос"
-                                disabled={busy}
+                                disabled={busy || !canWrite}
                                 checked={row.allowEmployeeRequest !== false}
                                 onChange={(v) =>
                                   void toggleFlag(row, 'allowEmployeeRequest', v)
@@ -615,7 +623,7 @@ function AbsenceTypesPageInner() {
                             <td key={key} className={styles.flagCell}>
                               <FlagSwitch
                                 title="Учитывать неиспользованное время"
-                                disabled={busy}
+                                disabled={busy || !canWrite}
                                 checked={!!row.trackUnusedTime}
                                 onChange={(v) =>
                                   void toggleFlag(row, 'trackUnusedTime', v)
@@ -646,23 +654,27 @@ function AbsenceTypesPageInner() {
                               <i className="fas fa-eye" aria-hidden />
                               Просмотреть
                             </Link>
-                            <button type="button" onClick={() => openEdit(row.id)}>
-                              <i className="fas fa-pen" aria-hidden />
-                              Изменить
-                            </button>
+                            {canWrite ? (
+                              <button type="button" onClick={() => openEdit(row.id)}>
+                                <i className="fas fa-pen" aria-hidden />
+                                Изменить
+                              </button>
+                            ) : null}
                             <Link href={`/catalog/absence-types/${row.id}/employees`}>
                               <i className="fas fa-users" aria-hidden />
                               Сотрудники
                             </Link>
-                            <button
-                              type="button"
-                              className={styles.danger}
-                              disabled={busy}
-                              onClick={() => void runDelete(row)}
-                            >
-                              <i className="fas fa-trash" aria-hidden />
-                              Удалить
-                            </button>
+                            {canWrite ? (
+                              <button
+                                type="button"
+                                className={styles.danger}
+                                disabled={busy}
+                                onClick={() => void runDelete(row)}
+                              >
+                                <i className="fas fa-trash" aria-hidden />
+                                Удалить
+                              </button>
+                            ) : null}
                           </div>
                         </td>
                       </tr>
@@ -681,7 +693,7 @@ function AbsenceTypesPageInner() {
       </div>
 
       <AbsenceTypeFormModal
-        open={modalOpen}
+        open={canWrite && modalOpen}
         editId={editId}
         onClose={closeModal}
         onSaved={() => {

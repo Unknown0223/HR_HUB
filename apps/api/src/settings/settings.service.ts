@@ -1041,6 +1041,15 @@ export class SettingsService {
     });
   }
 
+  async getDictionaryMeta(tenantId: string, dictionaryId: string) {
+    const dict = await this.prisma.dictionary.findFirst({
+      where: { id: dictionaryId, tenantId },
+      select: { id: true, code: true, kind: true, name: true },
+    });
+    if (!dict) throw new NotFoundException('Dictionary not found');
+    return dict;
+  }
+
   createDictionary(tenantId: string, dto: CreateDictionaryDto) {
     const kind =
       dto.kind === 'extra' ? 'extra' : dto.kind === 'admin' ? 'admin' : 'core';

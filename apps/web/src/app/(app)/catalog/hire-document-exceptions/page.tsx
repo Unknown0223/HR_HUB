@@ -11,7 +11,8 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateHireDocumentExceptions } from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import styles from '../absence-types/page.module.css';
@@ -65,6 +66,7 @@ function HireDocExceptionsInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const prefs = useTablePrefs(hireDocExceptionListPrefs);
+  const canWrite = canMutateHireDocumentExceptions(getSession()?.user?.role);
   const q = searchParams?.get('q') || '';
 
   const [rows, setRows] = useState<ExceptionRow[]>([]);
@@ -88,7 +90,7 @@ function HireDocExceptionsInner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : hireDocExceptionListPrefs.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
 
   const filtered = useMemo(() => {
     const qq = q.trim().toLowerCase();
@@ -257,10 +259,12 @@ function HireDocExceptionsInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
         </div>
         <div className={styles.rightTools}>
           <input
@@ -296,19 +300,21 @@ function HireDocExceptionsInner() {
         <table className={styles.table}>
           <thead>
             <tr>
-              <th style={{ width: 36 }}>
-                <input
-                  type="checkbox"
-                  checked={
-                    displayRows.length > 0 &&
-                    displayRows.every((r) => selected.has(r.id))
-                  }
-                  onChange={(e) => {
-                    if (!e.target.checked) setSelected(new Set());
-                    else setSelected(new Set(displayRows.map((r) => r.id)));
-                  }}
-                />
-              </th>
+              {canWrite ? (
+                <th style={{ width: 36 }}>
+                  <input
+                    type="checkbox"
+                    checked={
+                      displayRows.length > 0 &&
+                      displayRows.every((r) => selected.has(r.id))
+                    }
+                    onChange={(e) => {
+                      if (!e.target.checked) setSelected(new Set());
+                      else setSelected(new Set(displayRows.map((r) => r.id)));
+                    }}
+                  />
+                </th>
+              ) : null}
               {visibleCols.map((key) => (
                 <th key={key}>{prefs.labelOf(key)}</th>
               ))}
@@ -338,20 +344,22 @@ function HireDocExceptionsInner() {
                   onClick={() => setFocusId(open ? null : row.id)}
                   style={{ cursor: 'pointer' }}
                 >
-                  <td onClick={(e) => e.stopPropagation()}>
-                    <input
-                      type="checkbox"
-                      checked={selected.has(row.id)}
-                      onChange={(e) => {
-                        setSelected((prev) => {
-                          const next = new Set(prev);
-                          if (e.target.checked) next.add(row.id);
-                          else next.delete(row.id);
-                          return next;
-                        });
-                      }}
-                    />
-                  </td>
+                  {canWrite ? (
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        checked={selected.has(row.id)}
+                        onChange={(e) => {
+                          setSelected((prev) => {
+                            const next = new Set(prev);
+                            if (e.target.checked) next.add(row.id);
+                            else next.delete(row.id);
+                            return next;
+                          });
+                        }}
+                      />
+                    </td>
+                  ) : null}
                   {visibleCols.map((key) => {
                     if (key === 'division') {
                       return (
@@ -359,7 +367,7 @@ function HireDocExceptionsInner() {
                           <span className={styles.nameText}>
                             {row.division?.name || '—'}
                           </span>
-                          {open ? (
+                          {open && canWrite ? (
                             <div
                               className={`${styles.inlineActions} ${styles.rowActions}`}
                               onClick={(e) => e.stopPropagation()}
@@ -392,7 +400,7 @@ function HireDocExceptionsInner() {
       </div>
 
       <FormModal
-        open={mode === 'create' || mode === 'edit'}
+        open={canWrite && (mode === 'create' || mode === 'edit')}
         title={
           mode === 'edit'
             ? 'Исключение по документам при приеме (изменение)'

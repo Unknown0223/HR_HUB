@@ -11,7 +11,11 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import {
+  canDeleteDictionaryItems,
+  canMutateDictionaries,
+} from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import styles from '../absence-types/page.module.css';
@@ -62,6 +66,9 @@ function EducationTypesPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const prefs = useTablePrefs(educationTypesListPrefs);
+  const role = getSession()?.user?.role;
+  const canWrite = canMutateDictionaries(role);
+  const canDelete = canDeleteDictionaryItems(role);
   const q = searchParams?.get('q') || '';
 
   const [dictId, setDictId] = useState<string | null>(null);
@@ -84,7 +91,7 @@ function EducationTypesPageInner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : educationTypesListPrefs.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite || canDelete ? 1 : 0) + visibleCols.length;
 
   const filtered = useMemo(() => {
     const qq = q.trim().toLowerCase();
@@ -286,10 +293,12 @@ function EducationTypesPageInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
         </div>
         <div className={styles.rightTools}>
           <input
@@ -325,16 +334,18 @@ function EducationTypesPageInner() {
         <table className={styles.table}>
           <thead>
             <tr>
-              <th style={{ width: 36 }}>
-                <input
-                  type="checkbox"
-                  checked={
-                    displayRows.length > 0 && displayRows.every((r) => selected.has(r.id))
-                  }
-                  onChange={(e) => toggleAll(e.target.checked)}
-                  aria-label="Выбрать все"
-                />
-              </th>
+              {canWrite || canDelete ? (
+                <th style={{ width: 36 }}>
+                  <input
+                    type="checkbox"
+                    checked={
+                      displayRows.length > 0 && displayRows.every((r) => selected.has(r.id))
+                    }
+                    onChange={(e) => toggleAll(e.target.checked)}
+                    aria-label="Выбрать все"
+                  />
+                </th>
+              ) : null}
               {visibleCols.map((key) => (
                 <th key={key}>{prefs.labelOf(key)}</th>
               ))}
@@ -364,14 +375,16 @@ function EducationTypesPageInner() {
                   onClick={() => setFocusId(open ? null : row.id)}
                   style={{ cursor: 'pointer' }}
                 >
-                  <td onClick={(e) => e.stopPropagation()}>
-                    <input
-                      type="checkbox"
-                      checked={selected.has(row.id)}
-                      onChange={(e) => toggleOne(row.id, e.target.checked)}
-                      aria-label={`Выбрать ${row.name}`}
-                    />
-                  </td>
+                  {canWrite || canDelete ? (
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        checked={selected.has(row.id)}
+                        onChange={(e) => toggleOne(row.id, e.target.checked)}
+                        aria-label={`Выбрать ${row.name}`}
+                      />
+                    </td>
+                  ) : null}
                   {visibleCols.map((key) => {
                     if (key === 'code') {
                       return <td key={key}>{row.code}</td>;
@@ -380,22 +393,26 @@ function EducationTypesPageInner() {
                       return (
                         <td key={key} className={styles.nameCell}>
                           <span className={styles.nameText}>{row.name}</span>
-                          {open ? (
+                          {open && (canWrite || canDelete) ? (
                             <div
                               className={`${styles.inlineActions} ${styles.rowActions}`}
                               onClick={(e) => e.stopPropagation()}
                             >
-                              <button type="button" onClick={() => openEdit(row)}>
-                                Изменить
-                              </button>
-                              <button
-                                type="button"
-                                className={styles.danger}
-                                disabled={busy}
-                                onClick={() => void runDelete(row)}
-                              >
-                                Удалить
-                              </button>
+                              {canWrite ? (
+                                <button type="button" onClick={() => openEdit(row)}>
+                                  Изменить
+                                </button>
+                              ) : null}
+                              {canDelete ? (
+                                <button
+                                  type="button"
+                                  className={styles.danger}
+                                  disabled={busy}
+                                  onClick={() => void runDelete(row)}
+                                >
+                                  Удалить
+                                </button>
+                              ) : null}
                             </div>
                           ) : null}
                         </td>
@@ -413,7 +430,7 @@ function EducationTypesPageInner() {
       </div>
 
       <FormModal
-        open={mode !== 'none'}
+        open={canWrite && mode !== 'none'}
         title={
           mode === 'edit'
             ? 'Вид образования (изменение)'

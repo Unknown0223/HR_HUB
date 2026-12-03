@@ -11,7 +11,8 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateTimeTypes } from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import { TimeTypeFormModal } from './TimeTypeForm';
@@ -104,6 +105,7 @@ function TimeTypesPageInner() {
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const prefs = useTablePrefs(timeTypeListPrefs);
+  const canWrite = canMutateTimeTypes(getSession()?.user?.role);
   const q = filters.q;
   const statusFilter = filters.status;
   const planFilter = filters.planLoad;
@@ -124,7 +126,7 @@ function TimeTypesPageInner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : timeTypeListPrefs.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
 
   const filtered = useMemo(() => {
     let list = rows;
@@ -377,10 +379,12 @@ function TimeTypesPageInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <FilterPanel
             inline
             open={filtersOpen}
@@ -435,7 +439,7 @@ function TimeTypesPageInner() {
 
       {error ? <p className={styles.error}>{error}</p> : null}
 
-      {checkedIds.length > 0 ? (
+      {canWrite && checkedIds.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{checkedIds.length}</strong>
@@ -483,17 +487,19 @@ function TimeTypesPageInner() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th className={styles.checkCol}>
-                  <input
-                    type="checkbox"
-                    checked={allPageChecked}
-                    ref={(el) => {
-                      if (el) el.indeterminate = somePageChecked;
-                    }}
-                    onChange={(e) => toggleAllPage(e.target.checked)}
-                    aria-label="Выбрать все"
-                  />
-                </th>
+                {canWrite ? (
+                  <th className={styles.checkCol}>
+                    <input
+                      type="checkbox"
+                      checked={allPageChecked}
+                      ref={(el) => {
+                        if (el) el.indeterminate = somePageChecked;
+                      }}
+                      onChange={(e) => toggleAllPage(e.target.checked)}
+                      aria-label="Выбрать все"
+                    />
+                  </th>
+                ) : null}
                 {visibleCols.map((key) => (
                   <th key={key}>{prefs.labelOf(key)}</th>
                 ))}
@@ -510,7 +516,7 @@ function TimeTypesPageInner() {
               {!loading && displayRows.length === 0 ? (
                 <tr>
                   <td colSpan={colCount} className={styles.empty}>
-                    Нет данных — нажмите «Создать»
+                    {canWrite ? 'Нет данных — нажмите «Создать»' : 'Нет данных'}
                   </td>
                 </tr>
               ) : null}
@@ -526,15 +532,17 @@ function TimeTypesPageInner() {
                       onClick={() => setSelectedId(open ? null : row.id)}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td className={styles.checkCol}>
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleCheck(row.id)}
-                          onClick={(e) => e.stopPropagation()}
-                          aria-label={`Выбрать ${row.name}`}
-                        />
-                      </td>
+                      {canWrite ? (
+                        <td className={styles.checkCol}>
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleCheck(row.id)}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Выбрать ${row.name}`}
+                          />
+                        </td>
+                      ) : null}
                       {visibleCols.map((key) => {
                         if (key === 'name') {
                           return (
@@ -585,30 +593,36 @@ function TimeTypesPageInner() {
                       <tr className={styles.actionsRow}>
                         <td colSpan={colCount}>
                           <div className={styles.rowActions}>
-                            <button type="button" onClick={() => openEdit(row.id)}>
-                              <i className="fas fa-pen" aria-hidden />
-                              Изменить
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => void toggleActive(row, !active)}
-                            >
-                              <i
-                                className={active ? 'fas fa-ban' : 'fas fa-check'}
-                                aria-hidden
-                              />
-                              {active ? 'Деактивировать' : 'Активировать'}
-                            </button>
-                            <button
-                              type="button"
-                              className={styles.danger}
-                              disabled={busy}
-                              onClick={() => void runDelete(row)}
-                            >
-                              <i className="fas fa-trash" aria-hidden />
-                              Удалить
-                            </button>
+                            {canWrite ? (
+                              <button type="button" onClick={() => openEdit(row.id)}>
+                                <i className="fas fa-pen" aria-hidden />
+                                Изменить
+                              </button>
+                            ) : null}
+                            {canWrite ? (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void toggleActive(row, !active)}
+                              >
+                                <i
+                                  className={active ? 'fas fa-ban' : 'fas fa-check'}
+                                  aria-hidden
+                                />
+                                {active ? 'Деактивировать' : 'Активировать'}
+                              </button>
+                            ) : null}
+                            {canWrite ? (
+                              <button
+                                type="button"
+                                className={styles.danger}
+                                disabled={busy}
+                                onClick={() => void runDelete(row)}
+                              >
+                                <i className="fas fa-trash" aria-hidden />
+                                Удалить
+                              </button>
+                            ) : null}
                           </div>
                         </td>
                       </tr>
@@ -627,7 +641,7 @@ function TimeTypesPageInner() {
       </div>
 
       <TimeTypeFormModal
-        open={modalOpen}
+        open={canWrite && modalOpen}
         editId={editId}
         onClose={closeModal}
         onSaved={() => {

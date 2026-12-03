@@ -12,7 +12,11 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import {
+  canDeleteDictionaryItems,
+  canMutateDictionaries,
+} from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import {
   EMPLOYMENT_SOURCE_TYPES,
@@ -81,6 +85,9 @@ function EmploymentSourcesPageInner() {
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const prefs = useTablePrefs(employmentSourcesListPrefs);
+  const role = getSession()?.user?.role;
+  const canWrite = canMutateDictionaries(role);
+  const canDelete = canDeleteDictionaryItems(role);
   const q = filters.q;
   const typeFilter = filters.sourceType;
   const activeFilter = filters.isActive;
@@ -109,7 +116,7 @@ function EmploymentSourcesPageInner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : employmentSourcesListPrefs.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite || canDelete ? 1 : 0) + visibleCols.length;
 
   const filtered = useMemo(() => {
     const qq = q.trim().toLowerCase();
@@ -341,10 +348,12 @@ function EmploymentSourcesPageInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <FilterPanel
             inline
             urlSync
@@ -363,7 +372,7 @@ function EmploymentSourcesPageInner() {
               { type: 'isActive', key: 'isActive', label: 'Статус' },
                           ]}
           />
-          {selected.size > 0 ? (
+          {canDelete && selected.size > 0 ? (
             <button
               type="button"
               className={extra.btnDanger}
@@ -408,17 +417,19 @@ function EmploymentSourcesPageInner() {
         <table className={styles.table}>
           <thead>
             <tr>
-              <th style={{ width: 36 }}>
-                <input
-                  type="checkbox"
-                  checked={
-                    displayRows.length > 0 &&
-                    displayRows.every((r) => selected.has(r.id))
-                  }
-                  onChange={(e) => toggleAll(e.target.checked)}
-                  aria-label="Выбрать все"
-                />
-              </th>
+              {canWrite || canDelete ? (
+                <th style={{ width: 36 }}>
+                  <input
+                    type="checkbox"
+                    checked={
+                      displayRows.length > 0 &&
+                      displayRows.every((r) => selected.has(r.id))
+                    }
+                    onChange={(e) => toggleAll(e.target.checked)}
+                    aria-label="Выбрать все"
+                  />
+                </th>
+              ) : null}
               {visibleCols.map((key) => (
                 <th key={key}>{prefs.labelOf(key)}</th>
               ))}
@@ -448,14 +459,16 @@ function EmploymentSourcesPageInner() {
                   onClick={() => setFocusId(open ? null : row.id)}
                   style={{ cursor: 'pointer' }}
                 >
-                  <td onClick={(e) => e.stopPropagation()}>
-                    <input
-                      type="checkbox"
-                      checked={selected.has(row.id)}
-                      onChange={(e) => toggleOne(row.id, e.target.checked)}
-                      aria-label={`Выбрать ${row.name}`}
-                    />
-                  </td>
+                  {canWrite || canDelete ? (
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        checked={selected.has(row.id)}
+                        onChange={(e) => toggleOne(row.id, e.target.checked)}
+                        aria-label={`Выбрать ${row.name}`}
+                      />
+                    </td>
+                  ) : null}
                   {visibleCols.map((key) => {
                     if (key === 'name') {
                       return (
@@ -464,22 +477,26 @@ function EmploymentSourcesPageInner() {
                           {row.isActive === false ? (
                             <span className={styles.statusMuted}>Неактивный</span>
                           ) : null}
-                          {open ? (
+                          {open && (canWrite || canDelete) ? (
                             <div
                               className={`${styles.inlineActions} ${styles.rowActions}`}
                               onClick={(e) => e.stopPropagation()}
                             >
-                              <button type="button" onClick={() => openEdit(row)}>
-                                Изменить
-                              </button>
-                              <button
-                                type="button"
-                                className={styles.danger}
-                                disabled={busy}
-                                onClick={() => void runDelete(row)}
-                              >
-                                Удалить
-                              </button>
+                              {canWrite ? (
+                                <button type="button" onClick={() => openEdit(row)}>
+                                  Изменить
+                                </button>
+                              ) : null}
+                              {canDelete ? (
+                                <button
+                                  type="button"
+                                  className={styles.danger}
+                                  disabled={busy}
+                                  onClick={() => void runDelete(row)}
+                                >
+                                  Удалить
+                                </button>
+                              ) : null}
                             </div>
                           ) : null}
                         </td>
@@ -506,7 +523,7 @@ function EmploymentSourcesPageInner() {
       </div>
 
       <FormModal
-        open={mode !== 'none'}
+        open={canWrite && mode !== 'none'}
         title={
           mode === 'edit'
             ? 'Источник занятости (изменение)'

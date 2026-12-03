@@ -13,6 +13,7 @@ import { apiFetch, getSession } from '@/lib/api';
 import {
   canMutateBonusAccruals,
   canMutateCareerPaths,
+  canMutateDismissalReasons,
   canMutateDivisions,
   canMutateGphServices,
   canMutateGradeHistory,
@@ -31,6 +32,7 @@ import {
   canMutateSettlements,
   canMutateTariffApprovals,
   canMutateTariffGroups,
+  canMutateTimeTypes,
   canMutateTravelExpenses,
 } from '@/lib/role-access';
 import { RESOURCE_META, FieldDef } from '@/lib/catalog-nav';
@@ -606,7 +608,11 @@ export default function CatalogResourcePage() {
                                             ? canMutateLoans(role)
                                             : resource === 'travel-expenses'
                                               ? canMutateTravelExpenses(role)
-                                              : true;
+                                              : resource === 'dismissal-reasons'
+                                                ? canMutateDismissalReasons(role)
+                                                : resource === 'time-types'
+                                                  ? canMutateTimeTypes(role)
+                                                  : true;
   const urlType = searchParams?.get('type') || typeFromFilter;
   const legacy = LEGACY_ROUTES[resource];
   const canExportExcel = !['persons', 'hr-documents'].includes(resource);

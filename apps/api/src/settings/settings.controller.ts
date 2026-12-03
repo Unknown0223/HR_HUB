@@ -28,6 +28,12 @@ import {
 } from '../access/maintenance-access';
 import { telegramPageAllowed } from '../access/communications-access';
 import {
+  canDeleteDictionaryItems,
+  canMutateDictionaries,
+  dictCodePageAllowed,
+  dictMutateRequiresPageGrant,
+} from '../access/dictionaries-access';
+import {
   CreateDictionaryDto,
   CreateDictionaryItemDto,
   CreateIntegrationDto,
@@ -109,6 +115,34 @@ export class SettingsController {
     const access = await this.getAccess(tid, user);
     if (!integrationsReadAllowed(access) && !telegramPageAllowed(access)) {
       throw new ForbiddenException('Нет доступа к разделу интеграций');
+    }
+    return tid;
+  }
+
+  private async requireDictionaryMutate(
+    tenantId: string | null,
+    user: AuthUser,
+    dictionaryId: string,
+    opts?: { forDelete?: boolean },
+  ): Promise<string> {
+    const tid = this.settings.requireTenant(tenantId);
+    const dict = await this.settings.getDictionaryMeta(tid, dictionaryId);
+    if (dict.kind === 'admin') {
+      await this.requireRolesOrRoleAccessPage(tid, user);
+      return tid;
+    }
+    if (opts?.forDelete) {
+      if (!canDeleteDictionaryItems(user.role)) {
+        throw new ForbiddenException('Недостаточно прав для удаления элементов справочника');
+      }
+    } else if (!canMutateDictionaries(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения справочника');
+    }
+    if (dictMutateRequiresPageGrant(dict.code)) {
+      const access = await this.getAccess(tid, user);
+      if (!dictCodePageAllowed(access, dict.code)) {
+        throw new ForbiddenException('Нет доступа к разделу справочника');
+      }
     }
     return tid;
   }
@@ -344,7 +378,7 @@ export class SettingsController {
     return this.settings.fetchCbuRates(date);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('dictionaries')
   listDictionaries(
     @CurrentTenant() tenantId: string | null,
@@ -370,68 +404,53 @@ export class SettingsController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('dictionaries/:id/items')
-  addItem(
+  async addItem(
     @CurrentTenant() tenantId: string | null,
     @Param('id') id: string,
     @Body() dto: CreateDictionaryItemDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.settings.addDictionaryItem(
-      this.settings.requireTenant(tenantId),
-      id,
-      dto,
-      user,
-    );
+    const tid = await this.requireDictionaryMutate(tenantId, user, id);
+    return this.settings.addDictionaryItem(tid, id, dto, user);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('dictionaries/:id/items/import')
-  importItems(
+  async importItems(
     @CurrentTenant() tenantId: string | null,
     @Param('id') id: string,
     @Body() dto: ImportDictionaryItemsDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.settings.importDictionaryItems(
-      this.settings.requireTenant(tenantId),
-      id,
-      dto.items || [],
-      user,
-    );
+    const tid = await this.requireDictionaryMutate(tenantId, user, id);
+    return this.settings.importDictionaryItems(tid, id, dto.items || [], user);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Patch('dictionaries/:id/items/:itemId')
-  updateItem(
+  async updateItem(
     @CurrentTenant() tenantId: string | null,
     @Param('id') id: string,
     @Param('itemId') itemId: string,
     @Body() dto: UpdateDictionaryItemDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.settings.updateDictionaryItem(
-      this.settings.requireTenant(tenantId),
-      id,
-      itemId,
-      dto,
-      user,
-    );
+    const tid = await this.requireDictionaryMutate(tenantId, user, id);
+    return this.settings.updateDictionaryItem(tid, id, itemId, dto, user);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin)
   @Post('dictionaries/:id/items/:itemId/delete')
-  deleteItem(
+  async deleteItem(
     @CurrentTenant() tenantId: string | null,
     @Param('id') id: string,
     @Param('itemId') itemId: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.settings.deleteDictionaryItem(
-      this.settings.requireTenant(tenantId),
-      id,
-      itemId,
-      user,
-    );
+    const tid = await this.requireDictionaryMutate(tenantId, user, id, {
+      forDelete: true,
+    });
+    return this.settings.deleteDictionaryItem(tid, id, itemId, user);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)

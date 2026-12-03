@@ -43,6 +43,10 @@ import {
   isEmployeeSelfServiceRole,
   isRequestsStaffRole,
 } from './requests-access';
+import {
+  absenceTypesPageAllowed,
+  canMutateAbsenceTypes,
+} from '../access/dictionaries-access';
 import { Roles } from '../auth/decorators';
 import { CurrentTenant } from '../tenant/current-tenant.decorator';
 import { AuthUser, CurrentUser } from '../auth/current-user.decorator';
@@ -376,27 +380,56 @@ export class HrController {
     return { tid, type };
   }
 
+  private async requireAbsenceTypesPage(tenantId: string | null, user: AuthUser) {
+    const tid = this.hr.requireTenant(tenantId);
+    let access;
+    try {
+      access = await this.settings.getMyAccess(tid, user);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Не удалось проверить права доступа. Повторите позже.',
+      );
+    }
+    if (!absenceTypesPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Виды отсутствий»');
+    }
+    return tid;
+  }
+
+  private requireAbsenceTypesMutate(user: AuthUser) {
+    if (!canMutateAbsenceTypes(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения видов отсутствий');
+    }
+  }
+
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee)
   @Get('absence-types')
-  listAbsenceTypes(
+  async listAbsenceTypes(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('all') all?: string,
   ) {
-    return this.hr.listAbsenceTypes(this.hr.requireTenant(t), {
+    // Employees use the list as a lookup (me/mobile also expose dedicated routes).
+    const tid = isEmployeeSelfServiceRole(user.role)
+      ? this.hr.requireTenant(t)
+      : await this.requireAbsenceTypesPage(t, user);
+    return this.hr.listAbsenceTypes(tid, {
       includeInactive: all === '1' || all === 'true',
     });
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('absence-types/:id/employees')
-  listAbsenceTypeEmployees(
+  async listAbsenceTypeEmployees(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Query('scope') scope?: string,
     @Query('accrualKind') accrualKind?: string,
     @Query('q') q?: string,
   ) {
-    return this.hr.listAbsenceTypeEmployees(this.hr.requireTenant(t), id, {
+    const tid = await this.requireAbsenceTypesPage(t, user);
+    return this.hr.listAbsenceTypeEmployees(tid, id, {
       scope: scope === 'available' ? 'available' : 'attached',
       accrualKind,
       q,
@@ -405,50 +438,76 @@ export class HrController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('absence-types/:id/employees/attach')
-  attachAbsenceTypeEmployees(
+  async attachAbsenceTypeEmployees(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() body: AbsenceTypeEmployeesDto,
   ) {
-    return this.hr.attachAbsenceTypeEmployees(this.hr.requireTenant(t), id, body);
+    const tid = await this.requireAbsenceTypesPage(t, user);
+    this.requireAbsenceTypesMutate(user);
+    return this.hr.attachAbsenceTypeEmployees(tid, id, body);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('absence-types/:id/employees/detach')
-  detachAbsenceTypeEmployees(
+  async detachAbsenceTypeEmployees(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() body: AbsenceTypeEmployeesDto,
   ) {
-    return this.hr.detachAbsenceTypeEmployees(this.hr.requireTenant(t), id, body);
+    const tid = await this.requireAbsenceTypesPage(t, user);
+    this.requireAbsenceTypesMutate(user);
+    return this.hr.detachAbsenceTypeEmployees(tid, id, body);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('absence-types/:id')
-  getAbsenceType(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.hr.getAbsenceType(this.hr.requireTenant(t), id);
+  async getAbsenceType(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requireAbsenceTypesPage(t, user);
+    return this.hr.getAbsenceType(tid, id);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('absence-types')
-  createAbsenceType(@CurrentTenant() t: string | null, @Body() dto: CreateAbsenceTypeDto) {
-    return this.hr.createAbsenceType(this.hr.requireTenant(t), dto);
+  async createAbsenceType(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateAbsenceTypeDto,
+  ) {
+    const tid = await this.requireAbsenceTypesPage(t, user);
+    this.requireAbsenceTypesMutate(user);
+    return this.hr.createAbsenceType(tid, dto);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Patch('absence-types/:id')
-  updateAbsenceType(
+  async updateAbsenceType(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: UpdateAbsenceTypeDto,
   ) {
-    return this.hr.updateAbsenceType(this.hr.requireTenant(t), id, dto);
+    const tid = await this.requireAbsenceTypesPage(t, user);
+    this.requireAbsenceTypesMutate(user);
+    return this.hr.updateAbsenceType(tid, id, dto);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Delete('absence-types/:id')
-  deleteAbsenceType(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.hr.deleteAbsenceType(this.hr.requireTenant(t), id);
+  async deleteAbsenceType(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requireAbsenceTypesPage(t, user);
+    this.requireAbsenceTypesMutate(user);
+    return this.hr.deleteAbsenceType(tid, id);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)

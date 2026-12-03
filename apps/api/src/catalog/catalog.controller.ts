@@ -147,6 +147,13 @@ import {
   yearSummaryPageAllowed,
   type MyAccess as AnalyticsMyAccess,
 } from './analytics-access';
+import {
+  canMutateDismissalReasons,
+  canMutateTimeTypes,
+  dismissalReasonsPageAllowed,
+  isDictionariesStaffRole,
+  timeTypesPageAllowed,
+} from '../access/dictionaries-access';
 
 const PAGE_HARDENED = new Set([
   'gph-contracts',
@@ -179,6 +186,8 @@ const PAGE_HARDENED = new Set([
   'payment-orders',
   'loans',
   'travel-expenses',
+  'dismissal-reasons',
+  'time-types',
 ]);
 
 @ApiTags('catalog')
@@ -250,6 +259,12 @@ export class CatalogController {
     }
     if (resource === 'travel-expenses') {
       return 'Нет доступа к разделу «Авансовый отчет по командировке»';
+    }
+    if (resource === 'dismissal-reasons') {
+      return 'Нет доступа к разделу «Причины увольнения»';
+    }
+    if (resource === 'time-types') {
+      return 'Нет доступа к разделу «Виды рабочего времени»';
     }
     return 'Нет доступа к разделу';
   }
@@ -339,6 +354,12 @@ export class CatalogController {
     if (resource === 'travel-expenses') {
       return 'Недостаточно прав для изменения авансовых отчетов по командировке';
     }
+    if (resource === 'dismissal-reasons') {
+      return 'Недостаточно прав для изменения причин увольнения';
+    }
+    if (resource === 'time-types') {
+      return 'Недостаточно прав для изменения видов рабочего времени';
+    }
     return 'Недостаточно прав для изменения';
   }
 
@@ -383,6 +404,9 @@ export class CatalogController {
     ) {
       return isPaymentsStaffRole(role);
     }
+    if (resource === 'dismissal-reasons' || resource === 'time-types') {
+      return isDictionariesStaffRole(role);
+    }
     return true;
   }
 
@@ -419,6 +443,8 @@ export class CatalogController {
     if (resource === 'payment-orders') return paymentOrdersPageAllowed(access);
     if (resource === 'loans') return loansPageAllowed(access);
     if (resource === 'travel-expenses') return travelExpensesPageAllowed(access);
+    if (resource === 'dismissal-reasons') return dismissalReasonsPageAllowed(access);
+    if (resource === 'time-types') return timeTypesPageAllowed(access);
     return true;
   }
 
@@ -455,6 +481,8 @@ export class CatalogController {
     if (resource === 'payment-orders') return canMutatePaymentOrders(role);
     if (resource === 'loans') return canMutateLoans(role);
     if (resource === 'travel-expenses') return canMutateTravelExpenses(role);
+    if (resource === 'dismissal-reasons') return canMutateDismissalReasons(role);
+    if (resource === 'time-types') return canMutateTimeTypes(role);
     return true;
   }
 

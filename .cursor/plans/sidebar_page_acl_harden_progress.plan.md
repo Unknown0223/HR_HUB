@@ -12,7 +12,7 @@ git checkout feature/sidebar-reports-access
 git pull
 ```
 
-Then: `/implement navbatdagisi` — next is **remaining** NAV (справочники / settings / home / assistant).
+Then: `/implement navbatdagisi` — next is **settings** (then home / assistant).
 
 ## Harden bar (do not change)
 
@@ -44,31 +44,31 @@ Source of truth for nav order: `apps/web/src/lib/nav-registry.ts` → `NAV_SECTI
 | 71–75 | `analytics` | Аналитика | `2de5de9` | division-stats, year-summary, dismissal, personnel-changes/moves |
 | 76–82 | `access` | Доступы | `3d7acfd` | overview, employees, users, roles, role-access, mobile, audit |
 | 83–93 | `maintenance` | Устройства и интеграции | `901abc4` | devices, device-control, link, artix/iiko/billz(+sales), stubs |
-| 94–101 | `communications` | Коммуникации | *(this commit)* | news, broadcasts, feedback, join-requests, telegram, punch-video, smtp, google-form |
+| 94–101 | `communications` | Коммуникации | `e579036` | news, broadcasts, feedback, join-requests, telegram, punch-video, smtp, google-form |
+| 102+ | `dictionaries` | Справочники | *(this commit)* | catalog dict pages + settings dict mutate by code; hire-exceptions; absence/time/dismissal types |
 
 Also on branch (not ACL harden): `794965a` Face Recognition best-of-all plan.
 
-**Latest ACL tip:** communications #94–#101.
+**Latest ACL tip:** dictionaries #102+.
 
 ## Next (not started)
 
 | Order | Section id | Label | Pages to harden |
 |-------|------------|-------|-----------------|
-| **NEXT** | (remaining) | справочники / settings / home / assistant | finish whatever remains in `NAV_SECTIONS` after communications |
-
-Page numbering after communications continues at **#102+**.
+| **NEXT** | `settings` | Настройки | system, quickstart, org panels, banks, countries, … |
+| after | home / assistant | Дашборд / AI | remaining NAV |
 
 ## Useful smoke scripts (pattern)
 
 - Section pages: `npm run smoke:pages-NN-…`
-- Deep: `…-payments-deep`, `…-reports-deep`, `…-analytics-deep`, `…-access-deep`, `…-maintenance-deep`, `…-communications-deep`
+- Deep: `…-payments-deep`, `…-reports-deep`, `…-analytics-deep`, `…-access-deep`, `…-maintenance-deep`, `…-communications-deep`, `…-dictionaries-deep`
 - API tests: `npm test -w @hr-hub/api`
 - Local servers: API `:3002`, web `:3001`
 
 ## Prod readiness (honest)
 
-- **Demo/ACL solid** for hardened #1–#101 when verified live.
-- **Not full prod:** remaining NAV (справочники / settings / home / assistant); staging; multi-role browser E2E; other `/api/catalog/analytics/*` report endpoints still role-only outside nav sections.
+- **Demo/ACL solid** for hardened #1–#101 + dictionaries #102+ when verified live.
+- **Not full prod:** settings / home / assistant remaining; staging; multi-role browser E2E; other `/api/catalog/analytics/*` report endpoints still role-only outside nav sections.
 
 ## Do not commit with ACL work
 

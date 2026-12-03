@@ -426,6 +426,31 @@ export function canMutateSmtp(role?: string | null) {
   return role === 'platform_admin' || role === 'tenant_admin';
 }
 
+/** Справочники / settings dictionary items — HR/admins (managers read-only). */
+export function canMutateDictionaries(role?: string | null) {
+  return role === 'platform_admin' || role === 'tenant_admin' || role === 'hr';
+}
+
+export function canDeleteDictionaryItems(role?: string | null) {
+  return role === 'platform_admin' || role === 'tenant_admin';
+}
+
+export function canMutateHireDocumentExceptions(role?: string | null) {
+  return canMutateDictionaries(role);
+}
+
+export function canMutateAbsenceTypes(role?: string | null) {
+  return canMutateDictionaries(role);
+}
+
+export function canMutateDismissalReasons(role?: string | null) {
+  return canMutateDictionaries(role);
+}
+
+export function canMutateTimeTypes(role?: string | null) {
+  return canMutateDictionaries(role);
+}
+
 /** Bitrix webhook test/sync — portal credential, admins only. */
 export function canOperateTenureBitrix(role?: string | null) {
   return role === 'platform_admin' || role === 'tenant_admin';
