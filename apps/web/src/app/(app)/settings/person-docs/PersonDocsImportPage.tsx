@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { PageSubnav } from '@/components/PageSubnav';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutatePersonDocs } from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { parseXlsxFile } from '@/lib/parse-xlsx';
 import { downloadStyledXlsx } from '@/lib/xlsx-download';
@@ -38,6 +39,7 @@ function pageSlice<T>(rows: T[], page: number) {
 
 export function PersonDocsImportPage() {
   const router = useRouter();
+  const canWrite = canMutatePersonDocs(getSession()?.user?.role);
   const inputRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<'import' | 'settings'>('import');
   const [cfg, setCfg] = useState<PersonDocsImportConfig>(defaultPersonDocsImport());
@@ -190,20 +192,22 @@ export function PersonDocsImportPage() {
         </div>
       </div>
       <div className={imp.actions} style={{ marginBottom: '0.65rem' }}>
-        <button
-          type="button"
-          className={tab === 'import' ? imp.btnPrimary : imp.btnGhost}
-          disabled={busy}
-          onClick={() => {
-            if (tab !== 'import') {
-              setTab('import');
-              return;
-            }
-            void runImport();
-          }}
-        >
-          {busy && tab === 'import' ? 'Импорт…' : 'Импорт'}
-        </button>
+        {canWrite ? (
+          <button
+            type="button"
+            className={tab === 'import' ? imp.btnPrimary : imp.btnGhost}
+            disabled={busy}
+            onClick={() => {
+              if (tab !== 'import') {
+                setTab('import');
+                return;
+              }
+              void runImport();
+            }}
+          >
+            {busy && tab === 'import' ? 'Импорт…' : 'Импорт'}
+          </button>
+        ) : null}
         <button
           type="button"
           className={tab === 'settings' ? imp.btnPrimary : imp.btnGhost}
@@ -215,11 +219,11 @@ export function PersonDocsImportPage() {
           <button type="button" className={imp.btnBlue} onClick={() => void downloadTemplate()}>
             Шаблон
           </button>
-        ) : (
+        ) : canWrite ? (
           <button type="button" className={formStyles.btnSave} disabled={busy} onClick={() => void saveSettings()}>
             Сохранить
           </button>
-        )}
+        ) : null}
         <button type="button" className={formStyles.btnClose} onClick={() => router.push('/settings?tab=admin')}>
           Закрыть
         </button>
@@ -236,7 +240,7 @@ export function PersonDocsImportPage() {
                 <div
                   key={id}
                   className={ui.fieldBlock}
-                  draggable
+                  draggable={canWrite}
                   onDragStart={() => setDragIdx(i)}
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={() => {
@@ -259,6 +263,7 @@ export function PersonDocsImportPage() {
                 type="number"
                 min={1}
                 value={cfg.startRow}
+                readOnly={!canWrite}
                 onChange={(e) => setCfg((c) => ({ ...c, startRow: Number(e.target.value) || 2 }))}
               />
             </label>
@@ -268,6 +273,7 @@ export function PersonDocsImportPage() {
                 <input
                   type="radio"
                   checked={cfg.personKey === 'fio'}
+                  disabled={!canWrite}
                   onChange={() => setCfg((c) => ({ ...c, personKey: 'fio' }))}
                 />
                 ФИО
@@ -276,6 +282,7 @@ export function PersonDocsImportPage() {
                 <input
                   type="radio"
                   checked={cfg.personKey === 'code'}
+                  disabled={!canWrite}
                   onChange={() => setCfg((c) => ({ ...c, personKey: 'code' }))}
                 />
                 Код

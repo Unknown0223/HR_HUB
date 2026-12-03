@@ -10,7 +10,8 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateDynamicFields } from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { dynamicFieldTypeLabel } from '@/lib/dynamic-field-types';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
@@ -67,6 +68,7 @@ function DynamicFieldsPageInner() {
   const q = filters.q;
   const statusFilter = filters.status;
   const objectFilter = filters.object;
+  const canWrite = canMutateDynamicFields(getSession()?.user?.role);
 
   const [rows, setRows] = useState<DynamicFieldRow[]>([]);
   const [error, setError] = useState('');
@@ -335,10 +337,12 @@ function DynamicFieldsPageInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <FilterPanel
             inline
             open={filtersOpen}
@@ -393,7 +397,7 @@ function DynamicFieldsPageInner() {
 
       {error ? <p className={styles.error}>{error}</p> : null}
 
-      {checkedIds.length > 0 ? (
+      {canWrite && checkedIds.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{checkedIds.length}</strong>
@@ -555,7 +559,7 @@ function DynamicFieldsPageInner() {
       </div>
 
       <DynamicFieldFormModal
-        open={modalOpen}
+        open={canWrite && modalOpen}
         editId={editId}
         defaultObjectCode={objectFilter || undefined}
         onClose={closeModal}

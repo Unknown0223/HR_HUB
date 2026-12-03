@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PageSubnav } from '@/components/PageSubnav';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateSettingsAdmin } from '@/lib/role-access';
 import shared from '../../../page-shared.module.css';
 import styles from './page.module.css';
 
@@ -14,6 +15,7 @@ function formatOpt(o: AccountOpt) {
 }
 
 export default function AccountSettingsPage() {
+  const canWrite = canMutateSettingsAdmin(getSession()?.user?.role);
   const [values, setValues] = useState<Record<string, string>>({});
   const [fields, setFields] = useState<FieldDef[]>([]);
   const [accounts, setAccounts] = useState<AccountOpt[]>([]);
@@ -107,16 +109,18 @@ export default function AccountSettingsPage() {
             Привязка счетов бухгалтерского учёта к операциям
           </p>
         </div>
-        <div className={shared.pageHeaderActions}>
-          <button
-            type="button"
-            className={shared.btn}
-            disabled={saving || loading}
-            onClick={() => void onSave()}
-          >
-            {saving ? '…' : 'Сохранить'}
-          </button>
-        </div>
+        {canWrite ? (
+          <div className={shared.pageHeaderActions}>
+            <button
+              type="button"
+              className={shared.btn}
+              disabled={saving || loading}
+              onClick={() => void onSave()}
+            >
+              {saving ? '…' : 'Сохранить'}
+            </button>
+          </div>
+        ) : null}
       </header>
 
       {error ? <p className={styles.error}>{error}</p> : null}
@@ -140,11 +144,12 @@ export default function AccountSettingsPage() {
                   value={values[f.key] || ''}
                   placeholder="Поиск..."
                   autoComplete="off"
+                  readOnly={!canWrite}
                   onChange={(e) =>
                     setValues((prev) => ({ ...prev, [f.key]: e.target.value }))
                   }
                 />
-                {values[f.key] ? (
+                {canWrite && values[f.key] ? (
                   <button
                     type="button"
                     className={styles.clear}

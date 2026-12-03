@@ -8,7 +8,11 @@ import { FormModal } from '@/components/FormModal';
 import modal from '@/components/form-modal.module.css';
 import { PageSubnav } from '@/components/PageSubnav';
 import { SearchLookup } from '@/app/(app)/catalog/avg-salaries/SearchLookup';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import {
+  canDeleteDictionaryItems,
+  canMutateSettingsCatalog,
+} from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import {
   TIMEZONES,
@@ -39,6 +43,9 @@ function OrganizationsInner() {
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const q = filters.q;
+  const role = getSession()?.user?.role;
+  const canWrite = canMutateSettingsCatalog(role);
+  const canDelete = canDeleteDictionaryItems(role);
 
   const [dictId, setDictId] = useState<string | null>(null);
   const [rows, setRows] = useState<OrgItem[]>([]);
@@ -349,6 +356,7 @@ function OrganizationsInner() {
           ? 'Организация (просмотр)'
           : 'Организации';
   const locked = mode === 'view';
+  const colSpan = (canWrite || canDelete ? 1 : 0) + 6;
 
   function fieldReadonly(value: string) {
     return <div className={local.readonly}>{value || '—'}</div>;
@@ -360,7 +368,7 @@ function OrganizationsInner() {
         <PageSubnav group={{ title, siblings: [] }} />
         <div className={formStyles.page}>
           <div className={formStyles.actions} style={{ marginBottom: '0.35rem' }}>
-            {locked ? (
+            {locked && canWrite ? (
               <button
                 type="button"
                 className={styles.createBtn}
@@ -371,7 +379,7 @@ function OrganizationsInner() {
               >
                 Изменить
               </button>
-            ) : (
+            ) : !locked ? (
               <button
                 type="button"
                 className={formStyles.btnSave}
@@ -380,7 +388,7 @@ function OrganizationsInner() {
               >
                 Сохранить
               </button>
-            )}
+            ) : null}
             <button
               type="button"
               className={formStyles.btnClose}
@@ -556,10 +564,12 @@ function OrganizationsInner() {
       {error ? <p className={styles.error}>{error}</p> : null}
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <FilterPanel
             inline
             urlSync
@@ -574,7 +584,7 @@ function OrganizationsInner() {
               { type: 'isActive', key: 'isActive', label: 'Статус' },
             ]}
           />
-          {selected.size > 0 ? (
+          {canWrite && selected.size > 0 ? (
             <>
               <div className={extra.statusWrap}>
                 <button
@@ -603,16 +613,29 @@ function OrganizationsInner() {
                   </div>
                 ) : null}
               </div>
-              <button
-                type="button"
-                className={local.btnDanger}
-                disabled={busy}
-                onClick={() => void deleteIds(Array.from(selected))}
-              >
-                <i className="fas fa-trash-alt" aria-hidden />
-                Удалить {selected.size}
-              </button>
+              {canDelete ? (
+                <button
+                  type="button"
+                  className={local.btnDanger}
+                  disabled={busy}
+                  onClick={() => void deleteIds(Array.from(selected))}
+                >
+                  <i className="fas fa-trash-alt" aria-hidden />
+                  Удалить {selected.size}
+                </button>
+              ) : null}
             </>
+          ) : null}
+          {!canWrite && canDelete && selected.size > 0 ? (
+            <button
+              type="button"
+              className={local.btnDanger}
+              disabled={busy}
+              onClick={() => void deleteIds(Array.from(selected))}
+            >
+              <i className="fas fa-trash-alt" aria-hidden />
+              Удалить {selected.size}
+            </button>
           ) : null}
         </div>
         <div className={styles.rightTools}>
@@ -688,20 +711,22 @@ function OrganizationsInner() {
         <table className={styles.table}>
           <thead>
             <tr>
-              <th style={{ width: 36 }}>
-                <input
-                  type="checkbox"
-                  checked={
-                    filtered.length > 0 && filtered.every((r) => selected.has(r.id))
-                  }
-                  onChange={(e) =>
-                    setSelected(
-                      e.target.checked ? new Set(filtered.map((r) => r.id)) : new Set(),
-                    )
-                  }
-                  aria-label="Выбрать все"
-                />
-              </th>
+              {canWrite || canDelete ? (
+                <th style={{ width: 36 }}>
+                  <input
+                    type="checkbox"
+                    checked={
+                      filtered.length > 0 && filtered.every((r) => selected.has(r.id))
+                    }
+                    onChange={(e) =>
+                      setSelected(
+                        e.target.checked ? new Set(filtered.map((r) => r.id)) : new Set(),
+                      )
+                    }
+                    aria-label="Выбрать все"
+                  />
+                </th>
+              ) : null}
               <th>ИНН</th>
               <th>Код</th>
               <th>Название</th>
@@ -713,14 +738,14 @@ function OrganizationsInner() {
           <tbody>
             {loading && filtered.length === 0 ? (
               <tr>
-                <td colSpan={7} className={styles.empty}>
+                <td colSpan={colSpan} className={styles.empty}>
                   Загрузка…
                 </td>
               </tr>
             ) : null}
             {!loading && filtered.length === 0 ? (
               <tr>
-                <td colSpan={7} className={styles.empty}>
+                <td colSpan={colSpan} className={styles.empty}>
                   Нет данных
                 </td>
               </tr>
@@ -735,21 +760,23 @@ function OrganizationsInner() {
                     onClick={() => setFocusId(open ? null : row.id)}
                     style={{ cursor: 'pointer' }}
                   >
-                    <td onClick={(e) => e.stopPropagation()}>
-                      <input
-                        type="checkbox"
-                        checked={selected.has(row.id)}
-                        onChange={(e) => {
-                          setSelected((prev) => {
-                            const next = new Set(prev);
-                            if (e.target.checked) next.add(row.id);
-                            else next.delete(row.id);
-                            return next;
-                          });
-                        }}
-                        aria-label={`Выбрать ${row.name}`}
-                      />
-                    </td>
+                    {canWrite || canDelete ? (
+                      <td onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={selected.has(row.id)}
+                          onChange={(e) => {
+                            setSelected((prev) => {
+                              const next = new Set(prev);
+                              if (e.target.checked) next.add(row.id);
+                              else next.delete(row.id);
+                              return next;
+                            });
+                          }}
+                          aria-label={`Выбрать ${row.name}`}
+                        />
+                      </td>
+                    ) : null}
                     <td>{m.inn || ''}</td>
                     <td>{row.code}</td>
                     <td className={styles.nameCell}>
@@ -762,28 +789,34 @@ function OrganizationsInner() {
                           <button type="button" onClick={() => openView(row)}>
                             Просмотреть
                           </button>
-                          <button type="button" onClick={() => openEdit(row)}>
-                            Изменить
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() =>
-                              void setActiveIds([row.id], row.isActive === false)
-                            }
-                          >
-                            {row.isActive === false ? 'Активный' : 'Неактивный'}
-                          </button>
-                          <button
-                            type="button"
-                            className={styles.danger}
-                            disabled={busy}
-                            onClick={() =>
-                              void deleteIds([row.id], `Удалить «${row.name}»?`)
-                            }
-                          >
-                            Удалить
-                          </button>
+                          {canWrite ? (
+                            <button type="button" onClick={() => openEdit(row)}>
+                              Изменить
+                            </button>
+                          ) : null}
+                          {canWrite ? (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                void setActiveIds([row.id], row.isActive === false)
+                              }
+                            >
+                              {row.isActive === false ? 'Активный' : 'Неактивный'}
+                            </button>
+                          ) : null}
+                          {canDelete ? (
+                            <button
+                              type="button"
+                              className={styles.danger}
+                              disabled={busy}
+                              onClick={() =>
+                                void deleteIds([row.id], `Удалить «${row.name}»?`)
+                              }
+                            >
+                              Удалить
+                            </button>
+                          ) : null}
                         </div>
                       ) : null}
                     </td>
@@ -803,7 +836,7 @@ function OrganizationsInner() {
       </div>
 
       <FormModal
-        open={mode === 'create' || mode === 'edit'}
+        open={canWrite && (mode === 'create' || mode === 'edit')}
         title={
           mode === 'edit' ? 'Организация (изменение)' : 'Организация (создание)'
         }

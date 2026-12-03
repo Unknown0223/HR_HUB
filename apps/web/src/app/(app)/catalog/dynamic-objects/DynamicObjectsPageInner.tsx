@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FilterPanel, useFilterFromUrl } from '@/components/FilterPanel';
 import { PageSubnav } from '@/components/PageSubnav';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateDynamicObjects } from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { DynamicObjectFormModal } from './DynamicObjectFormModal';
 import styles from './page.module.css';
@@ -46,6 +47,7 @@ export function DynamicObjectsPageInner({ kind }: { kind: 'entity' | 'fact' }) {
       ? 'Метаданные динамических фактов и связанных полей'
       : 'Динамические объекты и связанные с ними поля';
   const colLabel = kind === 'fact' ? 'Факт' : 'Объект';
+  const canWrite = canMutateDynamicObjects(getSession()?.user?.role);
 
   const [rows, setRows] = useState<DynamicObjectRow[]>([]);
   const [error, setError] = useState('');
@@ -297,10 +299,12 @@ export function DynamicObjectsPageInner({ kind }: { kind: 'entity' | 'fact' }) {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <FilterPanel
             inline
             open={filtersOpen}
@@ -509,7 +513,7 @@ export function DynamicObjectsPageInner({ kind }: { kind: 'entity' | 'fact' }) {
       </div>
 
       <DynamicObjectFormModal
-        open={modalOpen}
+        open={canWrite && modalOpen}
         editId={editId}
         kind={kind}
         onClose={closeModal}

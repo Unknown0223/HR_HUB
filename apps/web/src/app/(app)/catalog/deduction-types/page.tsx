@@ -12,7 +12,8 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateDeductionTypes } from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import styles from '../absence-types/page.module.css';
@@ -81,6 +82,7 @@ function DeductionTypesPageInner() {
   const searchParams = useSearchParams();
   const prefs = useTablePrefs(deductionTypeListPrefs);
   const q = searchParams?.get('q') || '';
+  const canWrite = canMutateDeductionTypes(getSession()?.user?.role);
 
   const [rows, setRows] = useState<DeductionTypeRow[]>([]);
   const [error, setError] = useState('');
@@ -104,7 +106,7 @@ function DeductionTypesPageInner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : deductionTypeListPrefs.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
 
   const filtered = useMemo(() => {
     const qq = q.trim().toLowerCase();
@@ -376,10 +378,12 @@ function DeductionTypesPageInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <button
             type="button"
             className={styles.exportBtn}
@@ -408,7 +412,7 @@ function DeductionTypesPageInner() {
 
       {error && mode === 'none' ? <p className={styles.error}>{error}</p> : null}
 
-      {selected.size > 0 ? (
+      {canWrite && selected.size > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{selected.size}</strong>
@@ -438,17 +442,19 @@ function DeductionTypesPageInner() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th className={styles.checkCol}>
-                  <input
-                    type="checkbox"
-                    checked={allChecked}
-                    ref={(el) => {
-                      if (el) el.indeterminate = someChecked;
-                    }}
-                    onChange={(e) => toggleAll(e.target.checked)}
-                    aria-label="Выбрать все"
-                  />
-                </th>
+                {canWrite ? (
+                  <th className={styles.checkCol}>
+                    <input
+                      type="checkbox"
+                      checked={allChecked}
+                      ref={(el) => {
+                        if (el) el.indeterminate = someChecked;
+                      }}
+                      onChange={(e) => toggleAll(e.target.checked)}
+                      aria-label="Выбрать все"
+                    />
+                  </th>
+                ) : null}
                 {visibleCols.map((key) => (
                   <th key={key}>{prefs.labelOf(key)}</th>
                 ))}
@@ -479,15 +485,17 @@ function DeductionTypesPageInner() {
                       onClick={() => setFocusId(open ? null : row.id)}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td className={styles.checkCol}>
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleOne(row.id, !isChecked)}
-                          onClick={(e) => e.stopPropagation()}
-                          aria-label={`Выбрать ${row.name}`}
-                        />
-                      </td>
+                      {canWrite ? (
+                        <td className={styles.checkCol}>
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleOne(row.id, !isChecked)}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Выбрать ${row.name}`}
+                          />
+                        </td>
+                      ) : null}
                       {visibleCols.map((key) => {
                         if (key === 'name') {
                           return (
@@ -507,23 +515,29 @@ function DeductionTypesPageInner() {
                               <i className="fas fa-eye" aria-hidden />
                               Просмотреть
                             </Link>
-                            <button type="button" onClick={() => openEdit(row)}>
-                              <i className="fas fa-pen" aria-hidden />
-                              Изменить
-                            </button>
-                            <Link href={`/catalog/deduction-types/${row.id}/edit`}>
-                              <i className="fas fa-sliders-h" aria-hidden />
-                              Полная форма
-                            </Link>
-                            <button
-                              type="button"
-                              className={styles.danger}
-                              disabled={busy}
-                              onClick={() => void runDelete(row)}
-                            >
-                              <i className="fas fa-trash" aria-hidden />
-                              Удалить
-                            </button>
+                            {canWrite ? (
+                              <button type="button" onClick={() => openEdit(row)}>
+                                <i className="fas fa-pen" aria-hidden />
+                                Изменить
+                              </button>
+                            ) : null}
+                            {canWrite ? (
+                              <Link href={`/catalog/deduction-types/${row.id}/edit`}>
+                                <i className="fas fa-sliders-h" aria-hidden />
+                                Полная форма
+                              </Link>
+                            ) : null}
+                            {canWrite ? (
+                              <button
+                                type="button"
+                                className={styles.danger}
+                                disabled={busy}
+                                onClick={() => void runDelete(row)}
+                              >
+                                <i className="fas fa-trash" aria-hidden />
+                                Удалить
+                              </button>
+                            ) : null}
                           </div>
                         </td>
                       </tr>
@@ -543,7 +557,7 @@ function DeductionTypesPageInner() {
       </div>
 
       <FormModal
-        open={mode !== 'none'}
+        open={canWrite && mode !== 'none'}
         title={
           mode === 'edit' ? 'Удержание (изменение)' : 'Удержание (создание)'
         }

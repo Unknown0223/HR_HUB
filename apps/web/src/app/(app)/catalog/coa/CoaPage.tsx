@@ -12,7 +12,11 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import {
+  canDeleteDictionaryItems,
+  canMutateSettingsCatalog,
+} from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import {
   ACCOUNT_KINDS,
@@ -122,6 +126,9 @@ function CoaPageInner({ mainOnly }: { mainOnly?: boolean }) {
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const prefs = useTablePrefs(coaListPrefs);
   const q = filters.q;
+  const role = getSession()?.user?.role;
+  const canWrite = canMutateSettingsCatalog(role);
+  const canDelete = canDeleteDictionaryItems(role);
 
   const [dictId, setDictId] = useState<string | null>(null);
   const [rows, setRows] = useState<DictItem[]>([]);
@@ -153,7 +160,7 @@ function CoaPageInner({ mainOnly }: { mainOnly?: boolean }) {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : coaListPrefs.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite || canDelete ? 1 : 0) + visibleCols.length;
 
   const basePath = mainOnly ? '/catalog/coa-main' : '/catalog/coa';
 
@@ -484,21 +491,23 @@ function CoaPageInner({ mainOnly }: { mainOnly?: boolean }) {
         onClick={() => setFocusId(open ? null : row.id)}
         style={{ cursor: 'pointer' }}
       >
-        <td onClick={(e) => e.stopPropagation()}>
-          <input
-            type="checkbox"
-            checked={selected.has(row.id)}
-            onChange={(e) => {
-              setSelected((prev) => {
-                const next = new Set(prev);
-                if (e.target.checked) next.add(row.id);
-                else next.delete(row.id);
-                return next;
-              });
-            }}
-            aria-label={`Выбрать ${row.code}`}
-          />
-        </td>
+        {canWrite || canDelete ? (
+          <td onClick={(e) => e.stopPropagation()}>
+            <input
+              type="checkbox"
+              checked={selected.has(row.id)}
+              onChange={(e) => {
+                setSelected((prev) => {
+                  const next = new Set(prev);
+                  if (e.target.checked) next.add(row.id);
+                  else next.delete(row.id);
+                  return next;
+                });
+              }}
+              aria-label={`Выбрать ${row.code}`}
+            />
+          </td>
+        ) : null}
         {visibleCols.map((key) => {
           if (key === 'code') {
             return <td key={key}>{row.code}</td>;
@@ -512,33 +521,41 @@ function CoaPageInner({ mainOnly }: { mainOnly?: boolean }) {
                     className={styles.rowActions}
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <button type="button" onClick={() => openEdit(row)}>
-                      Изменить
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() =>
-                        void setActive([row.id], row.isActive === false)
-                      }
-                    >
-                      {row.isActive === false ? 'Активный' : 'Неактивный'}
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.danger}
-                      disabled={busy}
-                      onClick={() => void deleteIds([row.id], false)}
-                    >
-                      Удалить
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void deleteIds([row.id], true)}
-                    >
-                      Удалить неиспользуемые данные
-                    </button>
+                    {canWrite ? (
+                      <button type="button" onClick={() => openEdit(row)}>
+                        Изменить
+                      </button>
+                    ) : null}
+                    {canWrite ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void setActive([row.id], row.isActive === false)
+                        }
+                      >
+                        {row.isActive === false ? 'Активный' : 'Неактивный'}
+                      </button>
+                    ) : null}
+                    {canDelete ? (
+                      <button
+                        type="button"
+                        className={styles.danger}
+                        disabled={busy}
+                        onClick={() => void deleteIds([row.id], false)}
+                      >
+                        Удалить
+                      </button>
+                    ) : null}
+                    {canDelete ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void deleteIds([row.id], true)}
+                      >
+                        Удалить неиспользуемые данные
+                      </button>
+                    ) : null}
                   </div>
                 ) : null}
               </td>
@@ -629,10 +646,12 @@ function CoaPageInner({ mainOnly }: { mainOnly?: boolean }) {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <FilterPanel
             inline
             urlSync
@@ -676,7 +695,7 @@ function CoaPageInner({ mainOnly }: { mainOnly?: boolean }) {
               { type: 'isActive', key: 'isActive', label: 'Статус' },
             ]}
           />
-          {selected.size > 0 ? (
+          {canWrite && selected.size > 0 ? (
             <>
               <div className={extra.statusWrap}>
                 <button
@@ -708,15 +727,27 @@ function CoaPageInner({ mainOnly }: { mainOnly?: boolean }) {
                   </div>
                 ) : null}
               </div>
-              <button
-                type="button"
-                className={local.btnDanger}
-                disabled={busy}
-                onClick={() => void deleteIds(Array.from(selected), false)}
-              >
-                Удалить {selected.size}
-              </button>
+              {canDelete ? (
+                <button
+                  type="button"
+                  className={local.btnDanger}
+                  disabled={busy}
+                  onClick={() => void deleteIds(Array.from(selected), false)}
+                >
+                  Удалить {selected.size}
+                </button>
+              ) : null}
             </>
+          ) : null}
+          {!canWrite && canDelete && selected.size > 0 ? (
+            <button
+              type="button"
+              className={local.btnDanger}
+              disabled={busy}
+              onClick={() => void deleteIds(Array.from(selected), false)}
+            >
+              Удалить {selected.size}
+            </button>
           ) : null}
         </div>
         <div className={styles.rightTools}>
@@ -774,20 +805,22 @@ function CoaPageInner({ mainOnly }: { mainOnly?: boolean }) {
         <table className={styles.table}>
           <thead>
             <tr>
-              <th style={{ width: 36 }}>
-                <input
-                  type="checkbox"
-                  checked={
-                    displayRows.length > 0 &&
-                    displayRows.every((r) => selected.has(r.id))
-                  }
-                  onChange={(e) => {
-                    if (!e.target.checked) setSelected(new Set());
-                    else setSelected(new Set(displayRows.map((r) => r.id)));
-                  }}
-                  aria-label="Выбрать все"
-                />
-              </th>
+              {canWrite || canDelete ? (
+                <th style={{ width: 36 }}>
+                  <input
+                    type="checkbox"
+                    checked={
+                      displayRows.length > 0 &&
+                      displayRows.every((r) => selected.has(r.id))
+                    }
+                    onChange={(e) => {
+                      if (!e.target.checked) setSelected(new Set());
+                      else setSelected(new Set(displayRows.map((r) => r.id)));
+                    }}
+                    aria-label="Выбрать все"
+                  />
+                </th>
+              ) : null}
               {visibleCols.map((key) => (
                 <th key={key}>{prefs.labelOf(key)}</th>
               ))}
@@ -814,7 +847,7 @@ function CoaPageInner({ mainOnly }: { mainOnly?: boolean }) {
       </div>
 
       <FormModal
-        open={mode === 'create' || mode === 'edit'}
+        open={canWrite && (mode === 'create' || mode === 'edit')}
         title={
           mode === 'edit'
             ? 'План счетов (изменение)'

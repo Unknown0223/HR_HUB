@@ -207,7 +207,9 @@
     "smoke:pages-95-101-communications": "node scripts/smoke-pages-95-101-communications.js",
     "smoke:pages-communications-deep": "node scripts/smoke-pages-communications-deep-verify.js",
     "smoke:pages-102-dictionaries": "node scripts/smoke-pages-102-dictionaries.js",
-    "smoke:pages-dictionaries-deep": "node scripts/smoke-pages-dictionaries-deep-verify.js"
+    "smoke:pages-dictionaries-deep": "node scripts/smoke-pages-dictionaries-deep-verify.js",
+    "smoke:pages-125-settings": "node scripts/smoke-pages-125-settings.js",
+    "smoke:pages-settings-deep": "node scripts/smoke-pages-settings-deep-verify.js"
   },
   "engines": {
     "node": ">=20"

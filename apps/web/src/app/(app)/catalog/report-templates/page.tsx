@@ -11,7 +11,8 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateReportTemplates } from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import { ReportTemplateFormModal } from './ReportTemplateForm';
@@ -104,6 +105,7 @@ function ReportTemplatesPageInner() {
   const prefs = useTablePrefs(reportTemplateListPrefs);
   const q = filters.q;
   const statusFilter = filters.status;
+  const canWrite = canMutateReportTemplates(getSession()?.user?.role);
 
   const [rows, setRows] = useState<ReportTemplateRow[]>([]);
   const [error, setError] = useState('');
@@ -119,7 +121,7 @@ function ReportTemplatesPageInner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : reportTemplateListPrefs.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
 
   const filtered = useMemo(() => {
     let list = rows;
@@ -378,10 +380,12 @@ function ReportTemplatesPageInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <FilterPanel
             inline
             open={filtersOpen}
@@ -430,7 +434,7 @@ function ReportTemplatesPageInner() {
 
       {error ? <p className={styles.error}>{error}</p> : null}
 
-      {checkedIds.length > 0 ? (
+      {canWrite && checkedIds.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{checkedIds.length}</strong>
@@ -567,30 +571,36 @@ function ReportTemplatesPageInner() {
                       <tr className={styles.actionsRow}>
                         <td colSpan={colCount}>
                           <div className={styles.rowActions}>
-                            <button type="button" onClick={() => openEdit(row.id)}>
-                              <i className="fas fa-pen" aria-hidden />
-                              Изменить
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => void toggleActive(row, !active)}
-                            >
-                              <i
-                                className={active ? 'fas fa-ban' : 'fas fa-check'}
-                                aria-hidden
-                              />
-                              {active ? 'Деактивировать' : 'Активировать'}
-                            </button>
-                            <button
-                              type="button"
-                              className={styles.danger}
-                              disabled={busy}
-                              onClick={() => void runDelete(row)}
-                            >
-                              <i className="fas fa-trash" aria-hidden />
-                              Удалить
-                            </button>
+                            {canWrite ? (
+                              <button type="button" onClick={() => openEdit(row.id)}>
+                                <i className="fas fa-pen" aria-hidden />
+                                Изменить
+                              </button>
+                            ) : null}
+                            {canWrite ? (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void toggleActive(row, !active)}
+                              >
+                                <i
+                                  className={active ? 'fas fa-ban' : 'fas fa-check'}
+                                  aria-hidden
+                                />
+                                {active ? 'Деактивировать' : 'Активировать'}
+                              </button>
+                            ) : null}
+                            {canWrite ? (
+                              <button
+                                type="button"
+                                className={styles.danger}
+                                disabled={busy}
+                                onClick={() => void runDelete(row)}
+                              >
+                                <i className="fas fa-trash" aria-hidden />
+                                Удалить
+                              </button>
+                            ) : null}
                           </div>
                         </td>
                       </tr>
@@ -609,7 +619,7 @@ function ReportTemplatesPageInner() {
       </div>
 
       <ReportTemplateFormModal
-        open={modalOpen}
+        open={canWrite && modalOpen}
         editId={editId}
         onClose={closeModal}
         onSaved={() => {

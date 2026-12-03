@@ -20,7 +20,7 @@
 | Payroll | `smoke:timesheets`, `smoke:accruals`, `smoke:vedomost`, `smoke:settlements`, `*-fullstack` juftlari |
 | Integratsiya | `smoke:artix`, `smoke:iiko`, `smoke:billz` |
 | HR HUB | `smoke:catalog-reports`, `smoke-backend-1to1.js` |
-| Sidebar ACL | `smoke:pages-102-dictionaries`, `smoke:pages-dictionaries-deep` (+ earlier `smoke:pages-*-deep`) |
+| Sidebar ACL | `smoke:pages-102-dictionaries`, `smoke:pages-dictionaries-deep`, `smoke:pages-125-settings`, `smoke:pages-settings-deep` (+ earlier `smoke:pages-*-deep`) |
 
 ## CI
 

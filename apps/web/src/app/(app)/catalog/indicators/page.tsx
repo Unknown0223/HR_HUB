@@ -12,7 +12,11 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import {
+  canDeleteDictionaryItems,
+  canMutateSettingsCatalog,
+} from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import styles from '../absence-types/page.module.css';
@@ -120,6 +124,9 @@ function IndicatorsPageInner() {
   const prefs = useTablePrefs(indicatorsListPrefs);
   const q = filters.q;
   const groupFilter = filters.group;
+  const role = getSession()?.user?.role;
+  const canWrite = canMutateSettingsCatalog(role);
+  const canDelete = canDeleteDictionaryItems(role);
 
   const [dictId, setDictId] = useState<string | null>(null);
   const [groups, setGroups] = useState<DictItem[]>([]);
@@ -414,7 +421,7 @@ function IndicatorsPageInner() {
       mode === 'edit' ? 'Показатель (изменение)' : 'Показатель (создание)';
     return (
       <FormModal
-        open={open}
+        open={canWrite && open}
         title={title}
         width="lg"
         onClose={() => {
@@ -763,10 +770,12 @@ function IndicatorsPageInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <FilterPanel
             inline
             urlSync
@@ -789,7 +798,7 @@ function IndicatorsPageInner() {
               { type: 'isActive', key: 'isActive', label: 'Статус' },
             ]}
           />
-          {selected.size > 0 ? (
+          {canDelete && selected.size > 0 ? (
             <button
               type="button"
               className={local.btnDanger}

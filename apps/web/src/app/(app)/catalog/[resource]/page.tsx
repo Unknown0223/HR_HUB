@@ -34,6 +34,14 @@ import {
   canMutateTariffGroups,
   canMutateTimeTypes,
   canMutateTravelExpenses,
+  canMutateAccrualTypes,
+  canMutateDeductionTypes,
+  canMutateReportTemplates,
+  canMutatePositionTemplates,
+  canMutateFacts,
+  canMutateFactTypes,
+  canMutateDynamicFields,
+  canMutateDynamicObjects,
 } from '@/lib/role-access';
 import { RESOURCE_META, FieldDef } from '@/lib/catalog-nav';
 import { columnsForResource, labelFor, ColumnDef } from '@/lib/catalog-columns';
@@ -612,7 +620,23 @@ export default function CatalogResourcePage() {
                                                 ? canMutateDismissalReasons(role)
                                                 : resource === 'time-types'
                                                   ? canMutateTimeTypes(role)
-                                                  : true;
+                                                  : resource === 'accrual-types'
+                                                    ? canMutateAccrualTypes(role)
+                                                    : resource === 'deduction-types'
+                                                      ? canMutateDeductionTypes(role)
+                                                      : resource === 'report-templates'
+                                                        ? canMutateReportTemplates(role)
+                                                        : resource === 'position-templates'
+                                                          ? canMutatePositionTemplates(role)
+                                                          : resource === 'facts'
+                                                            ? canMutateFacts(role)
+                                                            : resource === 'fact-types'
+                                                              ? canMutateFactTypes(role)
+                                                              : resource === 'dynamic-fields'
+                                                                ? canMutateDynamicFields(role)
+                                                                : resource === 'dynamic-objects'
+                                                                  ? canMutateDynamicObjects(role)
+                                                                  : true;
   const urlType = searchParams?.get('type') || typeFromFilter;
   const legacy = LEGACY_ROUTES[resource];
   const canExportExcel = !['persons', 'hr-documents'].includes(resource);

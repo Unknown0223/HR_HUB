@@ -12,7 +12,11 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import {
+  canDeleteDictionaryItems,
+  canMutateSettingsCatalog,
+} from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import {
   BASE_NAME,
@@ -120,6 +124,9 @@ function CurrenciesInner({ historyMode }: { historyMode?: boolean }) {
   const prefs = useTablePrefs(currenciesListPrefs);
   const q = filters.q;
   const rateDate = filters.rateDate || todayISO();
+  const role = getSession()?.user?.role;
+  const canWrite = canMutateSettingsCatalog(role);
+  const canDelete = canDeleteDictionaryItems(role);
 
   const [dictId, setDictId] = useState<string | null>(null);
   const [rows, setRows] = useState<DictItem[]>([]);
@@ -669,7 +676,7 @@ function CurrenciesInner({ historyMode }: { historyMode?: boolean }) {
     const title = mode === 'edit' ? 'Валюта (изменение)' : 'Валюта (создание)';
     return (
       <FormModal
-        open={open}
+        open={canWrite && open}
         title={title}
         width="lg"
         onClose={() => {
@@ -1477,10 +1484,12 @@ function CurrenciesInner({ historyMode }: { historyMode?: boolean }) {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <button
             type="button"
             className={styles.toolBtn}

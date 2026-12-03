@@ -31,6 +31,11 @@ import {
   MyAccess,
   settlementsPageAllowed,
 } from './payments-access';
+import {
+  accountPairsPageAllowed,
+  accountPairsReadAllowed,
+  canMutateSettingsCatalog,
+} from '../access/settings-access';
 
 const STAFF = [Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager] as const;
 
@@ -54,26 +59,36 @@ export class AccountPairsController {
     }
   }
 
-  /** Account pairs support settlements UI — same page grant. */
-  private async requirePage(tenantId: string | null, user: AuthUser): Promise<string> {
+  /** Read: account-pairs page, or settlements / payroll-calc lookup. */
+  private async requireRead(tenantId: string | null, user: AuthUser): Promise<string> {
     const tid = this.settlements.requireTenant(tenantId);
     const access = await this.getAccess(tid, user);
-    if (!settlementsPageAllowed(access)) {
-      throw new ForbiddenException('Нет доступа к разделу «Взаиморасчеты»');
+    if (!accountPairsReadAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Парные счета»');
+    }
+    return tid;
+  }
+
+  /** Mutate: own account-pairs page grant (not settlements-only). */
+  private async requireWritePage(tenantId: string | null, user: AuthUser): Promise<string> {
+    const tid = this.settlements.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!accountPairsPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Парные счета»');
     }
     return tid;
   }
 
   private requireWrite(user: AuthUser) {
-    if (!canMutateSettlements(user.role)) {
-      throw new ForbiddenException('Недостаточно прав для изменения взаиморасчетов');
+    if (!canMutateSettingsCatalog(user.role) && !canMutateSettlements(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения парных счетов');
     }
   }
 
   @Roles(...STAFF)
   @Get()
   async list(@CurrentTenant() tenantId: string | null, @CurrentUser() user: AuthUser) {
-    const tid = await this.requirePage(tenantId, user);
+    const tid = await this.requireRead(tenantId, user);
     return this.settlements.listPairs(tid);
   }
 
@@ -84,7 +99,7 @@ export class AccountPairsController {
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateAccountPairDto,
   ) {
-    const tid = await this.requirePage(tenantId, user);
+    const tid = await this.requireWritePage(tenantId, user);
     this.requireWrite(user);
     return this.settlements.createPair(tid, dto);
   }
@@ -96,7 +111,7 @@ export class AccountPairsController {
     @CurrentUser() user: AuthUser,
     @Body() dto: BulkPairIdsDto,
   ) {
-    const tid = await this.requirePage(tenantId, user);
+    const tid = await this.requireWritePage(tenantId, user);
     this.requireWrite(user);
     return this.settlements.bulkPairStatus(tid, dto.ids ?? [], dto.isActive !== false);
   }
@@ -108,7 +123,7 @@ export class AccountPairsController {
     @CurrentUser() user: AuthUser,
     @Body() dto: BulkPairIdsDto,
   ) {
-    const tid = await this.requirePage(tenantId, user);
+    const tid = await this.requireWritePage(tenantId, user);
     this.requireWrite(user);
     return this.settlements.bulkPairDelete(tid, dto.ids ?? []);
   }
@@ -120,7 +135,7 @@ export class AccountPairsController {
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    const tid = await this.requirePage(tenantId, user);
+    const tid = await this.requireRead(tenantId, user);
     return this.settlements.getPair(tid, id);
   }
 
@@ -132,7 +147,7 @@ export class AccountPairsController {
     @Param('id') id: string,
     @Body() dto: UpdateAccountPairDto,
   ) {
-    const tid = await this.requirePage(tenantId, user);
+    const tid = await this.requireWritePage(tenantId, user);
     this.requireWrite(user);
     return this.settlements.updatePair(tid, id, dto);
   }
@@ -144,7 +159,7 @@ export class AccountPairsController {
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    const tid = await this.requirePage(tenantId, user);
+    const tid = await this.requireWritePage(tenantId, user);
     this.requireWrite(user);
     return this.settlements.removePair(tid, id);
   }

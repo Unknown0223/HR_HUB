@@ -12,7 +12,8 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateAccrualTypes } from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import styles from '../absence-types/page.module.css';
@@ -85,6 +86,7 @@ function AccrualTypesPageInner() {
   const searchParams = useSearchParams();
   const prefs = useTablePrefs(accrualTypeListPrefs);
   const q = searchParams?.get('q') || '';
+  const canWrite = canMutateAccrualTypes(getSession()?.user?.role);
 
   const [rows, setRows] = useState<AccrualTypeRow[]>([]);
   const [error, setError] = useState('');
@@ -108,7 +110,7 @@ function AccrualTypesPageInner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : accrualTypeListPrefs.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
 
   const filtered = useMemo(() => {
     const qq = q.trim().toLowerCase();
@@ -378,10 +380,12 @@ function AccrualTypesPageInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <button
             type="button"
             className={styles.exportBtn}
@@ -410,7 +414,7 @@ function AccrualTypesPageInner() {
 
       {error && mode === 'none' ? <p className={styles.error}>{error}</p> : null}
 
-      {selected.size > 0 ? (
+      {canWrite && selected.size > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{selected.size}</strong>
@@ -440,17 +444,19 @@ function AccrualTypesPageInner() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th className={styles.checkCol}>
-                  <input
-                    type="checkbox"
-                    checked={allChecked}
-                    ref={(el) => {
-                      if (el) el.indeterminate = someChecked;
-                    }}
-                    onChange={(e) => toggleAll(e.target.checked)}
-                    aria-label="Выбрать все"
-                  />
-                </th>
+                {canWrite ? (
+                  <th className={styles.checkCol}>
+                    <input
+                      type="checkbox"
+                      checked={allChecked}
+                      ref={(el) => {
+                        if (el) el.indeterminate = someChecked;
+                      }}
+                      onChange={(e) => toggleAll(e.target.checked)}
+                      aria-label="Выбрать все"
+                    />
+                  </th>
+                ) : null}
                 {visibleCols.map((key) => (
                   <th key={key}>{prefs.labelOf(key)}</th>
                 ))}
@@ -481,15 +487,17 @@ function AccrualTypesPageInner() {
                       onClick={() => setFocusId(open ? null : row.id)}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td className={styles.checkCol}>
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleOne(row.id, !isChecked)}
-                          onClick={(e) => e.stopPropagation()}
-                          aria-label={`Выбрать ${row.name}`}
-                        />
-                      </td>
+                      {canWrite ? (
+                        <td className={styles.checkCol}>
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleOne(row.id, !isChecked)}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Выбрать ${row.name}`}
+                          />
+                        </td>
+                      ) : null}
                       {visibleCols.map((key) => {
                         if (key === 'name') {
                           return (
@@ -509,23 +517,29 @@ function AccrualTypesPageInner() {
                               <i className="fas fa-eye" aria-hidden />
                               Просмотреть
                             </Link>
-                            <button type="button" onClick={() => openEdit(row)}>
-                              <i className="fas fa-pen" aria-hidden />
-                              Изменить
-                            </button>
-                            <Link href={`/catalog/accrual-types/${row.id}/edit`}>
-                              <i className="fas fa-sliders-h" aria-hidden />
-                              Полная форма
-                            </Link>
-                            <button
-                              type="button"
-                              className={styles.danger}
-                              disabled={busy}
-                              onClick={() => void runDelete(row)}
-                            >
-                              <i className="fas fa-trash" aria-hidden />
-                              Удалить
-                            </button>
+                            {canWrite ? (
+                              <button type="button" onClick={() => openEdit(row)}>
+                                <i className="fas fa-pen" aria-hidden />
+                                Изменить
+                              </button>
+                            ) : null}
+                            {canWrite ? (
+                              <Link href={`/catalog/accrual-types/${row.id}/edit`}>
+                                <i className="fas fa-sliders-h" aria-hidden />
+                                Полная форма
+                              </Link>
+                            ) : null}
+                            {canWrite ? (
+                              <button
+                                type="button"
+                                className={styles.danger}
+                                disabled={busy}
+                                onClick={() => void runDelete(row)}
+                              >
+                                <i className="fas fa-trash" aria-hidden />
+                                Удалить
+                              </button>
+                            ) : null}
                           </div>
                         </td>
                       </tr>
@@ -545,7 +559,7 @@ function AccrualTypesPageInner() {
       </div>
 
       <FormModal
-        open={mode !== 'none'}
+        open={canWrite && mode !== 'none'}
         title={
           mode === 'edit' ? 'Начисление (изменение)' : 'Начисление (создание)'
         }

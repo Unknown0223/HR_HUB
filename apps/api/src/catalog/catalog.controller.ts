@@ -154,6 +154,20 @@ import {
   isDictionariesStaffRole,
   timeTypesPageAllowed,
 } from '../access/dictionaries-access';
+import {
+  accountPairsPageAllowed,
+  accountPairsReadAllowed,
+  accrualTypesPageAllowed,
+  canMutateSettingsCatalog,
+  deductionTypesPageAllowed,
+  dynamicFieldsPageAllowed,
+  dynamicObjectsApiAllowed,
+  factTypesPageAllowed,
+  factsPageAllowed,
+  isSettingsStaffRole,
+  positionTemplatesPageAllowed,
+  reportTemplatesPageAllowed,
+} from '../access/settings-access';
 
 const PAGE_HARDENED = new Set([
   'gph-contracts',
@@ -188,6 +202,15 @@ const PAGE_HARDENED = new Set([
   'travel-expenses',
   'dismissal-reasons',
   'time-types',
+  'accrual-types',
+  'deduction-types',
+  'account-pairs',
+  'report-templates',
+  'position-templates',
+  'facts',
+  'fact-types',
+  'dynamic-fields',
+  'dynamic-objects',
 ]);
 
 @ApiTags('catalog')
@@ -265,6 +288,21 @@ export class CatalogController {
     }
     if (resource === 'time-types') {
       return 'Нет доступа к разделу «Виды рабочего времени»';
+    }
+    if (resource === 'accrual-types') return 'Нет доступа к разделу «Виды начислений»';
+    if (resource === 'deduction-types') return 'Нет доступа к разделу «Виды удержаний»';
+    if (resource === 'account-pairs') return 'Нет доступа к разделу «Парные счета»';
+    if (resource === 'report-templates') return 'Нет доступа к разделу «Шаблоны отчетов»';
+    if (resource === 'position-templates') {
+      return 'Нет доступа к разделу «Шаблоны должностей»';
+    }
+    if (resource === 'facts') return 'Нет доступа к разделу «Факты»';
+    if (resource === 'fact-types') return 'Нет доступа к разделу «Типы фактов»';
+    if (resource === 'dynamic-fields') {
+      return 'Нет доступа к разделу «Динамические поля»';
+    }
+    if (resource === 'dynamic-objects') {
+      return 'Нет доступа к разделу «Объекты» / «Факты (метаданные)»';
     }
     return 'Нет доступа к разделу';
   }
@@ -360,6 +398,19 @@ export class CatalogController {
     if (resource === 'time-types') {
       return 'Недостаточно прав для изменения видов рабочего времени';
     }
+    if (
+      resource === 'accrual-types' ||
+      resource === 'deduction-types' ||
+      resource === 'account-pairs' ||
+      resource === 'report-templates' ||
+      resource === 'position-templates' ||
+      resource === 'facts' ||
+      resource === 'fact-types' ||
+      resource === 'dynamic-fields' ||
+      resource === 'dynamic-objects'
+    ) {
+      return 'Недостаточно прав для изменения настроек каталога';
+    }
     return 'Недостаточно прав для изменения';
   }
 
@@ -407,6 +458,19 @@ export class CatalogController {
     if (resource === 'dismissal-reasons' || resource === 'time-types') {
       return isDictionariesStaffRole(role);
     }
+    if (
+      resource === 'accrual-types' ||
+      resource === 'deduction-types' ||
+      resource === 'account-pairs' ||
+      resource === 'report-templates' ||
+      resource === 'position-templates' ||
+      resource === 'facts' ||
+      resource === 'fact-types' ||
+      resource === 'dynamic-fields' ||
+      resource === 'dynamic-objects'
+    ) {
+      return isSettingsStaffRole(role);
+    }
     return true;
   }
 
@@ -445,6 +509,15 @@ export class CatalogController {
     if (resource === 'travel-expenses') return travelExpensesPageAllowed(access);
     if (resource === 'dismissal-reasons') return dismissalReasonsPageAllowed(access);
     if (resource === 'time-types') return timeTypesPageAllowed(access);
+    if (resource === 'accrual-types') return accrualTypesPageAllowed(access);
+    if (resource === 'deduction-types') return deductionTypesPageAllowed(access);
+    if (resource === 'account-pairs') return accountPairsPageAllowed(access);
+    if (resource === 'report-templates') return reportTemplatesPageAllowed(access);
+    if (resource === 'position-templates') return positionTemplatesPageAllowed(access);
+    if (resource === 'facts') return factsPageAllowed(access);
+    if (resource === 'fact-types') return factTypesPageAllowed(access);
+    if (resource === 'dynamic-fields') return dynamicFieldsPageAllowed(access);
+    if (resource === 'dynamic-objects') return dynamicObjectsApiAllowed(access);
     return true;
   }
 
@@ -483,6 +556,19 @@ export class CatalogController {
     if (resource === 'travel-expenses') return canMutateTravelExpenses(role);
     if (resource === 'dismissal-reasons') return canMutateDismissalReasons(role);
     if (resource === 'time-types') return canMutateTimeTypes(role);
+    if (
+      resource === 'accrual-types' ||
+      resource === 'deduction-types' ||
+      resource === 'account-pairs' ||
+      resource === 'report-templates' ||
+      resource === 'position-templates' ||
+      resource === 'facts' ||
+      resource === 'fact-types' ||
+      resource === 'dynamic-fields' ||
+      resource === 'dynamic-objects'
+    ) {
+      return canMutateSettingsCatalog(role);
+    }
     return true;
   }
 
@@ -490,6 +576,7 @@ export class CatalogController {
     tenantId: string,
     user: AuthUser,
     resource: string,
+    opts?: { write?: boolean },
   ): Promise<void> {
     if (!PAGE_HARDENED.has(resource)) return;
     if (!this.staffRoleOk(resource, user.role)) {
@@ -501,7 +588,11 @@ export class CatalogController {
     } catch {
       throw new ServiceUnavailableException('Не удалось проверить права доступа. Повторите позже.');
     }
-    if (!this.pageAllowedFor(resource, access)) {
+    const allowed =
+      resource === 'account-pairs' && !opts?.write
+        ? accountPairsReadAllowed(access)
+        : this.pageAllowedFor(resource, access);
+    if (!allowed) {
       throw new ForbiddenException(this.pageDeny(resource));
     }
   }
@@ -530,7 +621,7 @@ export class CatalogController {
     resource: string,
   ): Promise<string> {
     const tenantId = this.catalog.requireTenant(t);
-    await this.requireHardenedPage(tenantId, user, resource);
+    await this.requireHardenedPage(tenantId, user, resource, { write: true });
     this.requireHardenedMutate(user, resource);
     return tenantId;
   }

@@ -6,6 +6,7 @@ import { apiFetch, getSession } from '@/lib/api';
 import {
   canDeleteDictionaryItems,
   canMutateDictionaries,
+  canMutateSettingsAdmin,
 } from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { useUrlParam } from '@/lib/use-url-state';
@@ -161,6 +162,7 @@ export default function SettingsPage() {
   const role = getSession()?.user?.role;
   const canWriteDictionaries = canMutateDictionaries(role);
   const canDeleteDictionaries = canDeleteDictionaryItems(role);
+  const canWriteOrg = canMutateSettingsAdmin(role);
   const [tab, setTab] = useUrlParam('tab', 'main', TABS);
   const [dictCode, setDictCode] = useUrlParam('dict', '');
   const [sysCode, setSysCode] = useUrlParam('sys', '');
@@ -1199,9 +1201,11 @@ export default function SettingsPage() {
               <input name="locale" defaultValue={org.settings.locale} />
             </label>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <button className={styles.btn} type="submit" disabled={orgBusy}>
-                {orgBusy ? 'Сохранение…' : 'Сохранить'}
-              </button>
+              {canWriteOrg ? (
+                <button className={styles.btn} type="submit" disabled={orgBusy}>
+                  {orgBusy ? 'Сохранение…' : 'Сохранить'}
+                </button>
+              ) : null}
               {orgInfo ? (
                 <span style={{ color: '#1768f5', fontSize: '0.875rem' }}>{orgInfo}</span>
               ) : null}

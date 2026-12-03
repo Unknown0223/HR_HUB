@@ -9,6 +9,7 @@ import {
   Query,
   Req,
   Res,
+  ServiceUnavailableException,
   UnauthorizedException,
   UploadedFile,
   UploadedFiles,
@@ -23,9 +24,15 @@ import { memoryStorage } from 'multer';
 import { Public, Roles } from '../auth/decorators';
 import { CurrentTenant } from '../tenant/current-tenant.decorator';
 import { SkipTenant } from '../tenant/decorators';
+import { AuthUser, CurrentUser } from '../auth/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import { AUTH_COOKIE_NAME, readCookie } from '../auth/auth-cookie';
 import { StorageService } from './storage.service';
+import { SettingsService } from '../settings/settings.service';
+import {
+  canMutatePhotos,
+  photosPageAllowed,
+} from '../access/settings-access';
 import {
   employeeLabel,
   isPhotoTemplate,
@@ -41,11 +48,31 @@ export class StorageController {
     private readonly storage: StorageService,
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
+    private readonly settings: SettingsService,
   ) {}
 
   private requireTenant(tenantId: string | null): string {
     if (!tenantId) throw new BadRequestException('Tenant required');
     return tenantId;
+  }
+
+  private async requirePhotosPage(tenantId: string | null, user: AuthUser): Promise<string> {
+    const tid = this.requireTenant(tenantId);
+    let access;
+    try {
+      access = await this.settings.getMyAccess(tid, user);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Не удалось проверить права доступа. Повторите позже.',
+      );
+    }
+    if (!photosPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Загрузка фотографий сотрудников»');
+    }
+    if (!canMutatePhotos(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для загрузки фотографий');
+    }
+    return tid;
   }
 
   /**
@@ -267,10 +294,11 @@ export class StorageController {
   )
   async importPhotos(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @UploadedFiles() files: Express.Multer.File[],
     @Body() body: { template?: string } = {},
   ) {
-    const tid = this.requireTenant(tenantId);
+    const tid = await this.requirePhotosPage(tenantId, user);
     if (!isPhotoTemplate(body.template)) {
       throw new BadRequestException('Шаблон обязателен');
     }

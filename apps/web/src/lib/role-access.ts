@@ -451,6 +451,63 @@ export function canMutateTimeTypes(role?: string | null) {
   return canMutateDictionaries(role);
 }
 
+/** Настройки — catalog builders / HR mutates; system patches often admin-only. */
+export function canMutateSettingsCatalog(role?: string | null) {
+  return role === 'platform_admin' || role === 'tenant_admin' || role === 'hr';
+}
+
+export function canMutateSettingsAdmin(role?: string | null) {
+  return role === 'platform_admin' || role === 'tenant_admin';
+}
+
+export function canMutateQuickstart(role?: string | null) {
+  return canMutateSettingsCatalog(role);
+}
+
+export function canMutatePersonDocs(role?: string | null) {
+  return canMutateSettingsCatalog(role);
+}
+
+export function canMutatePhotos(role?: string | null) {
+  return canMutateSettingsCatalog(role);
+}
+
+export function canMutateAccrualTypes(role?: string | null) {
+  return canMutateSettingsCatalog(role);
+}
+
+export function canMutateDeductionTypes(role?: string | null) {
+  return canMutateSettingsCatalog(role);
+}
+
+export function canMutateAccountPairs(role?: string | null) {
+  return canMutateSettingsCatalog(role);
+}
+
+export function canMutateReportTemplates(role?: string | null) {
+  return canMutateSettingsCatalog(role);
+}
+
+export function canMutatePositionTemplates(role?: string | null) {
+  return canMutateSettingsCatalog(role);
+}
+
+export function canMutateFacts(role?: string | null) {
+  return canMutateSettingsCatalog(role);
+}
+
+export function canMutateFactTypes(role?: string | null) {
+  return canMutateSettingsCatalog(role);
+}
+
+export function canMutateDynamicFields(role?: string | null) {
+  return canMutateSettingsCatalog(role);
+}
+
+export function canMutateDynamicObjects(role?: string | null) {
+  return canMutateSettingsCatalog(role);
+}
+
 /** Bitrix webhook test/sync — portal credential, admins only. */
 export function canOperateTenureBitrix(role?: string | null) {
   return role === 'platform_admin' || role === 'tenant_admin';

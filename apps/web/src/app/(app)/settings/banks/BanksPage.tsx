@@ -7,7 +7,11 @@ import { FilterPanel, useFilterFromUrl } from '@/components/FilterPanel';
 import { FormModal } from '@/components/FormModal';
 import modal from '@/components/form-modal.module.css';
 import { PageSubnav } from '@/components/PageSubnav';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import {
+  canDeleteDictionaryItems,
+  canMutateSettingsCatalog,
+} from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { asBankMeta, padMfo, type BankItem, type BankMeta } from '@/lib/banks';
 import styles from '../../catalog/absence-types/page.module.css';
@@ -29,6 +33,10 @@ function BanksInner() {
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const q = filters.q;
   const menuRef = useRef<HTMLDivElement>(null);
+  const role = getSession()?.user?.role;
+  const canWrite = canMutateSettingsCatalog(role);
+  const canDelete = canDeleteDictionaryItems(role);
+  const colSpan = (canWrite || canDelete ? 1 : 0) + 4;
 
   const [dictId, setDictId] = useState<string | null>(null);
   const [rows, setRows] = useState<BankItem[]>([]);
@@ -261,28 +269,30 @@ function BanksInner() {
       {error ? <p className={styles.error}>{error}</p> : null}
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <div className={extra.statusWrap} ref={menuRef}>
-            <button
-              type="button"
-              className={styles.createBtn}
-              onClick={() => setCreateOpen((v) => !v)}
-              aria-expanded={createOpen}
-            >
-              <i className="fas fa-plus" aria-hidden />
-              Создать
-              <i className="fas fa-caret-down" aria-hidden />
-            </button>
-            {createOpen ? (
-              <div className={extra.statusMenu}>
-                <button type="button" onClick={openCreate}>
-                  Банк
-                </button>
-                <button type="button" onClick={() => router.push(`${PATH}/import`)}>
-                  Импорт
-                </button>
-              </div>
-            ) : null}
-          </div>
+          {canWrite ? (
+            <div className={extra.statusWrap} ref={menuRef}>
+              <button
+                type="button"
+                className={styles.createBtn}
+                onClick={() => setCreateOpen((v) => !v)}
+                aria-expanded={createOpen}
+              >
+                <i className="fas fa-plus" aria-hidden />
+                Создать
+                <i className="fas fa-caret-down" aria-hidden />
+              </button>
+              {createOpen ? (
+                <div className={extra.statusMenu}>
+                  <button type="button" onClick={openCreate}>
+                    Банк
+                  </button>
+                  <button type="button" onClick={() => router.push(`${PATH}/import`)}>
+                    Импорт
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           <FilterPanel
             inline
             urlSync
@@ -295,7 +305,7 @@ function BanksInner() {
               { type: 'isActive', key: 'isActive', label: 'Статус' },
             ]}
           />
-          {selected.size > 0 ? (
+          {canWrite && selected.size > 0 ? (
             <>
               <div className={extra.statusWrap}>
                 <button
@@ -318,16 +328,29 @@ function BanksInner() {
                   </div>
                 ) : null}
               </div>
-              <button
-                type="button"
-                className={local.btnDanger}
-                disabled={busy}
-                onClick={() => void deleteIds(Array.from(selected))}
-              >
-                <i className="fas fa-trash-alt" aria-hidden />
-                Удалить {selected.size}
-              </button>
+              {canDelete ? (
+                <button
+                  type="button"
+                  className={local.btnDanger}
+                  disabled={busy}
+                  onClick={() => void deleteIds(Array.from(selected))}
+                >
+                  <i className="fas fa-trash-alt" aria-hidden />
+                  Удалить {selected.size}
+                </button>
+              ) : null}
             </>
+          ) : null}
+          {!canWrite && canDelete && selected.size > 0 ? (
+            <button
+              type="button"
+              className={local.btnDanger}
+              disabled={busy}
+              onClick={() => void deleteIds(Array.from(selected))}
+            >
+              <i className="fas fa-trash-alt" aria-hidden />
+              Удалить {selected.size}
+            </button>
           ) : null}
         </div>
         <div className={styles.rightTools}>
@@ -402,6 +425,7 @@ function BanksInner() {
         <table className={styles.table}>
           <thead>
             <tr>
+              {canWrite || canDelete ? (
               <th style={{ width: 36 }}>
                 <input
                   type="checkbox"
@@ -412,6 +436,7 @@ function BanksInner() {
                   aria-label="Выбрать все"
                 />
               </th>
+              ) : null}
               <th>МФО</th>
               <th>Название</th>
               <th>Адрес</th>
@@ -421,13 +446,13 @@ function BanksInner() {
           <tbody>
             {loading && filtered.length === 0 ? (
               <tr>
-                <td colSpan={5} className={styles.empty}>
+                <td colSpan={colSpan} className={styles.empty}>
                   Загрузка…
                 </td>
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={5} className={styles.empty}>
+                <td colSpan={colSpan} className={styles.empty}>
                   Нет данных
                 </td>
               </tr>
@@ -442,20 +467,22 @@ function BanksInner() {
                     onClick={() => setFocusId(open ? null : row.id)}
                     style={{ cursor: 'pointer' }}
                   >
-                    <td onClick={(e) => e.stopPropagation()}>
-                      <input
-                        type="checkbox"
-                        checked={selected.has(row.id)}
-                        onChange={(e) => {
-                          setSelected((prev) => {
-                            const next = new Set(prev);
-                            if (e.target.checked) next.add(row.id);
-                            else next.delete(row.id);
-                            return next;
-                          });
-                        }}
-                      />
-                    </td>
+                    {canWrite || canDelete ? (
+                      <td onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={selected.has(row.id)}
+                          onChange={(e) => {
+                            setSelected((prev) => {
+                              const next = new Set(prev);
+                              if (e.target.checked) next.add(row.id);
+                              else next.delete(row.id);
+                              return next;
+                            });
+                          }}
+                        />
+                      </td>
+                    ) : null}
                     <td className={styles.nameCell}>
                       <span className={styles.nameText}>{row.code}</span>
                       {open ? (
@@ -463,20 +490,26 @@ function BanksInner() {
                           className={`${styles.inlineActions} ${styles.rowActions}`}
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <button type="button" onClick={() => openEdit(row)}>
-                            Изменить
-                          </button>
-                          <button type="button" disabled={busy} onClick={() => void setActiveIds([row.id], row.isActive === false)}>
-                            {row.isActive === false ? 'Активный' : 'Неактивный'}
-                          </button>
-                          <button
-                            type="button"
-                            className={styles.danger}
-                            disabled={busy}
-                            onClick={() => void deleteIds([row.id], `Удалить «${row.name}»?`)}
-                          >
-                            Удалить
-                          </button>
+                          {canWrite ? (
+                            <button type="button" onClick={() => openEdit(row)}>
+                              Изменить
+                            </button>
+                          ) : null}
+                          {canWrite ? (
+                            <button type="button" disabled={busy} onClick={() => void setActiveIds([row.id], row.isActive === false)}>
+                              {row.isActive === false ? 'Активный' : 'Неактивный'}
+                            </button>
+                          ) : null}
+                          {canDelete ? (
+                            <button
+                              type="button"
+                              className={styles.danger}
+                              disabled={busy}
+                              onClick={() => void deleteIds([row.id], `Удалить «${row.name}»?`)}
+                            >
+                              Удалить
+                            </button>
+                          ) : null}
                         </div>
                       ) : null}
                     </td>
@@ -496,7 +529,7 @@ function BanksInner() {
       </div>
 
       <FormModal
-        open={mode === 'create' || mode === 'edit'}
+        open={canWrite && (mode === 'create' || mode === 'edit')}
         title={mode === 'edit' ? 'Банк (изменение)' : 'Банк (создание)'}
         width="md"
         onClose={() => {

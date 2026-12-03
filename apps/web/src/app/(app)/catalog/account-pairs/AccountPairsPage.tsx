@@ -12,7 +12,8 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateAccountPairs } from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { type AccountPair } from '@/lib/settlements';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
@@ -59,6 +60,7 @@ function AccountPairsInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const prefs = useTablePrefs(accountPairsListPrefs);
+  const canWrite = canMutateAccountPairs(getSession()?.user?.role);
   const [rows, setRows] = useState<AccountPair[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -287,10 +289,13 @@ function AccountPairsInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={() => void openCreate()}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={() => void openCreate()}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
+          {canWrite ? (
           <ListBulkBar
             count={selected.size}
             busy={busy}
@@ -325,6 +330,7 @@ function AccountPairsInner() {
               },
             ]}
           />
+          ) : null}
           <button
             type="button"
             className={styles.toolBtn}
@@ -439,17 +445,21 @@ function AccountPairsInner() {
                     <tr className={styles.actionsRow}>
                       <td colSpan={colCount}>
                         <div className={`${styles.actionsSlide} ${styles.rowActions}`}>
-                          <button type="button" onClick={() => openEdit(row)}>
-                            <i className="fas fa-pen" aria-hidden />
-                            Изменить
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void setStatus([row.id], !row.isActive)}
-                          >
-                            {row.isActive ? 'Неактивный' : 'Активный'}
-                          </button>
+                          {canWrite ? (
+                            <button type="button" onClick={() => openEdit(row)}>
+                              <i className="fas fa-pen" aria-hidden />
+                              Изменить
+                            </button>
+                          ) : null}
+                          {canWrite ? (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void setStatus([row.id], !row.isActive)}
+                            >
+                              {row.isActive ? 'Неактивный' : 'Активный'}
+                            </button>
+                          ) : null}
                         </div>
                       </td>
                     </tr>
@@ -462,7 +472,7 @@ function AccountPairsInner() {
       </div>
 
       <FormModal
-        open={mode !== 'none'}
+        open={canWrite && mode !== 'none'}
         title={
           mode === 'edit'
             ? 'Парные счета (изменение)'

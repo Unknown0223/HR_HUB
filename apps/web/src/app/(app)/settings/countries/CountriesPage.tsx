@@ -8,7 +8,11 @@ import { FormModal } from '@/components/FormModal';
 import modal from '@/components/form-modal.module.css';
 import { PageSubnav } from '@/components/PageSubnav';
 import { SearchLookup } from '@/app/(app)/catalog/avg-salaries/SearchLookup';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import {
+  canDeleteDictionaryItems,
+  canMutateSettingsCatalog,
+} from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { fmtDateTime } from '@/lib/currencies';
 import {
@@ -55,6 +59,10 @@ function CountriesInner({ historyMode }: { historyMode?: boolean }) {
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const q = filters.q;
   const countryParam = searchParams.get('country') || '';
+  const role = getSession()?.user?.role;
+  const canWrite = canMutateSettingsCatalog(role);
+  const canDelete = canDeleteDictionaryItems(role);
+  const colSpan = (canWrite || canDelete ? 1 : 0) + 3;
 
   const [countryDictId, setCountryDictId] = useState<string | null>(null);
   const [regionDictId, setRegionDictId] = useState<string | null>(null);
@@ -602,10 +610,12 @@ function CountriesInner({ historyMode }: { historyMode?: boolean }) {
       {error ? <p className={styles.error}>{error}</p> : null}
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={() => openCreate(listKind)}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={() => openCreate(listKind)}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           {!oblastsView ? (
             <button
               type="button"
@@ -626,7 +636,7 @@ function CountriesInner({ historyMode }: { historyMode?: boolean }) {
               { type: 'isActive', key: 'isActive', label: 'Статус' },
             ]}
           />
-          {selected.size > 0 ? (
+          {canDelete && selected.size > 0 ? (
             <button
               type="button"
               className={local.btnDanger}
@@ -686,16 +696,18 @@ function CountriesInner({ historyMode }: { historyMode?: boolean }) {
         <table className={styles.table}>
           <thead>
             <tr>
-              <th style={{ width: 36 }}>
-                <input
-                  type="checkbox"
-                  checked={filtered.length > 0 && filtered.every((r) => selected.has(r.id))}
-                  onChange={(e) =>
-                    setSelected(e.target.checked ? new Set(filtered.map((r) => r.id)) : new Set())
-                  }
-                  aria-label="Выбрать все"
-                />
-              </th>
+              {canWrite || canDelete ? (
+                <th style={{ width: 36 }}>
+                  <input
+                    type="checkbox"
+                    checked={filtered.length > 0 && filtered.every((r) => selected.has(r.id))}
+                    onChange={(e) =>
+                      setSelected(e.target.checked ? new Set(filtered.map((r) => r.id)) : new Set())
+                    }
+                    aria-label="Выбрать все"
+                  />
+                </th>
+              ) : null}
               <th>Название</th>
               {oblastsView ? <th>Код</th> : <th>Области</th>}
               <th>Статус</th>
@@ -704,13 +716,13 @@ function CountriesInner({ historyMode }: { historyMode?: boolean }) {
           <tbody>
             {loading && filtered.length === 0 ? (
               <tr>
-                <td colSpan={4} className={styles.empty}>
+                <td colSpan={colSpan} className={styles.empty}>
                   Загрузка…
                 </td>
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={4} className={styles.empty}>
+                <td colSpan={colSpan} className={styles.empty}>
                   Нет данных
                 </td>
               </tr>
@@ -724,20 +736,22 @@ function CountriesInner({ historyMode }: { historyMode?: boolean }) {
                     onClick={() => setFocusId(open ? null : row.id)}
                     style={{ cursor: 'pointer' }}
                   >
-                    <td onClick={(e) => e.stopPropagation()}>
-                      <input
-                        type="checkbox"
-                        checked={selected.has(row.id)}
-                        onChange={(e) => {
-                          setSelected((prev) => {
-                            const next = new Set(prev);
-                            if (e.target.checked) next.add(row.id);
-                            else next.delete(row.id);
-                            return next;
-                          });
-                        }}
-                      />
-                    </td>
+                    {canWrite || canDelete ? (
+                      <td onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={selected.has(row.id)}
+                          onChange={(e) => {
+                            setSelected((prev) => {
+                              const next = new Set(prev);
+                              if (e.target.checked) next.add(row.id);
+                              else next.delete(row.id);
+                              return next;
+                            });
+                          }}
+                        />
+                      </td>
+                    ) : null}
                     <td className={styles.nameCell}>
                       <span className={styles.nameText}>{row.name}</span>
                       {open ? (
@@ -745,17 +759,21 @@ function CountriesInner({ historyMode }: { historyMode?: boolean }) {
                           className={`${styles.inlineActions} ${styles.rowActions}`}
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <button type="button" onClick={() => openEdit(row, listKind)}>
-                            Изменить
-                          </button>
-                          <button
-                            type="button"
-                            className={styles.danger}
-                            disabled={busy}
-                            onClick={() => void deleteIds([row.id], `Удалить «${row.name}»?`, listKind)}
-                          >
-                            Удалить
-                          </button>
+                          {canWrite ? (
+                            <button type="button" onClick={() => openEdit(row, listKind)}>
+                              Изменить
+                            </button>
+                          ) : null}
+                          {canDelete ? (
+                            <button
+                              type="button"
+                              className={styles.danger}
+                              disabled={busy}
+                              onClick={() => void deleteIds([row.id], `Удалить «${row.name}»?`, listKind)}
+                            >
+                              Удалить
+                            </button>
+                          ) : null}
                           {!oblastsView ? (
                             <button type="button" onClick={() => patchUrl({ country: row.id })}>
                               Области
@@ -779,7 +797,7 @@ function CountriesInner({ historyMode }: { historyMode?: boolean }) {
       </div>
 
       <FormModal
-        open={mode !== 'list'}
+        open={canWrite && mode !== 'list'}
         title={
           kind === 'region'
             ? mode === 'edit'

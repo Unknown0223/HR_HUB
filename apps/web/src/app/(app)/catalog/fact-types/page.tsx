@@ -12,7 +12,8 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateFactTypes } from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import { FactTypeFormModal } from './FactTypeFormModal';
@@ -81,6 +82,7 @@ function FactTypesPageInner() {
   const prefs = useTablePrefs(factTypeListPrefs);
   const q = filters.q;
   const statusFilter = filters.status;
+  const canWrite = canMutateFactTypes(getSession()?.user?.role);
 
   const [rows, setRows] = useState<FactTypeRow[]>([]);
   const [error, setError] = useState('');
@@ -359,10 +361,12 @@ function FactTypesPageInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <FilterPanel
             inline
             open={filtersOpen}
@@ -411,7 +415,7 @@ function FactTypesPageInner() {
 
       {error ? <p className={styles.error}>{error}</p> : null}
 
-      {checkedIds.length > 0 ? (
+      {canWrite && checkedIds.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{checkedIds.length}</strong>
@@ -570,7 +574,7 @@ function FactTypesPageInner() {
       </div>
 
       <FactTypeFormModal
-        open={modalOpen}
+        open={canWrite && modalOpen}
         editId={editId}
         parents={rows}
         onClose={closeModal}

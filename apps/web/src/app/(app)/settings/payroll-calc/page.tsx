@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateSettingsAdmin } from '@/lib/role-access';
 import { PageSubnav } from '@/components/PageSubnav';
 import styles from './page.module.css';
 
@@ -83,12 +84,14 @@ function AccountField({
   onChange,
   options,
   required,
+  readOnly,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   options: AccountOpt[];
   required?: boolean;
+  readOnly?: boolean;
 }) {
   const listId = `acc-${label.replace(/\s+/g, '-')}`;
   return (
@@ -101,6 +104,7 @@ function AccountField({
         list={listId}
         value={value}
         placeholder="Поиск..."
+        readOnly={readOnly}
         onChange={(e) => onChange(e.target.value)}
         autoComplete="off"
       />
@@ -124,12 +128,14 @@ function TaxColumn({
   block,
   onChange,
   options,
+  readOnly,
 }: {
   title: string;
   subtitle: string;
   block: TaxBlock;
   onChange: (next: TaxBlock) => void;
   options: AccountOpt[];
+  readOnly?: boolean;
 }) {
   return (
     <div className={styles.col}>
@@ -139,6 +145,7 @@ function TaxColumn({
         <input
           type="checkbox"
           checked={block.taxable}
+          disabled={readOnly}
           onChange={(e) => onChange({ ...block, taxable: e.target.checked })}
         />
         Облагается
@@ -151,6 +158,7 @@ function TaxColumn({
             </label>
             <input
               value={block.rateNo}
+              readOnly={readOnly}
               onChange={(e) => onChange({ ...block, rateNo: e.target.value })}
             />
           </div>
@@ -160,6 +168,7 @@ function TaxColumn({
             onChange={(account) => onChange({ ...block, account })}
             options={options}
             required
+            readOnly={readOnly}
           />
         </>
       ) : null}
@@ -168,6 +177,7 @@ function TaxColumn({
 }
 
 export default function PayrollCalcSettingsPage() {
+  const canWrite = canMutateSettingsAdmin(getSession()?.user?.role);
   const [s, setS] = useState<PayrollCalc | null>(null);
   const [accounts, setAccounts] = useState<AccountOpt[]>([]);
   const [busy, setBusy] = useState(false);
@@ -269,14 +279,16 @@ export default function PayrollCalcSettingsPage() {
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          className={styles.btnSave}
-          disabled={busy}
-          onClick={() => void save()}
-        >
-          {busy ? '…' : 'Сохранить'}
-        </button>
+        {canWrite ? (
+          <button
+            type="button"
+            className={styles.btnSave}
+            disabled={busy}
+            onClick={() => void save()}
+          >
+            {busy ? '…' : 'Сохранить'}
+          </button>
+        ) : null}
       </div>
 
       {error ? <p className={styles.error}>{error}</p> : null}
@@ -299,12 +311,14 @@ export default function PayrollCalcSettingsPage() {
                   })
                 }
                 options={accounts}
+                readOnly={!canWrite}
               />
             ))}
             <label className={styles.check}>
               <input
                 type="checkbox"
                 checked={p.allowCurrency}
+                disabled={!canWrite}
                 onChange={(e) =>
                   setS({
                     ...s,
@@ -323,6 +337,7 @@ export default function PayrollCalcSettingsPage() {
                     setS({ ...s, personnel: { ...p, currency } })
                   }
                   options={[]}
+                  readOnly={!canWrite}
                 />
               </div>
             ) : null}
@@ -330,6 +345,7 @@ export default function PayrollCalcSettingsPage() {
               <input
                 type="checkbox"
                 checked={p.allowProjects}
+                disabled={!canWrite}
                 onChange={(e) =>
                   setS({
                     ...s,
@@ -347,6 +363,7 @@ export default function PayrollCalcSettingsPage() {
             block={s.ndfl}
             onChange={(ndfl) => setS({ ...s, ndfl })}
             options={accounts}
+            readOnly={!canWrite}
           />
           <TaxColumn
             title="ИНПС"
@@ -354,6 +371,7 @@ export default function PayrollCalcSettingsPage() {
             block={s.inps}
             onChange={(inps) => setS({ ...s, inps })}
             options={accounts}
+            readOnly={!canWrite}
           />
           <TaxColumn
             title="ЕСП"
@@ -361,6 +379,7 @@ export default function PayrollCalcSettingsPage() {
             block={s.esp}
             onChange={(esp) => setS({ ...s, esp })}
             options={accounts}
+            readOnly={!canWrite}
           />
         </div>
       </div>

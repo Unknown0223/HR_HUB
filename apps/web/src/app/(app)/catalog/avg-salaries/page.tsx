@@ -12,7 +12,11 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import {
+  canDeleteDictionaryItems,
+  canMutateSettingsCatalog,
+} from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import {
   displayMoney,
@@ -113,6 +117,9 @@ function AvgSalariesPageInner() {
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const prefs = useTablePrefs(avgSalariesListPrefs);
   const q = filters.q;
+  const role = getSession()?.user?.role;
+  const canWrite = canMutateSettingsCatalog(role);
+  const canDelete = canDeleteDictionaryItems(role);
 
   const [dictId, setDictId] = useState<string | null>(null);
   const [rows, setRows] = useState<DictItem[]>([]);
@@ -421,7 +428,7 @@ function AvgSalariesPageInner() {
         : 'Средняя зарплата (создание)';
     return (
       <FormModal
-        open={open}
+        open={canWrite && open}
         title={title}
         width="md"
         onClose={() => {
@@ -430,6 +437,7 @@ function AvgSalariesPageInner() {
         }}
         footer={
           <>
+            {canWrite ? (
             <button
               type="button"
               className={modal.btnPrimary}
@@ -438,6 +446,7 @@ function AvgSalariesPageInner() {
             >
               {saving ? '…' : 'Сохранить'}
             </button>
+            ) : null}
             <button
               type="button"
               className={modal.btnGhost}
@@ -504,13 +513,15 @@ function AvgSalariesPageInner() {
           group={{ title: 'Средняя зарплата (просмотр)', siblings: [] }}
         />
         <div className={formStyles.actions} style={{ marginBottom: '0.5rem' }}>
-          <button
-            type="button"
-            className={styles.createBtn}
-            onClick={() => openEdit(viewRow)}
-          >
-            Изменить
-          </button>
+          {canWrite ? (
+            <button
+              type="button"
+              className={styles.createBtn}
+              onClick={() => openEdit(viewRow)}
+            >
+              Изменить
+            </button>
+          ) : null}
           <button
             type="button"
             className={formStyles.btnClose}
@@ -747,10 +758,12 @@ function AvgSalariesPageInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <FilterPanel
             inline
             urlSync
@@ -778,7 +791,7 @@ function AvgSalariesPageInner() {
               { type: 'isActive', key: 'isActive', label: 'Статус' },
             ]}
           />
-          {selected.size > 0 ? (
+          {canDelete && selected.size > 0 ? (
             <button
               type="button"
               className={local.btnDanger}

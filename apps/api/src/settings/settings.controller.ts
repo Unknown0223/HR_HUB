@@ -34,6 +34,20 @@ import {
   dictMutateRequiresPageGrant,
 } from '../access/dictionaries-access';
 import {
+  accountSettingsPageAllowed,
+  canMutateQuickstart,
+  canMutatePersonDocs,
+  canMutateSettingsAdmin,
+  hrAccountingPageAllowed,
+  payrollCalcPageAllowed,
+  personDocsPageAllowed,
+  quickstartPageAllowed,
+  settingsDictCodePageAllowed,
+  settingsDictMutateRequiresPageGrant,
+  systemSettingsPageAllowed,
+  systemSettingsReadAllowed,
+} from '../access/settings-access';
+import {
   CreateDictionaryDto,
   CreateDictionaryItemDto,
   CreateIntegrationDto,
@@ -127,10 +141,6 @@ export class SettingsController {
   ): Promise<string> {
     const tid = this.settings.requireTenant(tenantId);
     const dict = await this.settings.getDictionaryMeta(tid, dictionaryId);
-    if (dict.kind === 'admin') {
-      await this.requireRolesOrRoleAccessPage(tid, user);
-      return tid;
-    }
     if (opts?.forDelete) {
       if (!canDeleteDictionaryItems(user.role)) {
         throw new ForbiddenException('Недостаточно прав для удаления элементов справочника');
@@ -138,11 +148,82 @@ export class SettingsController {
     } else if (!canMutateDictionaries(user.role)) {
       throw new ForbiddenException('Недостаточно прав для изменения справочника');
     }
+    if (settingsDictMutateRequiresPageGrant(dict.code)) {
+      const access = await this.getAccess(tid, user);
+      if (!settingsDictCodePageAllowed(access, dict.code)) {
+        throw new ForbiddenException('Нет доступа к разделу справочника');
+      }
+      return tid;
+    }
     if (dictMutateRequiresPageGrant(dict.code)) {
       const access = await this.getAccess(tid, user);
       if (!dictCodePageAllowed(access, dict.code)) {
         throw new ForbiddenException('Нет доступа к разделу справочника');
       }
+      return tid;
+    }
+    if (dict.kind === 'admin') {
+      await this.requireRolesOrRoleAccessPage(tid, user);
+    }
+    return tid;
+  }
+
+  private async requireQuickstartPage(tenantId: string | null, user: AuthUser) {
+    const tid = this.settings.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!quickstartPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Инструкции для быстрого запуска»');
+    }
+    return tid;
+  }
+
+  private async requirePayrollCalcPage(tenantId: string | null, user: AuthUser) {
+    const tid = this.settings.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!payrollCalcPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Расчет зарплаты»');
+    }
+    return tid;
+  }
+
+  private async requireAccountSettingsPage(tenantId: string | null, user: AuthUser) {
+    const tid = this.settings.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!accountSettingsPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Настройки счетов»');
+    }
+    return tid;
+  }
+
+  private async requirePersonDocsPage(tenantId: string | null, user: AuthUser) {
+    const tid = this.settings.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!personDocsPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Импорт персональных документов»');
+    }
+    return tid;
+  }
+
+  private async requireSystemMutate(tenantId: string | null, user: AuthUser) {
+    const tid = this.settings.requireTenant(tenantId);
+    if (!canMutateSettingsAdmin(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения настроек системы');
+    }
+    const access = await this.getAccess(tid, user);
+    if (!systemSettingsPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Настройки системы»');
+    }
+    return tid;
+  }
+
+  private async requireHrAccountingMutate(tenantId: string | null, user: AuthUser) {
+    const tid = this.settings.requireTenant(tenantId);
+    if (!canMutateSettingsAdmin(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения кадрового учета');
+    }
+    const access = await this.getAccess(tid, user);
+    if (!hrAccountingPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Кадровый учет»');
     }
     return tid;
   }
@@ -150,112 +231,140 @@ export class SettingsController {
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Get('org')
   getOrg(@CurrentTenant() tenantId: string | null) {
+    // Shared lookup for many catalog pages — role-only read.
     return this.settings.getOrg(this.settings.requireTenant(tenantId));
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin)
   @Patch('org')
-  updateOrg(
+  async updateOrg(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: UpdateOrgSettingsDto,
   ) {
-    return this.settings.updateOrg(this.settings.requireTenant(tenantId), dto);
+    const tid = await this.requireHrAccountingMutate(tenantId, user);
+    return this.settings.updateOrg(tid, dto);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Get('quickstart')
-  getQuickstart(@CurrentTenant() tenantId: string | null) {
-    return this.settings.getQuickstart(this.settings.requireTenant(tenantId));
+  async getQuickstart(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const tid = await this.requireQuickstartPage(tenantId, user);
+    return this.settings.getQuickstart(tid);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Patch('quickstart')
-  updateQuickstart(
+  async updateQuickstart(
     @CurrentTenant() tenantId: string | null,
     @Body() dto: UpdateQuickstartDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.settings.updateQuickstart(
-      this.settings.requireTenant(tenantId),
-      dto,
-      user,
-    );
+    const tid = await this.requireQuickstartPage(tenantId, user);
+    if (!canMutateQuickstart(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения инструкций');
+    }
+    return this.settings.updateQuickstart(tid, dto, user);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee)
   @Get('system')
-  getSystem(@CurrentTenant() tenantId: string | null) {
-    return this.settings.getSystemSettings(this.settings.requireTenant(tenantId));
+  async getSystem(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const tid = this.settings.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!systemSettingsReadAllowed(access, user.role)) {
+      throw new ForbiddenException('Нет доступа к разделу «Настройки системы»');
+    }
+    return this.settings.getSystemSettings(tid);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin)
   @Patch('system')
-  updateSystem(
+  async updateSystem(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: UpdateSystemSettingsDto | Record<string, unknown>,
   ) {
-    return this.settings.updateSystemSettings(
-      this.settings.requireTenant(tenantId),
-      dto as UpdateSystemSettingsDto,
-    );
+    const tid = await this.requireSystemMutate(tenantId, user);
+    return this.settings.updateSystemSettings(tid, dto as UpdateSystemSettingsDto);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Get('payroll-calc')
-  getPayrollCalc(@CurrentTenant() tenantId: string | null) {
-    return this.settings.getPayrollCalc(this.settings.requireTenant(tenantId));
+  async getPayrollCalc(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const tid = await this.requirePayrollCalcPage(tenantId, user);
+    return this.settings.getPayrollCalc(tid);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin)
   @Patch('payroll-calc')
-  updatePayrollCalc(
+  async updatePayrollCalc(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: UpdatePayrollCalcDto | Record<string, unknown>,
   ) {
-    return this.settings.updatePayrollCalc(
-      this.settings.requireTenant(tenantId),
-      dto as UpdatePayrollCalcDto,
-    );
+    const tid = await this.requirePayrollCalcPage(tenantId, user);
+    if (!canMutateSettingsAdmin(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения расчета зарплаты');
+    }
+    return this.settings.updatePayrollCalc(tid, dto as UpdatePayrollCalcDto);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Get('account-settings')
-  getAccountSettings(@CurrentTenant() tenantId: string | null) {
-    return this.settings.getAccountSettings(
-      this.settings.requireTenant(tenantId),
-    );
+  async getAccountSettings(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const tid = await this.requireAccountSettingsPage(tenantId, user);
+    return this.settings.getAccountSettings(tid);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin)
   @Patch('account-settings')
-  updateAccountSettings(
+  async updateAccountSettings(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: UpdateAccountSettingsDto | Record<string, unknown>,
   ) {
-    return this.settings.updateAccountSettings(
-      this.settings.requireTenant(tenantId),
-      dto as UpdateAccountSettingsDto,
-    );
+    const tid = await this.requireAccountSettingsPage(tenantId, user);
+    if (!canMutateSettingsAdmin(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения настроек счетов');
+    }
+    return this.settings.updateAccountSettings(tid, dto as UpdateAccountSettingsDto);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Get('account-balance-report')
-  getAccountBalanceReportSettings(@CurrentTenant() tenantId: string | null) {
-    return this.settings.getAccountBalanceReportSettings(
-      this.settings.requireTenant(tenantId),
-    );
+  async getAccountBalanceReportSettings(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const tid = await this.requireAccountSettingsPage(tenantId, user);
+    return this.settings.getAccountBalanceReportSettings(tid);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin)
   @Patch('account-balance-report')
-  updateAccountBalanceReportSettings(
+  async updateAccountBalanceReportSettings(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: Record<string, unknown>,
   ) {
-    return this.settings.updateAccountBalanceReportSettings(
-      this.settings.requireTenant(tenantId),
-      dto,
-    );
+    const tid = await this.requireAccountSettingsPage(tenantId, user);
+    if (!canMutateSettingsAdmin(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения настроек счетов');
+    }
+    return this.settings.updateAccountBalanceReportSettings(tid, dto);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
@@ -532,45 +641,50 @@ export class SettingsController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Get('person-docs-import')
-  getPersonDocsImport(@CurrentTenant() tenantId: string | null) {
-    return this.settings.getPersonDocsImport(this.settings.requireTenant(tenantId));
+  async getPersonDocsImport(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const tid = await this.requirePersonDocsPage(tenantId, user);
+    return this.settings.getPersonDocsImport(tid);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Patch('person-docs-import')
-  updatePersonDocsImport(
+  async updatePersonDocsImport(
     @CurrentTenant() tenantId: string | null,
     @Body() dto: UpdatePersonDocsImportDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.settings.updatePersonDocsImport(
-      this.settings.requireTenant(tenantId),
-      dto,
-      user,
-    );
+    const tid = await this.requirePersonDocsPage(tenantId, user);
+    if (!canMutatePersonDocs(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения импорта документов');
+    }
+    return this.settings.updatePersonDocsImport(tid, dto, user);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('import-person-docs')
-  importPersonDocs(
+  async importPersonDocs(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: ImportPersonDocsDto,
   ) {
-    return this.settings.importPersonDocuments(
-      this.settings.requireTenant(tenantId),
-      dto,
-    );
+    const tid = await this.requirePersonDocsPage(tenantId, user);
+    if (!canMutatePersonDocs(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для импорта документов');
+    }
+    return this.settings.importPersonDocuments(tid, dto);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Get('person-documents')
-  listPersonDocuments(
+  async listPersonDocuments(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('limit') limit?: string,
   ) {
-    return this.settings.listPersonDocuments(
-      this.settings.requireTenant(tenantId),
-      limit ? Number(limit) : 100,
-    );
+    const tid = await this.requirePersonDocsPage(tenantId, user);
+    return this.settings.listPersonDocuments(tid, limit ? Number(limit) : 100);
   }
 }

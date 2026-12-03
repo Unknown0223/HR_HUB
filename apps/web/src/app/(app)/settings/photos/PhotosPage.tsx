@@ -4,7 +4,8 @@ import { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { PageSubnav } from '@/components/PageSubnav';
 import { SearchLookup } from '@/app/(app)/catalog/avg-salaries/SearchLookup';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutatePhotos } from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import {
   PHOTO_TEMPLATES,
@@ -26,6 +27,7 @@ const TAB_LABEL: Record<PhotoImportStatus, string> = {
 
 export function PhotosPage() {
   const router = useRouter();
+  const canWrite = canMutatePhotos(getSession()?.user?.role);
   const fileRef = useRef<HTMLInputElement>(null);
   const [template, setTemplate] = useState('');
   const [templateError, setTemplateError] = useState(false);
@@ -141,27 +143,30 @@ export function PhotosPage() {
             allowClear
           />
         </label>
-        <label className={ui.field}>
-          Папка
-          <button
-            type="button"
-            className={`${ui.folderBtn} ${folderLabel ? '' : ui.folderBtnEmpty}`}
-            onClick={() => fileRef.current?.click()}
-          >
-            {folderLabel || 'Поиск...'}
-          </button>
-          <input
-            ref={fileRef}
-            className={ui.hidden}
-            type="file"
-            accept="image/*"
-            multiple
-            onChange={(e) => onPick(e.target.files)}
-            {...{ webkitdirectory: '', directory: '' }}
-          />
-        </label>
+        {canWrite ? (
+          <label className={ui.field}>
+            Папка
+            <button
+              type="button"
+              className={`${ui.folderBtn} ${folderLabel ? '' : ui.folderBtnEmpty}`}
+              onClick={() => fileRef.current?.click()}
+            >
+              {folderLabel || 'Поиск...'}
+            </button>
+            <input
+              ref={fileRef}
+              className={ui.hidden}
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={(e) => onPick(e.target.files)}
+              {...{ webkitdirectory: '', directory: '' }}
+            />
+          </label>
+        ) : null}
       </div>
 
+      {canWrite ? (
       <div className={ui.uploadRow}>
         <button type="button" className={ui.uploadBtn} disabled={busy} onClick={() => void upload()}>
           {busy ? 'Загрузка…' : 'Загрузить'}
@@ -173,6 +178,7 @@ export function PhotosPage() {
           ?
         </span>
       </div>
+      ) : null}
 
       <div className={ui.tabs}>
         {(['success', 'warning', 'not_found'] as const).map((k) => (

@@ -3,9 +3,10 @@ import { StorageService } from './storage.service';
 import { StorageController } from './storage.controller';
 import { PrismaModule } from '../prisma/prisma.module';
 import { AuthModule } from '../auth/auth.module';
+import { SettingsModule } from '../settings/settings.module';
 
 @Module({
-  imports: [PrismaModule, AuthModule],
+  imports: [PrismaModule, AuthModule, SettingsModule],
   controllers: [StorageController],
   providers: [StorageService],
   exports: [StorageService],

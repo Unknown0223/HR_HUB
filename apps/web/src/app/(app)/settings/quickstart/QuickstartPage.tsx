@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { PageSubnav } from '@/components/PageSubnav';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateQuickstart } from '@/lib/role-access';
 import { QUICKSTART_STEPS, type QuickstartState } from '@/lib/quickstart';
 import styles from '../../catalog/absence-types/page.module.css';
 import formStyles from '../../catalog/report-templates/form.module.css';
@@ -13,6 +14,7 @@ import ui from './page.module.css';
 
 export function QuickstartPage() {
   const router = useRouter();
+  const canWrite = canMutateQuickstart(getSession()?.user?.role);
   const [open, setOpen] = useState(true);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -105,7 +107,7 @@ export function QuickstartPage() {
                   <input
                     type="checkbox"
                     checked={done}
-                    disabled={busyKey === step.key}
+                    disabled={!canWrite || busyKey === step.key}
                     onChange={() => void toggle(step.key, !done)}
                     aria-label={step.label}
                   />
