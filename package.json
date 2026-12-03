@@ -209,7 +209,9 @@
     "smoke:pages-102-dictionaries": "node scripts/smoke-pages-102-dictionaries.js",
     "smoke:pages-dictionaries-deep": "node scripts/smoke-pages-dictionaries-deep-verify.js",
     "smoke:pages-125-settings": "node scripts/smoke-pages-125-settings.js",
-    "smoke:pages-settings-deep": "node scripts/smoke-pages-settings-deep-verify.js"
+    "smoke:pages-settings-deep": "node scripts/smoke-pages-settings-deep-verify.js",
+    "smoke:pages-150-home-assistant": "node scripts/smoke-pages-150-home-assistant.js",
+    "smoke:pages-home-assistant-deep": "node scripts/smoke-pages-home-assistant-deep-verify.js"
   },
   "engines": {
     "node": ">=20"

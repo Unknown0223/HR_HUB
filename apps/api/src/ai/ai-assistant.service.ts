@@ -788,6 +788,11 @@ export class AiAssistantService {
     return access;
   }
 
+  /** Public entry for providers / other AI controllers. */
+  async assertAiPage(tenantId: string, user: AuthUser): Promise<void> {
+    await this.requireAiPage(tenantId, user);
+  }
+
   /**
    * The job's own state is the most complete record (a save in flight during the stop may have
    * overwritten the stop marker), so it is rewritten with the stop marker once the job winds down.

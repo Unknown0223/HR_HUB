@@ -160,38 +160,76 @@ export class AiProvidersController {
     private readonly ai: AiAssistantService,
   ) {}
 
+  private async requirePage(t: string | null, user: AuthUser) {
+    const tid = this.ai.requireTenant(t);
+    await this.ai.assertAiPage(tid, user);
+    return tid;
+  }
+
   @Get()
-  list(@CurrentTenant() t: string | null) {
-    return this.settings.list(this.ai.requireTenant(t));
+  async list(@CurrentTenant() t: string | null, @CurrentUser() user: AuthUser) {
+    const tid = await this.requirePage(t, user);
+    return this.settings.list(tid);
   }
 
   @Post()
-  create(@CurrentTenant() t: string | null, @Body() dto: AiProviderCreateDto) {
-    return this.settings.create(this.ai.requireTenant(t), dto);
+  async create(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: AiProviderCreateDto,
+  ) {
+    const tid = await this.requirePage(t, user);
+    return this.settings.create(tid, dto);
   }
 
   @Put('order')
-  reorder(@CurrentTenant() t: string | null, @Body() dto: AiProviderOrderDto) {
-    return this.settings.reorder(this.ai.requireTenant(t), dto.ids);
+  async reorder(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: AiProviderOrderDto,
+  ) {
+    const tid = await this.requirePage(t, user);
+    return this.settings.reorder(tid, dto.ids);
   }
 
   @Put(':id')
-  update(@CurrentTenant() t: string | null, @Param('id', ParseUUIDPipe) id: string, @Body() dto: AiProviderUpdateDto) {
-    return this.settings.update(this.ai.requireTenant(t), id, dto);
+  async update(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AiProviderUpdateDto,
+  ) {
+    const tid = await this.requirePage(t, user);
+    return this.settings.update(tid, id, dto);
   }
 
   @Delete(':id')
-  remove(@CurrentTenant() t: string | null, @Param('id', ParseUUIDPipe) id: string) {
-    return this.settings.remove(this.ai.requireTenant(t), id);
+  async remove(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    const tid = await this.requirePage(t, user);
+    return this.settings.remove(tid, id);
   }
 
   @Post(':id/test')
-  test(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.settings.test(this.ai.requireTenant(t), id);
+  async test(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requirePage(t, user);
+    return this.settings.test(tid, id);
   }
 
   @Get(':id/models')
-  models(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.settings.models(this.ai.requireTenant(t), id);
+  async models(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requirePage(t, user);
+    return this.settings.models(tid, id);
   }
 }

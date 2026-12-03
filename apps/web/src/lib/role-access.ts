@@ -508,6 +508,11 @@ export function canMutateDynamicObjects(role?: string | null) {
   return canMutateSettingsCatalog(role);
 }
 
+/** AI provider credentials — admins only. */
+export function canMutateAiProviders(role?: string | null) {
+  return role === 'platform_admin' || role === 'tenant_admin';
+}
+
 /** Bitrix webhook test/sync — portal credential, admins only. */
 export function canOperateTenureBitrix(role?: string | null) {
   return role === 'platform_admin' || role === 'tenant_admin';
@@ -515,7 +520,15 @@ export function canOperateTenureBitrix(role?: string | null) {
 
 /** Post-login / ACL-fallback home: employees must not land on /dashboard (API 403). */
 export function homeHrefForRole(role?: string | null, allowed: string[] = []) {
-  if (canUseDashboardApi(role)) return '/dashboard';
+  if (canUseDashboardApi(role)) {
+    if (isAccessBypassRole(role)) return '/dashboard';
+    const hasDash = allowed.some((h) => {
+      const path = (h.split('?')[0] || '').replace(/\/+$/, '') || '/';
+      return path === '/dashboard' || path.startsWith('/dashboard/');
+    });
+    // Empty allowed ≈ roleAccess not configured (API bypass); otherwise require grant.
+    if (hasDash || allowed.length === 0) return '/dashboard';
+  }
   const first = allowed.find((h) => {
     const path = h.split('?')[0];
     return path && path !== '/' && path !== '/dashboard';

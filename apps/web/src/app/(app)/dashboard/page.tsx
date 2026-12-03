@@ -15,7 +15,12 @@ import { useRouter } from 'next/navigation';
 import { apiFetch, getSession } from '@/lib/api';
 import { mediaSrc } from '@/lib/media';
 import { useI18n, type Lang } from '@/lib/i18n';
-import { canUseDashboardApi, filterMegaItems, homeHrefForRole } from '@/lib/role-access';
+import {
+  canUseDashboardApi,
+  filterMegaItems,
+  homeHrefForRole,
+  isAccessBypassRole,
+} from '@/lib/role-access';
 import css from './page.module.css';
 
 /* ================= API contract (GET /api/dashboard/overview) ================= */
@@ -191,14 +196,25 @@ export default function DashboardPage() {
     let intervalId: ReturnType<typeof setInterval> | undefined;
     const role = getSession()?.user?.role;
     (async () => {
-      if (role && !canUseDashboardApi(role)) {
-        let allowed: string[] = [];
-        try {
-          const access = await apiFetch<{ bypass: boolean; allowed: string[] }>('/api/settings/my-access');
-          allowed = access.allowed ?? [];
-        } catch {
-          /* fall through to homeHrefForRole default */
-        }
+      let allowed: string[] = [];
+      let bypass = false;
+      try {
+        const access = await apiFetch<{ bypass: boolean; allowed: string[] }>('/api/settings/my-access');
+        allowed = access.allowed ?? [];
+        bypass = Boolean(access.bypass);
+      } catch {
+        /* fall through */
+      }
+      const canLand =
+        canUseDashboardApi(role) &&
+        (bypass ||
+          isAccessBypassRole(role) ||
+          allowed.length === 0 ||
+          allowed.some((h) => {
+            const path = (h.split('?')[0] || '').replace(/\/+$/, '') || '/';
+            return path === '/dashboard' || path.startsWith('/dashboard/');
+          }));
+      if (!canLand) {
         if (!cancelled) router.replace(homeHrefForRole(role, allowed));
         return;
       }

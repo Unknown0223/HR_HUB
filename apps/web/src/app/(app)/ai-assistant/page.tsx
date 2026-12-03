@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch, getSession } from '@/lib/api';
+import { canMutateAiProviders } from '@/lib/role-access';
 import { confirm } from '@/lib/dialogs';
 import { AI_ACTIVE_CONV_KEY, SUGGESTIONS, groupConversations, type AiConversationItem, type AiFilters, type AiStatus } from '@/lib/ai';
 import { useSetUrlParams, useUrlParam } from '@/lib/use-url-state';
@@ -317,7 +318,7 @@ function AssistantInner() {
   const setParams = useSetUrlParams();
   const [role, setRole] = useState('');
   useEffect(() => setRole(getSession()?.user.role ?? ''), []);
-  const isAdmin = role === 'tenant_admin' || role === 'platform_admin';
+  const isAdmin = canMutateAiProviders(role);
   const current = isAdmin && tab === 'settings' ? 'settings' : 'chat';
 
   return (

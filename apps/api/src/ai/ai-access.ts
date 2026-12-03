@@ -6,8 +6,12 @@
 
 export type MyAccess = { bypass: boolean; allowed: string[] };
 
-/** Endpoints every signed-in user may use (their own profile, notifications, dashboard). */
-const ALWAYS = ['me', 'notifications', 'dashboard', 'team'];
+/** Endpoints every signed-in user may use (their own profile, notifications, team kiosk). */
+const ALWAYS = ['me', 'notifications', 'team'];
+
+const FIXED_ALWAYS_PATHS: Record<string, string[]> = {
+  dashboard: ['/dashboard'],
+};
 
 const FIXED: Record<string, string[]> = {
   employees: ['/employees', '/catalog/persons'],
@@ -36,6 +40,7 @@ export function pagesForApi(apiPath: string): string[] | 'always' {
   const [first, second] = segs;
   if (!first) return [];
   if (ALWAYS.includes(first)) return 'always';
+  if (FIXED_ALWAYS_PATHS[first]) return FIXED_ALWAYS_PATHS[first];
   if (first === 'catalog') {
     if (second === 'analytics') return ['/catalog/dismissal-analytics', '/catalog/year-summary', '/catalog/division-stats', '/reports'];
     if (second === 'reports') return ['/reports'];

@@ -26,9 +26,14 @@ describe('canMutateEmployees', () => {
 });
 
 describe('homeHrefForRole', () => {
-  it('sends dashboard API roles to /dashboard', () => {
+  it('sends bypass admins and unconfigured HR to /dashboard', () => {
     assert.equal(homeHrefForRole('tenant_admin'), '/dashboard');
-    assert.equal(homeHrefForRole('hr', ['/employees']), '/dashboard');
+    assert.equal(homeHrefForRole('hr', []), '/dashboard');
+  });
+
+  it('sends HR to /dashboard only when the page is granted', () => {
+    assert.equal(homeHrefForRole('hr', ['/dashboard', '/employees']), '/dashboard');
+    assert.equal(homeHrefForRole('hr', ['/employees']), '/employees');
   });
 
   it('sends employees to the first allowed page, not /dashboard', () => {

@@ -2,7 +2,7 @@
 
 **Branch:** `feature/sidebar-reports-access`  
 **Updated:** 2026-12-03  
-**Resume command:** `/implement navbatdagisi` (harden next full `NAV_SECTIONS` section)
+**Resume command:** `/implement navbatdagisi` — **NAV ACL complete**; use only for residual polish / push.
 
 ## How to resume on another machine
 
@@ -11,8 +11,6 @@ git fetch origin
 git checkout feature/sidebar-reports-access
 git pull
 ```
-
-Then: `/implement navbatdagisi` — next is **home / assistant** (remaining NAV).
 
 ## Harden bar (do not change)
 
@@ -46,29 +44,28 @@ Source of truth for nav order: `apps/web/src/lib/nav-registry.ts` → `NAV_SECTI
 | 83–93 | `maintenance` | Устройства и интеграции | `901abc4` | devices, device-control, link, artix/iiko/billz(+sales), stubs |
 | 94–101 | `communications` | Коммуникации | `e579036` | news, broadcasts, feedback, join-requests, telegram, punch-video, smtp, google-form |
 | 102+ | `dictionaries` | Справочники | `c757cd7` | catalog dict pages + settings dict mutate by code; hire-exceptions; absence/time/dismissal types |
-| 125+ | `settings` | Настройки | *(this commit)* | system/quickstart/org/payroll/account/person-docs/photos; catalog builders; settings dict mutate (banks/coa/…) |
+| 125+ | `settings` | Настройки | `e40ade8` | system/quickstart/org/payroll/account/person-docs/photos; catalog builders; settings dict mutate (banks/coa/…) |
+| 150–151 | `home` + `assistant` | Главная / AI | *(this commit)* | `/dashboard` page grant; AI providers gated; homeHref grant-aware |
 
 Also on branch (not ACL harden): `794965a` Face Recognition best-of-all plan.
 
-**Latest ACL tip:** settings #125+.
+**Latest ACL tip:** home + assistant #150–#151.
 
-## Next (not started)
+## Next
 
-| Order | Section id | Label | Pages to harden |
-|-------|------------|-------|-----------------|
-| **NEXT** | home / assistant | Дашборд / AI | remaining NAV outside sidebar sections (if any) + `/dashboard`, `/ai-assistant` |
+**NAV_SECTIONS ACL harden is complete.** Remaining (optional): push PR; staging/browser E2E; residual analytics report endpoints outside nav.
 
 ## Useful smoke scripts (pattern)
 
 - Section pages: `npm run smoke:pages-NN-…`
-- Deep: `…-payments-deep`, `…-reports-deep`, `…-analytics-deep`, `…-access-deep`, `…-maintenance-deep`, `…-communications-deep`, `…-dictionaries-deep`, `…-settings-deep`
+- Deep: `…-settings-deep`, `…-home-assistant-deep`, …
 - API tests: `npm test -w @hr-hub/api`
 - Local servers: API `:3002`, web `:3001`
 
 ## Prod readiness (honest)
 
-- **Demo/ACL solid** for hardened #1–#125+ (through settings) when verified live.
-- **Not full prod:** home / assistant remaining; staging; multi-role browser E2E; other `/api/catalog/analytics/*` report endpoints still role-only outside nav sections.
+- **Demo/ACL solid** for all `NAV_SECTIONS` when verified live.
+- **Not full prod:** staging; multi-role browser E2E; some `/api/catalog/analytics/*` report endpoints still role-only outside nav sections.
 
 ## Do not commit with ACL work
 
