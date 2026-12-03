@@ -11,20 +11,27 @@ import {
 } from '@/components/table-prefs';
 import { apiFetch, getSession } from '@/lib/api';
 import {
+  canMutateBonusAccruals,
   canMutateCareerPaths,
   canMutateDivisions,
+  canMutateGphServices,
   canMutateGradeHistory,
   canMutateGrades,
+  canMutateLoans,
   canMutateLocations,
+  canMutatePaymentOrders,
   canMutatePositionSchedules,
   canMutatePositions,
   canMutateRelatives,
   canMutateRosters,
+  canMutateSalesAccruals,
   canMutateSalesPolicies,
   canMutateScheduleOverrides,
   canMutateScheduleShifts,
+  canMutateSettlements,
   canMutateTariffApprovals,
   canMutateTariffGroups,
+  canMutateTravelExpenses,
 } from '@/lib/role-access';
 import { RESOURCE_META, FieldDef } from '@/lib/catalog-nav';
 import { columnsForResource, labelFor, ColumnDef } from '@/lib/catalog-columns';
@@ -585,7 +592,21 @@ export default function CatalogResourcePage() {
                               ? canMutateScheduleShifts(role)
                               : resource === 'sales-policies'
                                 ? canMutateSalesPolicies(role)
-                                : true;
+                                : resource === 'gph-services'
+                                  ? canMutateGphServices(role)
+                                  : resource === 'bonus-accruals'
+                                    ? canMutateBonusAccruals(role)
+                                    : resource === 'sales-accruals'
+                                      ? canMutateSalesAccruals(role)
+                                      : resource === 'settlements'
+                                        ? canMutateSettlements(role)
+                                        : resource === 'payment-orders'
+                                          ? canMutatePaymentOrders(role)
+                                          : resource === 'loans'
+                                            ? canMutateLoans(role)
+                                            : resource === 'travel-expenses'
+                                              ? canMutateTravelExpenses(role)
+                                              : true;
   const urlType = searchParams?.get('type') || typeFromFilter;
   const legacy = LEGACY_ROUTES[resource];
   const canExportExcel = !['persons', 'hr-documents'].includes(resource);

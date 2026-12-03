@@ -167,7 +167,16 @@
     "smoke:pages-54-fine-policies": "node scripts/smoke-pages-54-fine-policies.js",
     "smoke:pages-55-allowance-policies": "node scripts/smoke-pages-55-allowance-policies.js",
     "smoke:pages-56-sales-policies": "node scripts/smoke-pages-56-sales-policies.js",
-    "smoke:pages-payroll-deep": "node scripts/smoke-pages-payroll-deep-verify.js"
+    "smoke:pages-payroll-deep": "node scripts/smoke-pages-payroll-deep-verify.js",
+    "smoke:pages-57-one-time-accruals": "node scripts/smoke-pages-57-one-time-accruals.js",
+    "smoke:pages-58-bonus-accruals": "node scripts/smoke-pages-58-bonus-accruals.js",
+    "smoke:pages-59-sales-accruals": "node scripts/smoke-pages-59-sales-accruals.js",
+    "smoke:pages-60-gph-services": "node scripts/smoke-pages-60-gph-services.js",
+    "smoke:pages-61-settlements": "node scripts/smoke-pages-61-settlements.js",
+    "smoke:pages-62-payment-orders": "node scripts/smoke-pages-62-payment-orders.js",
+    "smoke:pages-63-loans": "node scripts/smoke-pages-63-loans.js",
+    "smoke:pages-64-travel-expenses": "node scripts/smoke-pages-64-travel-expenses.js",
+    "smoke:pages-payments-deep": "node scripts/smoke-pages-payments-deep-verify.js"
   },
   "engines": {
     "node": ">=20"

@@ -12,7 +12,7 @@ git checkout feature/sidebar-reports-access
 git pull
 ```
 
-Then: `/implement navbatdagisi` — next section is **`payments` / «Начисления и выплаты»**.
+Then: `/implement navbatdagisi` — next section is **`reports` / «Отчёты»**.
 
 ## Harden bar (do not change)
 
@@ -28,7 +28,7 @@ For each page in a section:
 
 Source of truth for nav order: `apps/web/src/lib/nav-registry.ts` → `NAV_SECTIONS`.
 
-## Done (pushed through payroll)
+## Done (pushed through payments)
 
 | # | Section id | Label | Commit (tip of section) | Notes |
 |---|------------|-------|-------------------------|-------|
@@ -39,36 +39,37 @@ Source of truth for nav order: `apps/web/src/lib/nav-registry.ts` → `NAV_SECTI
 | 36–41 | `schedules` | Графики работы | `2c8f37f` | work-schedules, calendars, rosters, shifts |
 | 42–47 | `requests` | Заявки | `406b295` | absence/schedule/roster/overtime/location/trips |
 | 48–56 | `payroll` | Зарплата | `93f7e33` | periods, advances, timesheets, accruals, policies |
+| 57–64 | `payments` | Начисления и выплаты | *(this commit)* | one-time/bonus/sales accruals, gph-services, settlements, payment-orders, loans, travel-expenses |
 
 Also on branch (not ACL harden): `794965a` Face Recognition best-of-all plan.
 
-**Latest ACL tip:** `93f7e33` — Harden Zarplata payroll pages (#48-#56).
+**Latest ACL tip:** payments #57–#64 (Начисления и выплаты).
 
 ## Next (not started)
 
 | Order | Section id | Label | Pages to harden |
 |-------|------------|-------|-----------------|
-| **NEXT** | **`payments`** | **Начисления и выплаты** | one-time/bonus/sales accruals, gph-services, settlements, payment-orders, loans, travel-expenses |
-| | `reports` | Отчёты | `/reports` + category tabs |
+| **NEXT** | **`reports`** | **Отчёты** | `/reports` + category tabs |
 | | `analytics` | Аналитика | division-stats, year-summary, dismissal, personnel-changes |
 | | `access` | Доступы | access overview, employees, users, roles, mobile, audit |
 | | `maintenance` | Устройства и интеграции | devices, device-control/link, artix/iiko/billz, stub integrations |
 | | `communications` | Коммуникации | news, broadcasts, feedback, … |
 | | (remaining) | справочники / settings / home / assistant | finish whatever remains in `NAV_SECTIONS` after the above |
 
-Page numbering after payroll continues at **#57+** inside `payments`.
+Page numbering after payments continues at **#65+** inside `reports`.
 
 ## Useful smoke scripts (pattern)
 
 - Section pages: `npm run smoke:pages-NN-…`
-- Deep: `smoke:pages-hr-docs-deep`, `smoke:pages-org-deep`, `smoke:pages-attendance-deep`, `smoke:pages-schedules-deep`, `smoke:pages-requests-deep`, `smoke:pages-payroll-deep`
+- Deep: `smoke:pages-hr-docs-deep`, `smoke:pages-org-deep`, `smoke:pages-attendance-deep`, `smoke:pages-schedules-deep`, `smoke:pages-requests-deep`, `smoke:pages-payroll-deep`, `smoke:pages-payments-deep`
 - API tests: `npm test -w @hr-hub/api`
 - Local servers: API `:3002`, web `:3001` (`npm run dev` — nest watch may die with process-not-found; restart carefully)
 
 ## Prod readiness (honest)
 
-- **Demo/ACL solid** for hardened #1–#56 (page grant + mutate smokes + units).
+- **Demo/ACL solid** for hardened #1–#64 (page grant + mutate smokes + units).
 - **Not full prod:** remaining NAV sections; staging; multi-role browser E2E; nested form UX gaps; duplicated role Sets.
+- Live page/deep smokes for payments need API up on `:3002` with demo users.
 
 ## Do not commit with ACL work
 

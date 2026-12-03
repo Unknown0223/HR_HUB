@@ -11,7 +11,8 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateSalesAccruals } from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import {
@@ -79,6 +80,7 @@ function Inner() {
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const prefs = useTablePrefs(salesListPrefs);
+  const canWrite = canMutateSalesAccruals(getSession()?.user?.role);
   const q = filters.q;
   const [rows, setRows] = useState<SalesAccrualDoc[]>([]);
   const [error, setError] = useState('');
@@ -114,8 +116,8 @@ function Inner() {
   }, [q]);
 
   useEffect(() => {
-    if (searchParams.get('create') === '1') setModalOpen(true);
-  }, [searchParams]);
+    if (canWrite && searchParams.get('create') === '1') setModalOpen(true);
+  }, [searchParams, canWrite]);
 
   const filtered = useMemo(() => {
     const qq = q.trim().toLowerCase();
@@ -141,7 +143,7 @@ function Inner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : salesListPrefs.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
 
   const checkedIds = useMemo(
     () => Object.keys(checked).filter((id) => checked[id]),
@@ -310,10 +312,12 @@ function Inner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <FilterPanel
             inline
             urlSync
@@ -365,7 +369,7 @@ function Inner() {
 
       {error ? <p className={styles.error}>{error}</p> : null}
 
-      {checkedIds.length > 0 ? (
+      {canWrite && checkedIds.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{checkedIds.length}</strong>
@@ -413,17 +417,19 @@ function Inner() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th className={styles.checkCol}>
-                  <input
-                    type="checkbox"
-                    checked={allPageChecked}
-                    ref={(el) => {
-                      if (el) el.indeterminate = somePageChecked;
-                    }}
-                    onChange={(e) => toggleAllPage(e.target.checked)}
-                    aria-label="Выбрать все"
-                  />
-                </th>
+                {canWrite ? (
+                  <th className={styles.checkCol}>
+                    <input
+                      type="checkbox"
+                      checked={allPageChecked}
+                      ref={(el) => {
+                        if (el) el.indeterminate = somePageChecked;
+                      }}
+                      onChange={(e) => toggleAllPage(e.target.checked)}
+                      aria-label="Выбрать все"
+                    />
+                  </th>
+                ) : null}
                 {visibleCols.map((key) => (
                   <th key={key} className={key === 'totalAmount' ? styles.numCol : undefined}>
                     {prefs.labelOf(key)}
@@ -442,7 +448,7 @@ function Inner() {
               {!loading && displayRows.length === 0 ? (
                 <tr>
                   <td colSpan={colCount} className={styles.empty}>
-                    Нет данных — нажмите «Создать»
+                    {canWrite ? 'Нет данных — нажмите «Создать»' : 'Нет данных'}
                   </td>
                 </tr>
               ) : null}
@@ -456,15 +462,17 @@ function Inner() {
                       onClick={() => setFocusId(open ? null : row.id)}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td className={styles.checkCol}>
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleCheck(row.id)}
-                          onClick={(e) => e.stopPropagation()}
-                          aria-label={`Выбрать ${row.number || row.id}`}
-                        />
-                      </td>
+                      {canWrite ? (
+                        <td className={styles.checkCol}>
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleCheck(row.id)}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Выбрать ${row.number || row.id}`}
+                          />
+                        </td>
+                      ) : null}
                       {visibleCols.map((key) => {
                         if (key === 'number') {
                           return (
@@ -502,13 +510,13 @@ function Inner() {
                               <i className="fas fa-eye" aria-hidden />
                               Просмотреть
                             </Link>
-                            {row.status !== 'posted' ? (
+                            {canWrite && row.status !== 'posted' ? (
                               <Link href={`${PATH}/${row.id}/edit`}>
                                 <i className="fas fa-pen" aria-hidden />
                                 Изменить
                               </Link>
                             ) : null}
-                            {row.status === 'draft' ? (
+                            {canWrite && row.status === 'draft' ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -518,7 +526,7 @@ function Inner() {
                                 Провести
                               </button>
                             ) : null}
-                            {row.status === 'posted' ? (
+                            {canWrite && row.status === 'posted' ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -528,7 +536,7 @@ function Inner() {
                                 Отменить
                               </button>
                             ) : null}
-                            {row.status !== 'posted' ? (
+                            {canWrite && row.status !== 'posted' ? (
                               <button
                                 type="button"
                                 className={styles.danger}
@@ -557,7 +565,7 @@ function Inner() {
       </div>
 
       <SalesAccrualFormModal
-        open={modalOpen}
+        open={canWrite && modalOpen}
         onClose={closeModal}
         onSaved={(id, openDoc) => {
           closeModal();

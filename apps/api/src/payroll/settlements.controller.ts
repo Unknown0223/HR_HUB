@@ -2,17 +2,20 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   Patch,
   Post,
   Query,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { Roles } from '../auth/decorators';
 import { AuthUser, CurrentUser } from '../auth/current-user.decorator';
 import { CurrentTenant } from '../tenant/current-tenant.decorator';
+import { SettingsService } from '../settings/settings.service';
 import {
   BulkPairIdsDto,
   CreateAccountPairDto,
@@ -23,62 +26,127 @@ import {
 } from './settlements.dto';
 import { SettlementsService } from './settlements.service';
 import { BulkIdsDto, bulkRun } from './bulk-ids.dto';
+import {
+  canMutateSettlements,
+  MyAccess,
+  settlementsPageAllowed,
+} from './payments-access';
+
+const STAFF = [Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager] as const;
 
 @ApiTags('payroll-account-pairs')
 @ApiBearerAuth()
 @ApiSecurity('tenant')
 @Controller('payroll/account-pairs')
 export class AccountPairsController {
-  constructor(private readonly settlements: SettlementsService) {}
+  constructor(
+    private readonly settlements: SettlementsService,
+    private readonly settings: SettingsService,
+  ) {}
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  private async getAccess(tenantId: string, user: AuthUser): Promise<MyAccess> {
+    try {
+      return await this.settings.getMyAccess(tenantId, user);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Не удалось проверить права доступа. Повторите позже.',
+      );
+    }
+  }
+
+  /** Account pairs support settlements UI — same page grant. */
+  private async requirePage(tenantId: string | null, user: AuthUser): Promise<string> {
+    const tid = this.settlements.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!settlementsPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Взаиморасчеты»');
+    }
+    return tid;
+  }
+
+  private requireWrite(user: AuthUser) {
+    if (!canMutateSettlements(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения взаиморасчетов');
+    }
+  }
+
+  @Roles(...STAFF)
   @Get()
-  list(@CurrentTenant() tenantId: string | null) {
-    return this.settlements.listPairs(this.settlements.requireTenant(tenantId));
+  async list(@CurrentTenant() tenantId: string | null, @CurrentUser() user: AuthUser) {
+    const tid = await this.requirePage(tenantId, user);
+    return this.settlements.listPairs(tid);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post()
-  create(@CurrentTenant() tenantId: string | null, @Body() dto: CreateAccountPairDto) {
-    return this.settlements.createPair(this.settlements.requireTenant(tenantId), dto);
-  }
-
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
-  @Post('bulk-status')
-  bulkStatus(@CurrentTenant() tenantId: string | null, @Body() dto: BulkPairIdsDto) {
-    return this.settlements.bulkPairStatus(
-      this.settlements.requireTenant(tenantId),
-      dto.ids ?? [],
-      dto.isActive !== false,
-    );
-  }
-
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
-  @Post('bulk-delete')
-  bulkDelete(@CurrentTenant() tenantId: string | null, @Body() dto: BulkPairIdsDto) {
-    return this.settlements.bulkPairDelete(this.settlements.requireTenant(tenantId), dto.ids ?? []);
-  }
-
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
-  @Get(':id')
-  get(@CurrentTenant() tenantId: string | null, @Param('id') id: string) {
-    return this.settlements.getPair(this.settlements.requireTenant(tenantId), id);
-  }
-
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
-  @Patch(':id')
-  update(
+  async create(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateAccountPairDto,
+  ) {
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.settlements.createPair(tid, dto);
+  }
+
+  @Roles(...STAFF)
+  @Post('bulk-status')
+  async bulkStatus(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: BulkPairIdsDto,
+  ) {
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.settlements.bulkPairStatus(tid, dto.ids ?? [], dto.isActive !== false);
+  }
+
+  @Roles(...STAFF)
+  @Post('bulk-delete')
+  async bulkDelete(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: BulkPairIdsDto,
+  ) {
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.settlements.bulkPairDelete(tid, dto.ids ?? []);
+  }
+
+  @Roles(...STAFF)
+  @Get(':id')
+  async get(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requirePage(tenantId, user);
+    return this.settlements.getPair(tid, id);
+  }
+
+  @Roles(...STAFF)
+  @Patch(':id')
+  async update(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: UpdateAccountPairDto,
   ) {
-    return this.settlements.updatePair(this.settlements.requireTenant(tenantId), id, dto);
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.settlements.updatePair(tid, id, dto);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Delete(':id')
-  remove(@CurrentTenant() tenantId: string | null, @Param('id') id: string) {
-    return this.settlements.removePair(this.settlements.requireTenant(tenantId), id);
+  async remove(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.settlements.removePair(tid, id);
   }
 }
 
@@ -87,30 +155,67 @@ export class AccountPairsController {
 @ApiSecurity('tenant')
 @Controller('payroll/settlements')
 export class SettlementsController {
-  constructor(private readonly settlements: SettlementsService) {}
+  constructor(
+    private readonly settlements: SettlementsService,
+    private readonly settings: SettingsService,
+  ) {}
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  private async getAccess(tenantId: string, user: AuthUser): Promise<MyAccess> {
+    try {
+      return await this.settings.getMyAccess(tenantId, user);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Не удалось проверить права доступа. Повторите позже.',
+      );
+    }
+  }
+
+  private async requirePage(tenantId: string | null, user: AuthUser): Promise<string> {
+    const tid = this.settlements.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!settlementsPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Взаиморасчеты»');
+    }
+    return tid;
+  }
+
+  private requireWrite(user: AuthUser) {
+    if (!canMutateSettlements(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения взаиморасчетов');
+    }
+  }
+
+  @Roles(...STAFF)
   @Get()
-  list(@CurrentTenant() tenantId: string | null) {
-    return this.settlements.list(this.settlements.requireTenant(tenantId));
+  async list(@CurrentTenant() tenantId: string | null, @CurrentUser() user: AuthUser) {
+    const tid = await this.requirePage(tenantId, user);
+    return this.settlements.list(tid);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('refresh')
-  refresh(@CurrentTenant() tenantId: string | null, @Body() dto: RefreshSettlementDto) {
-    return this.settlements.refresh(this.settlements.requireTenant(tenantId), dto);
+  async refresh(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: RefreshSettlementDto,
+  ) {
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.settlements.refresh(tid, dto);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(...STAFF)
   @Get('history')
-  history(
+  async history(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('settlementId') settlementId?: string,
     @Query('from') from?: string,
     @Query('to') to?: string,
     @Query('q') q?: string,
   ) {
-    return this.settlements.history(this.settlements.requireTenant(tenantId), {
+    const tid = await this.requirePage(tenantId, user);
+    return this.settlements.history(tid, {
       settlementId,
       from,
       to,
@@ -118,85 +223,111 @@ export class SettlementsController {
     });
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('bulk-post')
-  bulkPost(
+  async bulkPost(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Body() dto: BulkIdsDto,
   ) {
-    const tid = this.settlements.requireTenant(tenantId);
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
     return bulkRun(dto.ids, (id) => this.settlements.post(tid, id, user?.userId));
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('bulk-cancel')
-  bulkCancel(
+  async bulkCancel(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Body() dto: BulkIdsDto,
   ) {
-    const tid = this.settlements.requireTenant(tenantId);
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
     return bulkRun(dto.ids, (id) => this.settlements.cancel(tid, id, user?.userId));
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('bulk-delete')
-  bulkDelete(@CurrentTenant() tenantId: string | null, @Body() dto: BulkIdsDto) {
-    const tid = this.settlements.requireTenant(tenantId);
+  async bulkDelete(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: BulkIdsDto,
+  ) {
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
     return bulkRun(dto.ids, (id) => this.settlements.remove(tid, id));
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post()
-  create(
+  async create(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateSettlementDto,
   ) {
-    return this.settlements.create(this.settlements.requireTenant(tenantId), dto, user?.userId);
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.settlements.create(tid, dto, user?.userId);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(...STAFF)
   @Get(':id')
-  get(@CurrentTenant() tenantId: string | null, @Param('id') id: string) {
-    return this.settlements.get(this.settlements.requireTenant(tenantId), id);
+  async get(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requirePage(tenantId, user);
+    return this.settlements.get(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Patch(':id')
-  update(
+  async update(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: UpdateSettlementDto,
   ) {
-    return this.settlements.update(this.settlements.requireTenant(tenantId), id, dto, user?.userId);
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.settlements.update(tid, id, dto, user?.userId);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Delete(':id')
-  remove(@CurrentTenant() tenantId: string | null, @Param('id') id: string) {
-    return this.settlements.remove(this.settlements.requireTenant(tenantId), id);
+  async remove(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.settlements.remove(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post(':id/post')
-  post(
+  async post(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.settlements.post(this.settlements.requireTenant(tenantId), id, user?.userId);
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.settlements.post(tid, id, user?.userId);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post(':id/cancel')
-  cancel(
+  async cancel(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.settlements.cancel(this.settlements.requireTenant(tenantId), id, user?.userId);
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.settlements.cancel(tid, id, user?.userId);
   }
 }

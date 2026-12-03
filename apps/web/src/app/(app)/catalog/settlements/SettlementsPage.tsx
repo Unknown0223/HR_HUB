@@ -12,7 +12,8 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateSettlements } from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { fmtDt, type SettlementDoc } from '@/lib/settlements';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
@@ -62,6 +63,7 @@ function SettlementsInner() {
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const prefs = useTablePrefs(settlementsListPrefs);
+  const canWrite = canMutateSettlements(getSession()?.user?.role);
   const q = filters.q;
 
   const [rows, setRows] = useState<SettlementDoc[]>([]);
@@ -98,8 +100,8 @@ function SettlementsInner() {
   }, [q]);
 
   useEffect(() => {
-    if (searchParams.get('create') === '1') setModalOpen(true);
-  }, [searchParams]);
+    if (canWrite && searchParams.get('create') === '1') setModalOpen(true);
+  }, [searchParams, canWrite]);
 
   const filtered = useMemo(() => {
     const qq = q.trim().toLowerCase();
@@ -124,7 +126,7 @@ function SettlementsInner() {
   const visibleCols = prefs.columns.length
     ? prefs.columns
     : settlementsListPrefs.defaultColumns;
-  const colCount = 1 + visibleCols.length;
+  const colCount = (canWrite ? 1 : 0) + visibleCols.length;
 
   const pageCount = Math.max(1, Math.ceil(displayRows.length / PAGE_SIZE));
   const paged = displayRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -251,10 +253,12 @@ function SettlementsInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <Link
             href={`${PATH}/history`}
             className={styles.toolBtn}
@@ -339,7 +343,7 @@ function SettlementsInner() {
 
       {error ? <p className={styles.error}>{error}</p> : null}
 
-      {selected.size > 0 ? (
+      {canWrite && selected.size > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{selected.size}</strong>
@@ -393,19 +397,21 @@ function SettlementsInner() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th className={styles.checkCol}>
-                  <input
-                    type="checkbox"
-                    checked={allPageChecked}
-                    ref={(el) => {
-                      if (el) el.indeterminate = somePageChecked;
-                    }}
-                    onChange={(e) =>
-                      setSelected(togglePage(selected, pageIds, e.target.checked))
-                    }
-                    aria-label="Выбрать все"
-                  />
-                </th>
+                {canWrite ? (
+                  <th className={styles.checkCol}>
+                    <input
+                      type="checkbox"
+                      checked={allPageChecked}
+                      ref={(el) => {
+                        if (el) el.indeterminate = somePageChecked;
+                      }}
+                      onChange={(e) =>
+                        setSelected(togglePage(selected, pageIds, e.target.checked))
+                      }
+                      aria-label="Выбрать все"
+                    />
+                  </th>
+                ) : null}
                 {visibleCols.map((key) => (
                   <th key={key}>{prefs.labelOf(key)}</th>
                 ))}
@@ -422,7 +428,7 @@ function SettlementsInner() {
               {!loading && paged.length === 0 ? (
                 <tr>
                   <td colSpan={colCount} className={styles.empty}>
-                    Нет данных — нажмите «Создать»
+                    {canWrite ? 'Нет данных — нажмите «Создать»' : 'Нет данных'}
                   </td>
                 </tr>
               ) : null}
@@ -436,19 +442,21 @@ function SettlementsInner() {
                       style={{ cursor: 'pointer' }}
                       className={open || isChecked ? styles.rowSelected : undefined}
                     >
-                      <td
-                        className={styles.checkCol}
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={(e) =>
-                            setSelected(toggleSelect(selected, row.id, e.target.checked))
-                          }
-                          aria-label={`Выбрать ${row.number || 'документ'}`}
-                        />
-                      </td>
+                      {canWrite ? (
+                        <td
+                          className={styles.checkCol}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={(e) =>
+                              setSelected(toggleSelect(selected, row.id, e.target.checked))
+                            }
+                            aria-label={`Выбрать ${row.number || 'документ'}`}
+                          />
+                        </td>
+                      ) : null}
                       {visibleCols.map((key) => {
                         if (key === 'number') {
                           return (
@@ -489,13 +497,13 @@ function SettlementsInner() {
                               <i className="fas fa-eye" aria-hidden />
                               Просмотреть
                             </Link>
-                            {row.status === 'open' ? (
+                            {canWrite && row.status === 'open' ? (
                               <Link href={`${PATH}/${row.id}/edit`}>
                                 <i className="fas fa-pen" aria-hidden />
                                 Изменить
                               </Link>
                             ) : null}
-                            {row.status === 'open' ? (
+                            {canWrite && row.status === 'open' ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -505,7 +513,7 @@ function SettlementsInner() {
                                 Провести
                               </button>
                             ) : null}
-                            {row.status !== 'open' ? (
+                            {canWrite && row.status !== 'open' ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -515,7 +523,7 @@ function SettlementsInner() {
                                 Отменить
                               </button>
                             ) : null}
-                            {row.status === 'open' ? (
+                            {canWrite && row.status === 'open' ? (
                               <button
                                 type="button"
                                 className={styles.danger}
@@ -544,7 +552,7 @@ function SettlementsInner() {
       </div>
 
       <SettlementFormModal
-        open={modalOpen}
+        open={canWrite && modalOpen}
         onClose={closeModal}
         onSaved={(id, openAfter) => {
           closeModal();

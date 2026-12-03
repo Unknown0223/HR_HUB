@@ -123,6 +123,23 @@ import {
   isPayrollStaffRole,
   salesPoliciesPageAllowed,
 } from '../payroll/payroll-access';
+import {
+  bonusAccrualsPageAllowed,
+  canMutateBonusAccruals,
+  canMutateGphServices,
+  canMutateLoans,
+  canMutatePaymentOrders,
+  canMutateSalesAccruals,
+  canMutateSettlements,
+  canMutateTravelExpenses,
+  gphServicesPageAllowed,
+  isPaymentsStaffRole,
+  loansPageAllowed,
+  paymentOrdersPageAllowed,
+  salesAccrualsPageAllowed,
+  settlementsPageAllowed,
+  travelExpensesPageAllowed,
+} from '../payroll/payments-access';
 
 const PAGE_HARDENED = new Set([
   'gph-contracts',
@@ -148,6 +165,13 @@ const PAGE_HARDENED = new Set([
   'rosters',
   'schedule-shifts',
   'sales-policies',
+  'gph-services',
+  'bonus-accruals',
+  'sales-accruals',
+  'settlements',
+  'payment-orders',
+  'loans',
+  'travel-expenses',
 ]);
 
 @ApiTags('catalog')
@@ -198,6 +222,27 @@ export class CatalogController {
     }
     if (resource === 'sales-policies') {
       return 'Нет доступа к разделу «Проценты от продаж»';
+    }
+    if (resource === 'gph-services') {
+      return 'Нет доступа к разделу «Список услуг договора ГПХ»';
+    }
+    if (resource === 'bonus-accruals') {
+      return 'Нет доступа к разделу «Бонусные начисления»';
+    }
+    if (resource === 'sales-accruals') {
+      return 'Нет доступа к разделу «Начисления процентов от продаж»';
+    }
+    if (resource === 'settlements') {
+      return 'Нет доступа к разделу «Взаиморасчеты»';
+    }
+    if (resource === 'payment-orders') {
+      return 'Нет доступа к разделу «Поручения»';
+    }
+    if (resource === 'loans') {
+      return 'Нет доступа к разделу «Займы»';
+    }
+    if (resource === 'travel-expenses') {
+      return 'Нет доступа к разделу «Авансовый отчет по командировке»';
     }
     return 'Нет доступа к разделу';
   }
@@ -266,6 +311,27 @@ export class CatalogController {
     if (resource === 'sales-policies') {
       return 'Недостаточно прав для изменения процентов от продаж';
     }
+    if (resource === 'gph-services') {
+      return 'Недостаточно прав для изменения услуг договора ГПХ';
+    }
+    if (resource === 'bonus-accruals') {
+      return 'Недостаточно прав для изменения бонусных начислений';
+    }
+    if (resource === 'sales-accruals') {
+      return 'Недостаточно прав для изменения начислений процентов от продаж';
+    }
+    if (resource === 'settlements') {
+      return 'Недостаточно прав для изменения взаиморасчетов';
+    }
+    if (resource === 'payment-orders') {
+      return 'Недостаточно прав для изменения поручений';
+    }
+    if (resource === 'loans') {
+      return 'Недостаточно прав для изменения займов';
+    }
+    if (resource === 'travel-expenses') {
+      return 'Недостаточно прав для изменения авансовых отчетов по командировке';
+    }
     return 'Недостаточно прав для изменения';
   }
 
@@ -299,6 +365,17 @@ export class CatalogController {
       return isSchedulesStaffRole(role);
     }
     if (resource === 'sales-policies') return isPayrollStaffRole(role);
+    if (
+      resource === 'gph-services' ||
+      resource === 'bonus-accruals' ||
+      resource === 'sales-accruals' ||
+      resource === 'settlements' ||
+      resource === 'payment-orders' ||
+      resource === 'loans' ||
+      resource === 'travel-expenses'
+    ) {
+      return isPaymentsStaffRole(role);
+    }
     return true;
   }
 
@@ -328,6 +405,13 @@ export class CatalogController {
     if (resource === 'rosters') return rostersPageAllowed(access);
     if (resource === 'schedule-shifts') return scheduleShiftsPageAllowed(access);
     if (resource === 'sales-policies') return salesPoliciesPageAllowed(access);
+    if (resource === 'gph-services') return gphServicesPageAllowed(access);
+    if (resource === 'bonus-accruals') return bonusAccrualsPageAllowed(access);
+    if (resource === 'sales-accruals') return salesAccrualsPageAllowed(access);
+    if (resource === 'settlements') return settlementsPageAllowed(access);
+    if (resource === 'payment-orders') return paymentOrdersPageAllowed(access);
+    if (resource === 'loans') return loansPageAllowed(access);
+    if (resource === 'travel-expenses') return travelExpensesPageAllowed(access);
     return true;
   }
 
@@ -357,6 +441,13 @@ export class CatalogController {
     if (resource === 'rosters') return canMutateRosters(role);
     if (resource === 'schedule-shifts') return canMutateScheduleShifts(role);
     if (resource === 'sales-policies') return canMutateSalesPolicies(role);
+    if (resource === 'gph-services') return canMutateGphServices(role);
+    if (resource === 'bonus-accruals') return canMutateBonusAccruals(role);
+    if (resource === 'sales-accruals') return canMutateSalesAccruals(role);
+    if (resource === 'settlements') return canMutateSettlements(role);
+    if (resource === 'payment-orders') return canMutatePaymentOrders(role);
+    if (resource === 'loans') return canMutateLoans(role);
+    if (resource === 'travel-expenses') return canMutateTravelExpenses(role);
     return true;
   }
 
@@ -2266,28 +2357,48 @@ export class CatalogController {
     );
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('settlements/:id/post')
-  postSettlement(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.catalog.postSettlement(this.catalog.requireTenant(t), id);
+  async postSettlement(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tenantId = await this.guardHardenedWrite(t, user, 'settlements');
+    return this.catalog.postSettlement(tenantId, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('settlements/:id/close')
-  closeSettlement(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.catalog.closeSettlement(this.catalog.requireTenant(t), id);
+  async closeSettlement(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tenantId = await this.guardHardenedWrite(t, user, 'settlements');
+    return this.catalog.closeSettlement(tenantId, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('sales-accruals/:id/post')
-  postSalesAccrual(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.catalog.postSalesAccrual(this.catalog.requireTenant(t), id);
+  async postSalesAccrual(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tenantId = await this.guardHardenedWrite(t, user, 'sales-accruals');
+    return this.catalog.postSalesAccrual(tenantId, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('sales-accruals/:id/cancel')
-  cancelSalesAccrual(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.catalog.cancelSalesAccrual(this.catalog.requireTenant(t), id);
+  async cancelSalesAccrual(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tenantId = await this.guardHardenedWrite(t, user, 'sales-accruals');
+    return this.catalog.cancelSalesAccrual(tenantId, id);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
@@ -2313,16 +2424,26 @@ export class CatalogController {
     );
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('payment-orders/:id/send')
-  sendPaymentOrder(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.catalog.sendPaymentOrder(this.catalog.requireTenant(t), id);
+  async sendPaymentOrder(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tenantId = await this.guardHardenedWrite(t, user, 'payment-orders');
+    return this.catalog.sendPaymentOrder(tenantId, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Post('payment-orders/:id/pay')
-  payPaymentOrder(@CurrentTenant() t: string | null, @Param('id') id: string) {
-    return this.catalog.payPaymentOrder(this.catalog.requireTenant(t), id);
+  async payPaymentOrder(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tenantId = await this.guardHardenedWrite(t, user, 'payment-orders');
+    return this.catalog.payPaymentOrder(tenantId, id);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
