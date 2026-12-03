@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { SettingsModule } from '../settings/settings.module';
 import { AccrualsController } from './accruals.controller';
 import { AccrualsService } from './accruals.service';
 import { PayrollController } from './payroll.controller';
@@ -24,6 +25,7 @@ import { BonusAccrualsController } from './bonus-accruals.controller';
 import { BonusAccrualsService } from './bonus-accruals.service';
 
 @Module({
+  imports: [SettingsModule],
   controllers: [
     PayrollController,
     AccrualsController,

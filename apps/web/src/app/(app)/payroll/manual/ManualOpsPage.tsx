@@ -6,7 +6,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { confirm } from '@/lib/dialogs';
 import { FilterPanel, useFilterFromUrl } from '@/components/FilterPanel';
 import { runListBulk, togglePage, toggleSelect } from '@/components/ListBulkBar';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateManual } from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { fmtDt, money, type ManualOp } from '@/lib/manual-ops';
 import { ManualFormModal } from './ManualFormModal';
@@ -19,6 +20,7 @@ const COL_COUNT = 9;
 const FILTER_KEYS = ['q', 'number', 'posted', 'from', 'to'] as const;
 
 function ManualInner() {
+  const canWrite = canMutateManual(getSession()?.user?.role);
   const router = useRouter();
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl([...FILTER_KEYS]);
@@ -203,10 +205,12 @@ function ManualInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <Link
             href={`${PATH}/history`}
             className={styles.toolBtn}
@@ -293,7 +297,7 @@ function ManualInner() {
 
       {error ? <p className={styles.error}>{error}</p> : null}
 
-      {selected.size > 0 ? (
+      {canWrite && selected.size > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{selected.size}</strong>
@@ -487,7 +491,7 @@ function ManualInner() {
       </div>
 
       <ManualFormModal
-        open={modalOpen}
+        open={canWrite && modalOpen}
         onClose={closeModal}
         onSaved={(id, openAfter) => {
           closeModal();

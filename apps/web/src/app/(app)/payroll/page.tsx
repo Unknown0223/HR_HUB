@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { ImportPanel } from '@/components/ImportPanel';
 import { PageSubnav } from '@/components/PageSubnav';
 import { StatusBadge } from '@/components/StatusBadge';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutatePayroll } from '@/lib/role-access';
 import { payrollTypeLabel } from '@/lib/payroll-type-labels';
 import { downloadCsv } from '@/lib/csv';
 import { downloadXlsxViaApi } from '@/lib/excel';
@@ -57,6 +58,7 @@ function money(n: string | number) {
 
 export default function PayrollPage() {
   const router = useRouter();
+  const canWrite = canMutatePayroll(getSession()?.user?.role);
   const [tab, setTab] = useUrlParam('tab', 'timesheet', TABS);
   const [kind, setKind] = useUrlParam('kind', '', ['', 'allowance', 'penalty'] as const);
   const [error, setError] = useState('');
@@ -350,13 +352,15 @@ export default function PayrollPage() {
           >
             Excel
           </button>
-          <button
-            type="button"
-            className={styles.btnSecondary}
-            onClick={() => setShowImport((v) => !v)}
-          >
-            {showImport ? 'Скрыть импорт' : 'Импорт'}
-          </button>
+          {canWrite ? (
+            <button
+              type="button"
+              className={styles.btnSecondary}
+              onClick={() => setShowImport((v) => !v)}
+            >
+              {showImport ? 'Скрыть импорт' : 'Импорт'}
+            </button>
+          ) : null}
         </>
       ) : null}
       {tab === 'manual' ? (
@@ -369,13 +373,15 @@ export default function PayrollPage() {
           >
             Excel
           </button>
-          <button
-            type="button"
-            className={styles.btnSecondary}
-            onClick={() => setShowImport((v) => !v)}
-          >
-            {showImport ? 'Скрыть импорт' : 'Импорт'}
-          </button>
+          {canWrite ? (
+            <button
+              type="button"
+              className={styles.btnSecondary}
+              onClick={() => setShowImport((v) => !v)}
+            >
+              {showImport ? 'Скрыть импорт' : 'Импорт'}
+            </button>
+          ) : null}
         </>
       ) : null}
     </div>
@@ -425,7 +431,7 @@ export default function PayrollPage() {
 
       {error ? <p className={styles.error}>{error}</p> : null}
 
-      {tab === 'advances' && showImport ? (
+      {tab === 'advances' && canWrite && showImport ? (
         <div className={styles.panel} style={{ marginBottom: '1rem' }}>
           <ImportPanel
             endpoint="/api/payroll/advances/import"
@@ -435,7 +441,7 @@ export default function PayrollPage() {
         </div>
       ) : null}
 
-      {tab === 'manual' && showImport ? (
+      {tab === 'manual' && canWrite && showImport ? (
         <div className={styles.panel} style={{ marginBottom: '1rem' }}>
           <ImportPanel
             endpoint="/api/payroll/lines/import"
@@ -498,7 +504,7 @@ export default function PayrollPage() {
               Политика доплат
             </button>
           </div>
-          <form className={styles.form} onSubmit={createPolicy} key={kind || 'penalty'}>
+          {canWrite ? <form className={styles.form} onSubmit={createPolicy} key={kind || 'penalty'}>
             <label>
               Код
               <input
@@ -549,29 +555,31 @@ export default function PayrollPage() {
             <button className={styles.btn} type="submit">
               {kind === 'allowance' ? 'Добавить политику доплат' : 'Добавить политику'}
             </button>
-          </form>
+          </form> : null}
         </div>
       ) : null}
 
       {tab === 'periods' ? (
         <div className={styles.panel} style={{ marginBottom: '1rem' }}>
-          <form className={styles.form} onSubmit={createPeriod}>
-            <label>
-              Год
-              <input name="year" type="number" required defaultValue={year} />
-            </label>
-            <label>
-              Месяц
-              <input name="month" type="number" min={1} max={12} required defaultValue={month} />
-            </label>
-            <label>
-              Примечание
-              <input name="note" />
-            </label>
-            <button className={styles.btn} type="submit">
-              Открыть период
-            </button>
-          </form>
+          {canWrite ? (
+            <form className={styles.form} onSubmit={createPeriod}>
+              <label>
+                Год
+                <input name="year" type="number" required defaultValue={year} />
+              </label>
+              <label>
+                Месяц
+                <input name="month" type="number" min={1} max={12} required defaultValue={month} />
+              </label>
+              <label>
+                Примечание
+                <input name="note" />
+              </label>
+              <button className={styles.btn} type="submit">
+                Открыть период
+              </button>
+            </form>
+          ) : null}
         </div>
       ) : null}
 
@@ -598,92 +606,96 @@ export default function PayrollPage() {
 
       {tab === 'advances' ? (
         <div className={styles.panel} style={{ marginBottom: '1rem' }}>
-          <form className={styles.form} onSubmit={createAdvance}>
-            <label>
-              Сотрудник
-              <select name="employeeId" required>
-                {employees.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.lastName} {e.firstName}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Сумма
-              <input name="amount" type="number" required />
-            </label>
-            <label>
-              Период
-              <select name="periodId">
-                <option value="">—</option>
-                {periods.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.year}-{String(p.month).padStart(2, '0')}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Примечание
-              <input name="note" />
-            </label>
-            <button className={styles.btn} type="submit">
-              Выдать аванс
-            </button>
-          </form>
+          {canWrite ? (
+            <form className={styles.form} onSubmit={createAdvance}>
+              <label>
+                Сотрудник
+                <select name="employeeId" required>
+                  {employees.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.lastName} {e.firstName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Сумма
+                <input name="amount" type="number" required />
+              </label>
+              <label>
+                Период
+                <select name="periodId">
+                  <option value="">—</option>
+                  {periods.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.year}-{String(p.month).padStart(2, '0')}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Примечание
+                <input name="note" />
+              </label>
+              <button className={styles.btn} type="submit">
+                Выдать аванс
+              </button>
+            </form>
+          ) : null}
         </div>
       ) : null}
 
       {tab === 'manual' ? (
         <div className={styles.panel} style={{ marginBottom: '1rem' }}>
-          <form className={styles.form} onSubmit={createLine}>
-            <label>
-              Период
-              <select
-                name="periodId"
-                required
-                value={periodId}
-                onChange={(e) => setPeriodId(e.target.value)}
-              >
-                {periods.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.year}-{String(p.month).padStart(2, '0')}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Сотрудник
-              <select name="employeeId" required>
-                {employees.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.lastName} {e.firstName}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Тип
-              <select name="type" defaultValue="bonus">
-                <option value="bonus">bonus</option>
-                <option value="deduction">deduction</option>
-                <option value="overtime">overtime</option>
-                <option value="other">other</option>
-              </select>
-            </label>
-            <label>
-              Сумма (+/−)
-              <input name="amount" type="number" required />
-            </label>
-            <label>
-              Примечание
-              <input name="description" />
-            </label>
-            <button className={styles.btn} type="submit">
-              Добавить
-            </button>
-          </form>
+          {canWrite ? (
+            <form className={styles.form} onSubmit={createLine}>
+              <label>
+                Период
+                <select
+                  name="periodId"
+                  required
+                  value={periodId}
+                  onChange={(e) => setPeriodId(e.target.value)}
+                >
+                  {periods.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.year}-{String(p.month).padStart(2, '0')}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Сотрудник
+                <select name="employeeId" required>
+                  {employees.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.lastName} {e.firstName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Тип
+                <select name="type" defaultValue="bonus">
+                  <option value="bonus">bonus</option>
+                  <option value="deduction">deduction</option>
+                  <option value="overtime">overtime</option>
+                  <option value="other">other</option>
+                </select>
+              </label>
+              <label>
+                Сумма (+/−)
+                <input name="amount" type="number" required />
+              </label>
+              <label>
+                Примечание
+                <input name="description" />
+              </label>
+              <button className={styles.btn} type="submit">
+                Добавить
+              </button>
+            </form>
+          ) : null}
         </div>
       ) : null}
 
@@ -812,7 +824,7 @@ export default function PayrollPage() {
                   <td>{p._count?.lines ?? 0}</td>
                   <td>
                     <span className={styles.rowActions}>
-                      {p.status !== 'closed' ? (
+                      {canWrite && p.status !== 'closed' ? (
                         <button
                           type="button"
                           className={styles.btnSecondary}
@@ -821,7 +833,7 @@ export default function PayrollPage() {
                           Hisoblash
                         </button>
                       ) : null}
-                      {p.status === 'calculated' ? (
+                      {canWrite && p.status === 'calculated' ? (
                         <button
                           type="button"
                           className={styles.btnGhost}
@@ -830,7 +842,7 @@ export default function PayrollPage() {
                           Отмена
                         </button>
                       ) : null}
-                      {p.status === 'closed' ? (
+                      {canWrite && p.status === 'closed' ? (
                         <button
                           type="button"
                           className={styles.btnGhost}
@@ -902,7 +914,7 @@ export default function PayrollPage() {
                   </td>
                   <td>{a.note ?? '—'}</td>
                   <td>
-                    {a.status === 'draft' ? (
+                    {canWrite && a.status === 'draft' ? (
                       <button
                         type="button"
                         className={styles.btnSecondary}
@@ -931,7 +943,7 @@ export default function PayrollPage() {
                   </td>
                   <td>{l.description ?? '—'}</td>
                   <td>
-                    {l.status === 'draft' ? (
+                    {canWrite && l.status === 'draft' ? (
                       <button
                         type="button"
                         className={styles.btnSecondary}

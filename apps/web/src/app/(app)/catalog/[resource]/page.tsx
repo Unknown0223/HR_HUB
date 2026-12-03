@@ -20,6 +20,7 @@ import {
   canMutatePositions,
   canMutateRelatives,
   canMutateRosters,
+  canMutateSalesPolicies,
   canMutateScheduleOverrides,
   canMutateScheduleShifts,
   canMutateTariffApprovals,
@@ -582,7 +583,9 @@ export default function CatalogResourcePage() {
                             ? canMutateRosters(role)
                             : resource === 'schedule-shifts'
                               ? canMutateScheduleShifts(role)
-                              : true;
+                              : resource === 'sales-policies'
+                                ? canMutateSalesPolicies(role)
+                                : true;
   const urlType = searchParams?.get('type') || typeFromFilter;
   const legacy = LEGACY_ROUTES[resource];
   const canExportExcel = !['persons', 'hr-documents'].includes(resource);

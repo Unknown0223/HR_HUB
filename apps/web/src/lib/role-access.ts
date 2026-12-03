@@ -252,6 +252,51 @@ export function canMutateInternalTrips(role?: string | null) {
   return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
 }
 
+/** Периоды и авансы — HR/admins; managers read-only. */
+export function canMutatePayroll(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Заявки на аванс — HR/admins; managers read-only. */
+export function canMutateAdvanceRequests(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Табель — HR/admins; managers read-only. */
+export function canMutateTimesheets(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Все начисления — HR/admins; managers read-only. */
+export function canMutateAccruals(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Ведомость — HR/admins; managers read-only. */
+export function canMutateVedomost(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Ручные операции — HR/admins; managers read-only. */
+export function canMutateManual(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Политики штрафов — HR/admins; managers read-only. */
+export function canMutateFinePolicies(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Политика доплат — HR/admins; managers read-only. */
+export function canMutateAllowancePolicies(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Проценты от продаж — HR/admins; managers read-only. */
+export function canMutateSalesPolicies(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
 /** Bitrix webhook test/sync — portal credential, admins only. */
 export function canOperateTenureBitrix(role?: string | null) {
   return role === 'platform_admin' || role === 'tenant_admin';

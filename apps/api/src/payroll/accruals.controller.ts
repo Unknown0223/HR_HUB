@@ -2,16 +2,19 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   Patch,
   Post,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { Roles } from '../auth/decorators';
 import { AuthUser, CurrentUser } from '../auth/current-user.decorator';
 import { CurrentTenant } from '../tenant/current-tenant.decorator';
+import { SettingsService } from '../settings/settings.service';
 import {
   BulkAccrualIdsDto,
   CreateAccrualDocDto,
@@ -19,154 +22,209 @@ import {
   UpdateAccrualDocDto,
 } from './accruals.dto';
 import { AccrualsService } from './accruals.service';
+import {
+  accrualsPageAllowed,
+  canMutateAccruals,
+  MyAccess,
+} from './payroll-access';
+
+const STAFF = [Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager] as const;
 
 @ApiTags('payroll-accruals')
 @ApiBearerAuth()
 @ApiSecurity('tenant')
 @Controller('payroll/accruals')
 export class AccrualsController {
-  constructor(private readonly accruals: AccrualsService) {}
+  constructor(
+    private readonly accruals: AccrualsService,
+    private readonly settings: SettingsService,
+  ) {}
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  private async getAccess(tenantId: string, user: AuthUser): Promise<MyAccess> {
+    try {
+      return await this.settings.getMyAccess(tenantId, user);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Не удалось проверить права доступа. Повторите позже.',
+      );
+    }
+  }
+
+  private async requirePage(
+    tenantId: string | null,
+    user: AuthUser,
+  ): Promise<string> {
+    const tid = this.accruals.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!accrualsPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Все начисления»');
+    }
+    return tid;
+  }
+
+  private requireWrite(user: AuthUser) {
+    if (!canMutateAccruals(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения начислений');
+    }
+  }
+
+  @Roles(...STAFF)
   @Get()
-  list(@CurrentTenant() tenantId: string | null) {
-    return this.accruals.list(this.accruals.requireTenant(tenantId));
+  async list(@CurrentTenant() tenantId: string | null, @CurrentUser() user: AuthUser) {
+    const tid = await this.requirePage(tenantId, user);
+    return this.accruals.list(tid);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('fill')
-  fill(@CurrentTenant() tenantId: string | null, @Body() dto: FillAccrualDto) {
-    return this.accruals.fill(this.accruals.requireTenant(tenantId), dto);
+  async fill(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: FillAccrualDto,
+  ) {
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.accruals.fill(tid, dto);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('bulk-post')
-  bulkPost(
+  async bulkPost(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Body() dto: BulkAccrualIdsDto,
   ) {
-    return this.accruals.bulk(
-      this.accruals.requireTenant(tenantId),
-      dto.ids ?? [],
-      'post',
-      user?.userId,
-    );
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.accruals.bulk(tid, dto.ids ?? [], 'post', user?.userId);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('bulk-cancel')
-  bulkCancel(
+  async bulkCancel(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Body() dto: BulkAccrualIdsDto,
   ) {
-    return this.accruals.bulk(
-      this.accruals.requireTenant(tenantId),
-      dto.ids ?? [],
-      'cancel',
-      user?.userId,
-    );
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.accruals.bulk(tid, dto.ids ?? [], 'cancel', user?.userId);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('bulk-delete')
-  bulkDelete(
+  async bulkDelete(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: BulkAccrualIdsDto,
   ) {
-    return this.accruals.bulk(
-      this.accruals.requireTenant(tenantId),
-      dto.ids ?? [],
-      'delete',
-    );
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.accruals.bulk(tid, dto.ids ?? [], 'delete');
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post()
-  create(
+  async create(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateAccrualDocDto,
   ) {
-    return this.accruals.create(
-      this.accruals.requireTenant(tenantId),
-      dto,
-      user?.userId,
-    );
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.accruals.create(tid, dto, user?.userId);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(...STAFF)
   @Get(':id/entries')
-  entries(@CurrentTenant() tenantId: string | null, @Param('id') id: string) {
-    return this.accruals.entries(this.accruals.requireTenant(tenantId), id);
+  async entries(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requirePage(tenantId, user);
+    return this.accruals.entries(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(...STAFF)
   @Get(':id/history')
-  history(@CurrentTenant() tenantId: string | null, @Param('id') id: string) {
-    return this.accruals.history(this.accruals.requireTenant(tenantId), id);
+  async history(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requirePage(tenantId, user);
+    return this.accruals.history(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(...STAFF)
   @Get(':id/operations')
-  operations(@CurrentTenant() tenantId: string | null, @Param('id') id: string) {
-    return this.accruals.operations(this.accruals.requireTenant(tenantId), id);
+  async operations(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requirePage(tenantId, user);
+    return this.accruals.operations(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(...STAFF)
   @Get(':id')
-  get(@CurrentTenant() tenantId: string | null, @Param('id') id: string) {
-    return this.accruals.get(this.accruals.requireTenant(tenantId), id);
+  async get(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requirePage(tenantId, user);
+    return this.accruals.get(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Patch(':id')
-  update(
+  async update(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: UpdateAccrualDocDto,
   ) {
-    return this.accruals.update(
-      this.accruals.requireTenant(tenantId),
-      id,
-      dto,
-      user?.userId,
-    );
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.accruals.update(tid, id, dto, user?.userId);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Delete(':id')
-  remove(@CurrentTenant() tenantId: string | null, @Param('id') id: string) {
-    return this.accruals.remove(this.accruals.requireTenant(tenantId), id);
+  async remove(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.accruals.remove(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post(':id/post')
-  post(
+  async post(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.accruals.post(
-      this.accruals.requireTenant(tenantId),
-      id,
-      user?.userId,
-    );
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.accruals.post(tid, id, user?.userId);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post(':id/cancel')
-  cancel(
+  async cancel(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.accruals.cancel(
-      this.accruals.requireTenant(tenantId),
-      id,
-      user?.userId,
-    );
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.accruals.cancel(tid, id, user?.userId);
   }
 }

@@ -1,8 +1,25 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  ForbiddenException,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiQuery, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { Roles } from '../auth/decorators';
 import { AuthUser, CurrentUser } from '../auth/current-user.decorator';
+import {
+  advanceRequestsPageAllowed,
+  canMutateAdvanceRequests,
+  MyAccess,
+} from '../payroll/payroll-access';
+import { SettingsService } from '../settings/settings.service';
 import { CurrentTenant } from '../tenant/current-tenant.decorator';
 import {
   AdvanceLimitDto,
@@ -12,63 +29,119 @@ import {
 } from './advances.dto';
 import { AdvancesService } from './advances.service';
 
+const STAFF = [Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager] as const;
+
 /** HR side: review employees' advance requests and manage the caps. */
 @ApiTags('advance-requests')
 @ApiBearerAuth()
 @ApiSecurity('tenant')
 @Controller('advance-requests')
 export class AdvanceRequestsController {
-  constructor(private readonly advances: AdvancesService) {}
+  constructor(
+    private readonly advances: AdvancesService,
+    private readonly settings: SettingsService,
+  ) {}
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  private async getAccess(tenantId: string, user: AuthUser): Promise<MyAccess> {
+    try {
+      return await this.settings.getMyAccess(tenantId, user);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Не удалось проверить права доступа. Повторите позже.',
+      );
+    }
+  }
+
+  private async requirePage(
+    tenantId: string | null,
+    user: AuthUser,
+  ): Promise<string> {
+    const tid = this.advances.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!advanceRequestsPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Заявки на аванс»');
+    }
+    return tid;
+  }
+
+  private requireWrite(user: AuthUser) {
+    if (!canMutateAdvanceRequests(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения заявок на аванс');
+    }
+  }
+
+  @Roles(...STAFF)
   @Get()
   @ApiQuery({ name: 'status', required: false })
   @ApiQuery({ name: 'q', required: false })
-  list(
+  async list(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('status') status?: string,
     @Query('q') q?: string,
   ) {
-    return this.advances.list(this.advances.requireTenant(tenantId), { status, q });
+    const tid = await this.requirePage(tenantId, user);
+    return this.advances.list(tid, { status, q });
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(...STAFF)
   @Get('limits')
-  listLimits(@CurrentTenant() tenantId: string | null) {
-    return this.advances.listLimits(this.advances.requireTenant(tenantId));
-  }
-
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
-  @Post('limits')
-  createLimit(@CurrentTenant() tenantId: string | null, @Body() dto: AdvanceLimitDto) {
-    return this.advances.createLimit(this.advances.requireTenant(tenantId), dto);
-  }
-
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
-  @Patch('limits/:id')
-  updateLimit(
+  async listLimits(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const tid = await this.requirePage(tenantId, user);
+    return this.advances.listLimits(tid);
+  }
+
+  @Roles(...STAFF)
+  @Post('limits')
+  async createLimit(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: AdvanceLimitDto,
+  ) {
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.advances.createLimit(tid, dto);
+  }
+
+  @Roles(...STAFF)
+  @Patch('limits/:id')
+  async updateLimit(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: UpdateAdvanceLimitDto,
   ) {
-    return this.advances.updateLimit(this.advances.requireTenant(tenantId), id, dto);
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.advances.updateLimit(tid, id, dto);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Delete('limits/:id')
-  removeLimit(@CurrentTenant() tenantId: string | null, @Param('id') id: string) {
-    return this.advances.removeLimit(this.advances.requireTenant(tenantId), id);
+  async removeLimit(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.advances.removeLimit(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Patch(':id/review')
-  review(
+  async review(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: ReviewAdvanceRequestDto,
   ) {
-    return this.advances.review(this.advances.requireTenant(tenantId), id, dto, user);
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.advances.review(tid, id, dto, user);
   }
 }
 

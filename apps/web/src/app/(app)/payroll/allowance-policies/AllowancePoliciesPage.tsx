@@ -4,7 +4,8 @@ import { confirm } from '@/lib/dialogs';
 import { Fragment, Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FilterPanel, matchesFilterValue, useFilterFromUrl } from '@/components/FilterPanel';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateAllowancePolicies } from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { formatMonthRu } from '@/lib/fine-policies';
 import {
@@ -24,6 +25,7 @@ const FILTER_KEYS = ['q', 'name', 'month', 'isActive', 'divisionId', 'scheduleId
 type Opt = { id: string; label: string };
 
 function AllowancePoliciesInner() {
+  const canWrite = canMutateAllowancePolicies(getSession()?.user?.role);
   const router = useRouter();
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl([...FILTER_KEYS]);
@@ -115,7 +117,7 @@ function AllowancePoliciesInner() {
   }, [q]);
 
   useEffect(() => {
-    if (searchParams.get('create') === '1') setModalOpen(true);
+    if (canWrite && searchParams.get('create') === '1') setModalOpen(true);
   }, [searchParams]);
 
   async function load() {
@@ -333,14 +335,16 @@ function AllowancePoliciesInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button
-            type="button"
-            className={styles.createBtn}
-            onClick={() => setModalOpen(true)}
-          >
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button
+              type="button"
+              className={styles.createBtn}
+              onClick={() => setModalOpen(true)}
+            >
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
         </div>
 
         <div className={styles.rightTools}>
@@ -391,7 +395,7 @@ function AllowancePoliciesInner() {
 
       {error ? <p className={styles.error}>{error}</p> : null}
 
-      {selected.size > 0 ? (
+      {canWrite && selected.size > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{selected.size}</strong>
@@ -520,7 +524,7 @@ function AllowancePoliciesInner() {
                         )}
                       </td>
                     </tr>
-                    {open ? (
+                    {open && canWrite ? (
                       <tr className={styles.actionsRow}>
                         <td colSpan={colCount}>
                           <div className={styles.rowActions}>
@@ -605,7 +609,7 @@ function AllowancePoliciesInner() {
       </div>
 
       <AllowancePolicyFormModal
-        open={modalOpen}
+        open={canWrite && modalOpen}
         scope={scope}
         onClose={closeModal}
         onSaved={(id, openAfter) => {

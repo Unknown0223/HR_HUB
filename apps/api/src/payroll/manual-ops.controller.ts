@@ -1,117 +1,192 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  ForbiddenException,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { Roles } from '../auth/decorators';
 import { AuthUser, CurrentUser } from '../auth/current-user.decorator';
 import { CurrentTenant } from '../tenant/current-tenant.decorator';
+import { SettingsService } from '../settings/settings.service';
+import { BulkIdsDto, bulkRun } from './bulk-ids.dto';
 import { CreateManualOpDto, UpdateManualOpDto } from './manual-ops.dto';
 import { ManualOpsService } from './manual-ops.service';
-import { BulkIdsDto, bulkRun } from './bulk-ids.dto';
+import { canMutateManual, manualPageAllowed, MyAccess } from './payroll-access';
+
+const STAFF = [Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager] as const;
 
 @ApiTags('payroll-manual-ops')
 @ApiBearerAuth()
 @ApiSecurity('tenant')
 @Controller('payroll/manual-ops')
 export class ManualOpsController {
-  constructor(private readonly ops: ManualOpsService) {}
+  constructor(
+    private readonly ops: ManualOpsService,
+    private readonly settings: SettingsService,
+  ) {}
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
-  @Get()
-  list(@CurrentTenant() tenantId: string | null) {
-    return this.ops.list(this.ops.requireTenant(tenantId));
+  private async getAccess(tenantId: string, user: AuthUser): Promise<MyAccess> {
+    try {
+      return await this.settings.getMyAccess(tenantId, user);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Не удалось проверить права доступа. Повторите позже.',
+      );
+    }
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  private async requirePage(
+    tenantId: string | null,
+    user: AuthUser,
+  ): Promise<string> {
+    const tid = this.ops.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!manualPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Ручные операции»');
+    }
+    return tid;
+  }
+
+  private requireWrite(user: AuthUser) {
+    if (!canMutateManual(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения ручных операций');
+    }
+  }
+
+  @Roles(...STAFF)
+  @Get()
+  async list(@CurrentTenant() tenantId: string | null, @CurrentUser() user: AuthUser) {
+    const tid = await this.requirePage(tenantId, user);
+    return this.ops.list(tid);
+  }
+
+  @Roles(...STAFF)
   @Get('history')
-  history(
+  async history(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('opId') opId?: string,
     @Query('from') from?: string,
     @Query('to') to?: string,
     @Query('q') q?: string,
   ) {
-    return this.ops.history(this.ops.requireTenant(tenantId), { opId, from, to, search: q });
+    const tid = await this.requirePage(tenantId, user);
+    return this.ops.history(tid, { opId, from, to, search: q });
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('bulk-post')
-  bulkPost(
+  async bulkPost(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Body() dto: BulkIdsDto,
   ) {
-    const tid = this.ops.requireTenant(tenantId);
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
     return bulkRun(dto.ids, (id) => this.ops.post(tid, id, user?.userId));
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('bulk-unpost')
-  bulkUnpost(
+  async bulkUnpost(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Body() dto: BulkIdsDto,
   ) {
-    const tid = this.ops.requireTenant(tenantId);
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
     return bulkRun(dto.ids, (id) => this.ops.unpost(tid, id, user?.userId));
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('bulk-delete')
-  bulkDelete(@CurrentTenant() tenantId: string | null, @Body() dto: BulkIdsDto) {
-    const tid = this.ops.requireTenant(tenantId);
+  async bulkDelete(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: BulkIdsDto,
+  ) {
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
     return bulkRun(dto.ids, (id) => this.ops.remove(tid, id));
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post()
-  create(
+  async create(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateManualOpDto,
   ) {
-    return this.ops.create(this.ops.requireTenant(tenantId), dto, user?.userId);
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.ops.create(tid, dto, user?.userId);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(...STAFF)
   @Get(':id')
-  get(@CurrentTenant() tenantId: string | null, @Param('id') id: string) {
-    return this.ops.get(this.ops.requireTenant(tenantId), id);
+  async get(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requirePage(tenantId, user);
+    return this.ops.get(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Patch(':id')
-  update(
+  async update(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: UpdateManualOpDto,
   ) {
-    return this.ops.update(this.ops.requireTenant(tenantId), id, dto, user?.userId);
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.ops.update(tid, id, dto, user?.userId);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Delete(':id')
-  remove(@CurrentTenant() tenantId: string | null, @Param('id') id: string) {
-    return this.ops.remove(this.ops.requireTenant(tenantId), id);
+  async remove(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.ops.remove(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post(':id/post')
-  post(
+  async post(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.ops.post(this.ops.requireTenant(tenantId), id, user?.userId);
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.ops.post(tid, id, user?.userId);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post(':id/unpost')
-  unpost(
+  async unpost(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.ops.unpost(this.ops.requireTenant(tenantId), id, user?.userId);
+    const tid = await this.requirePage(tenantId, user);
+    this.requireWrite(user);
+    return this.ops.unpost(tid, id, user?.userId);
   }
 }

@@ -6,7 +6,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { confirm } from '@/lib/dialogs';
 import { FilterPanel, useFilterFromUrl } from '@/components/FilterPanel';
 import { runListBulk, togglePage, toggleSelect } from '@/components/ListBulkBar';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateVedomost } from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import {
   fmtDate,
@@ -25,6 +26,7 @@ const COL_COUNT = 7;
 const FILTER_KEYS = ['q', 'number', 'status', 'from', 'to'] as const;
 
 function VedomostInner() {
+  const canWrite = canMutateVedomost(getSession()?.user?.role);
   const router = useRouter();
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl([...FILTER_KEYS]);
@@ -214,35 +216,39 @@ function VedomostInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button
-            type="button"
-            className={styles.createBtn}
-            onClick={() => openCreate('vedomost')}
-          >
-            <i className="fas fa-plus" aria-hidden />
-            Добавить ведомость
-          </button>
-          <div className={styles.createMenuWrap}>
+          {canWrite ? (
             <button
               type="button"
               className={styles.createBtn}
-              onClick={() => setAdvanceOpen((v) => !v)}
+              onClick={() => openCreate('vedomost')}
             >
               <i className="fas fa-plus" aria-hidden />
-              Добавить аванс
-              <i className="fas fa-caret-down" aria-hidden />
+              Добавить ведомость
             </button>
-            {advanceOpen ? (
-              <div className={styles.createMenu}>
-                <button
-                  type="button"
-                  onClick={() => openCreate('advance_salary')}
-                >
-                  Аванс по официальному окладу
-                </button>
-              </div>
-            ) : null}
-          </div>
+          ) : null}
+          {canWrite ? (
+            <div className={styles.createMenuWrap}>
+              <button
+                type="button"
+                className={styles.createBtn}
+                onClick={() => setAdvanceOpen((v) => !v)}
+              >
+                <i className="fas fa-plus" aria-hidden />
+                Добавить аванс
+                <i className="fas fa-caret-down" aria-hidden />
+              </button>
+              {advanceOpen ? (
+                <div className={styles.createMenu}>
+                  <button
+                    type="button"
+                    onClick={() => openCreate('advance_salary')}
+                  >
+                    Аванс по официальному окладу
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           <Link
             href={`${PATH}/history`}
             className={styles.toolBtn}
@@ -338,7 +344,7 @@ function VedomostInner() {
 
       {error ? <p className={styles.error}>{error}</p> : null}
 
-      {selected.size > 0 ? (
+      {canWrite && selected.size > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{selected.size}</strong>
@@ -528,7 +534,7 @@ function VedomostInner() {
       </div>
 
       <SheetFormModal
-        open={modalOpen}
+        open={canWrite && modalOpen}
         initialKind={createKind}
         onClose={closeModal}
         onSaved={(id, openAfter) => {

@@ -7,7 +7,8 @@ import { confirm } from '@/lib/dialogs';
 import { FilterPanel, matchesFilterValue, useFilterFromUrl } from '@/components/FilterPanel';
 import { MonthPeriodPicker } from '@/components/MonthPeriodPicker';
 import { runListBulk, togglePage, toggleSelect } from '@/components/ListBulkBar';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateAccruals } from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import {
   ACCRUAL_KINDS,
@@ -29,6 +30,7 @@ const FILTER_KEYS = ['q', 'number', 'posted', 'from', 'to', 'kind', 'month', 'di
 type DivOpt = { id: string; label: string };
 
 function AccrualsInner() {
+  const canWrite = canMutateAccruals(getSession()?.user?.role);
   const router = useRouter();
   const searchParams = useSearchParams();
   const tab = searchParams.get('tab') === 'orders' ? 'orders' : 'accruals';
@@ -270,10 +272,12 @@ function AccrualsInner() {
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
           {tab === 'accruals' ? (
-            <button type="button" className={styles.createBtn} onClick={openCreate}>
-              <i className="fas fa-plus" aria-hidden />
-              Создать
-            </button>
+            canWrite ? (
+              <button type="button" className={styles.createBtn} onClick={openCreate}>
+                <i className="fas fa-plus" aria-hidden />
+                Создать
+              </button>
+            ) : null
           ) : (
             <Link href="/catalog/payment-orders" className={styles.createBtn}>
               <i className="fas fa-plus" aria-hidden />
@@ -367,7 +371,7 @@ function AccrualsInner() {
 
       {error ? <p className={styles.error}>{error}</p> : null}
 
-      {tab === 'accruals' && selected.size > 0 ? (
+      {tab === 'accruals' && canWrite && selected.size > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{selected.size}</strong>
@@ -624,7 +628,7 @@ function AccrualsInner() {
       )}
 
       <AccrualFormModal
-        open={modalOpen}
+        open={canWrite && modalOpen}
         initialKind={searchParams.get('createKind')}
         onClose={closeModal}
         onSaved={(id, openAfter) => {

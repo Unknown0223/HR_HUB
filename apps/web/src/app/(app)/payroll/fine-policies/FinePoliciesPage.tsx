@@ -4,7 +4,7 @@ import { confirm } from '@/lib/dialogs';
 import { Fragment, Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FilterPanel, matchesFilterValue, useFilterFromUrl } from '@/components/FilterPanel';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
 import {
   FINE_SCOPE_TABS,
@@ -13,6 +13,7 @@ import {
   type FinePolicyRow,
   type FineScope,
 } from '@/lib/fine-policies';
+import { canMutateFinePolicies } from '@/lib/role-access';
 import { FinePolicyFormModal } from './FinePolicyFormModal';
 import styles from './page.module.css';
 import shared from '../../../page-shared.module.css';
@@ -27,6 +28,7 @@ function FinePoliciesInner() {
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const q = filters.q;
   const scope: FineScope = parseFineScope(searchParams.get('tab'));
+  const canWrite = canMutateFinePolicies(getSession()?.user?.role);
 
   const [rows, setRows] = useState<FinePolicyRow[]>([]);
   const [error, setError] = useState('');
@@ -113,7 +115,7 @@ function FinePoliciesInner() {
   }, [q]);
 
   useEffect(() => {
-    if (searchParams.get('create') === '1') setModalOpen(true);
+    if (canWrite && searchParams.get('create') === '1') setModalOpen(true);
   }, [searchParams]);
 
   async function load() {
@@ -317,14 +319,16 @@ function FinePoliciesInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button
-            type="button"
-            className={styles.createBtn}
-            onClick={() => setModalOpen(true)}
-          >
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button
+              type="button"
+              className={styles.createBtn}
+              onClick={() => setModalOpen(true)}
+            >
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
         </div>
 
         <div className={styles.rightTools}>
@@ -375,7 +379,7 @@ function FinePoliciesInner() {
 
       {error ? <p className={styles.error}>{error}</p> : null}
 
-      {selected.size > 0 ? (
+      {canWrite && selected.size > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{selected.size}</strong>
@@ -510,7 +514,7 @@ function FinePoliciesInner() {
                         )}
                       </td>
                     </tr>
-                    {open ? (
+                    {open && canWrite ? (
                       <tr className={styles.actionsRow}>
                         <td colSpan={colCount}>
                           <div className={styles.rowActions}>
@@ -595,7 +599,7 @@ function FinePoliciesInner() {
       </div>
 
       <FinePolicyFormModal
-        open={modalOpen}
+        open={canWrite && modalOpen}
         scope={scope}
         onClose={closeModal}
         onSaved={(id, openAfter) => {

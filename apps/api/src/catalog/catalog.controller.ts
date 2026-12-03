@@ -118,6 +118,11 @@ import {
   scheduleOverridesPageAllowed,
   scheduleShiftsPageAllowed,
 } from './schedules-access';
+import {
+  canMutateSalesPolicies,
+  isPayrollStaffRole,
+  salesPoliciesPageAllowed,
+} from '../payroll/payroll-access';
 
 const PAGE_HARDENED = new Set([
   'gph-contracts',
@@ -142,6 +147,7 @@ const PAGE_HARDENED = new Set([
   'position-schedules',
   'rosters',
   'schedule-shifts',
+  'sales-policies',
 ]);
 
 @ApiTags('catalog')
@@ -189,6 +195,9 @@ export class CatalogController {
     if (resource === 'rosters') return 'Нет доступа к разделу «Расписания»';
     if (resource === 'schedule-shifts') {
       return 'Нет доступа к разделу «Список смен расписания»';
+    }
+    if (resource === 'sales-policies') {
+      return 'Нет доступа к разделу «Проценты от продаж»';
     }
     return 'Нет доступа к разделу';
   }
@@ -254,6 +263,9 @@ export class CatalogController {
     if (resource === 'schedule-shifts') {
       return 'Недостаточно прав для изменения смен расписания';
     }
+    if (resource === 'sales-policies') {
+      return 'Недостаточно прав для изменения процентов от продаж';
+    }
     return 'Недостаточно прав для изменения';
   }
 
@@ -286,6 +298,7 @@ export class CatalogController {
     ) {
       return isSchedulesStaffRole(role);
     }
+    if (resource === 'sales-policies') return isPayrollStaffRole(role);
     return true;
   }
 
@@ -314,6 +327,7 @@ export class CatalogController {
     if (resource === 'position-schedules') return positionSchedulesPageAllowed(access);
     if (resource === 'rosters') return rostersPageAllowed(access);
     if (resource === 'schedule-shifts') return scheduleShiftsPageAllowed(access);
+    if (resource === 'sales-policies') return salesPoliciesPageAllowed(access);
     return true;
   }
 
@@ -342,6 +356,7 @@ export class CatalogController {
     if (resource === 'position-schedules') return canMutatePositionSchedules(role);
     if (resource === 'rosters') return canMutateRosters(role);
     if (resource === 'schedule-shifts') return canMutateScheduleShifts(role);
+    if (resource === 'sales-policies') return canMutateSalesPolicies(role);
     return true;
   }
 

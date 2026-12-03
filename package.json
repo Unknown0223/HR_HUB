@@ -157,7 +157,17 @@
     "smoke:pages-45-overtime-requests": "node scripts/smoke-pages-45-overtime-requests.js",
     "smoke:pages-46-location-requests": "node scripts/smoke-pages-46-location-requests.js",
     "smoke:pages-47-internal-trips": "node scripts/smoke-pages-47-internal-trips.js",
-    "smoke:pages-requests-deep": "node scripts/smoke-pages-requests-deep-verify.js"
+    "smoke:pages-requests-deep": "node scripts/smoke-pages-requests-deep-verify.js",
+    "smoke:pages-48-payroll": "node scripts/smoke-pages-48-payroll.js",
+    "smoke:pages-49-advance-requests": "node scripts/smoke-pages-49-advance-requests.js",
+    "smoke:pages-50-timesheets": "node scripts/smoke-pages-50-timesheets.js",
+    "smoke:pages-51-accruals": "node scripts/smoke-pages-51-accruals.js",
+    "smoke:pages-52-vedomost": "node scripts/smoke-pages-52-vedomost.js",
+    "smoke:pages-53-manual": "node scripts/smoke-pages-53-manual.js",
+    "smoke:pages-54-fine-policies": "node scripts/smoke-pages-54-fine-policies.js",
+    "smoke:pages-55-allowance-policies": "node scripts/smoke-pages-55-allowance-policies.js",
+    "smoke:pages-56-sales-policies": "node scripts/smoke-pages-56-sales-policies.js",
+    "smoke:pages-payroll-deep": "node scripts/smoke-pages-payroll-deep-verify.js"
   },
   "engines": {
     "node": ">=20"

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { apiFetch, getSession } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { canMutateAdvanceRequests } from '@/lib/role-access';
 import { FormModal } from '@/components/FormModal';
 import modal from '@/components/form-modal.module.css';
 import shared from '../../../page-shared.module.css';
@@ -76,7 +77,8 @@ export function AdvanceRequestsPage() {
     statusParam === null ? 'pending' : (statusParam as Status | '');
 
   const role = getSession()?.user?.role;
-  const canReview = role === 'platform_admin' || role === 'tenant_admin' || role === 'hr';
+  const canWrite = canMutateAdvanceRequests(role);
+  const canReview = canWrite;
 
   const [rows, setRows] = useState<RequestRow[]>([]);
   const [loading, setLoading] = useState(true);

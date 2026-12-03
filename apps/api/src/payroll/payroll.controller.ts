@@ -2,12 +2,14 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   Patch,
   Post,
   Query,
   Res,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiQuery, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
@@ -17,6 +19,7 @@ import { AuthUser, CurrentUser } from '../auth/current-user.decorator';
 import { CurrentTenant } from '../tenant/current-tenant.decorator';
 import { sendExcelAttachment } from '../common/excel';
 import { ImportRowsDto } from '../common/import.dto';
+import { SettingsService } from '../settings/settings.service';
 import {
   BulkFinePolicyIdsDto,
   CalculatePeriodDto,
@@ -33,559 +36,910 @@ import {
   UpdateFinePolicyDto,
   UpdateTimesheetSheetDto,
 } from './dto';
+import {
+  allowancePoliciesPageAllowed,
+  canMutateAllowancePolicies,
+  canMutateFinePolicies,
+  canMutatePayroll,
+  canMutateTimesheets,
+  finePoliciesPageAllowed,
+  MyAccess,
+  payrollPageAllowed,
+  timesheetsPageAllowed,
+} from './payroll-access';
 import { PayrollService } from './payroll.service';
+
+const STAFF = [Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager] as const;
 
 @ApiTags('payroll')
 @ApiBearerAuth()
 @ApiSecurity('tenant')
 @Controller('payroll')
 export class PayrollController {
-  constructor(private readonly payroll: PayrollService) {}
+  constructor(
+    private readonly payroll: PayrollService,
+    private readonly settings: SettingsService,
+  ) {}
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
-  @Get('policies')
-  listPolicies(@CurrentTenant() tenantId: string | null) {
-    return this.payroll.listPolicies(this.payroll.requireTenant(tenantId));
+  private async getAccess(tenantId: string, user: AuthUser): Promise<MyAccess> {
+    try {
+      return await this.settings.getMyAccess(tenantId, user);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Не удалось проверить права доступа. Повторите позже.',
+      );
+    }
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
-  @Post('policies')
-  createPolicy(
+  private async requireAccess(
+    tenantId: string | null,
+    user: AuthUser,
+    allowed: (access: MyAccess) => boolean,
+    deny: string,
+  ): Promise<string> {
+    const tid = this.payroll.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!allowed(access)) throw new ForbiddenException(deny);
+    return tid;
+  }
+
+  private requireMutate(ok: boolean, deny: string) {
+    if (!ok) throw new ForbiddenException(deny);
+  }
+
+  @Roles(...STAFF)
+  @Get('policies')
+  async listPolicies(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      payrollPageAllowed,
+      'Нет доступа к разделу «Периоды и авансы»',
+    );
+    return this.payroll.listPolicies(tid);
+  }
+
+  @Roles(...STAFF)
+  @Post('policies')
+  async createPolicy(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: CreatePolicyDto,
   ) {
-    return this.payroll.createPolicy(this.payroll.requireTenant(tenantId), dto);
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      payrollPageAllowed,
+      'Нет доступа к разделу «Периоды и авансы»',
+    );
+    this.requireMutate(canMutatePayroll(user.role), 'Недостаточно прав для изменения зарплаты');
+    return this.payroll.createPolicy(tid, dto);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(...STAFF)
   @Get('fine-policies')
   @ApiQuery({ name: 'scope', required: false })
-  listFinePolicies(
+  async listFinePolicies(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('scope') scope?: string,
   ) {
-    return this.payroll.listFinePolicies(
-      this.payroll.requireTenant(tenantId),
-      scope,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      finePoliciesPageAllowed,
+      'Нет доступа к разделу «Политики штрафов»',
     );
+    return this.payroll.listFinePolicies(tid, scope);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('fine-policies')
-  createFinePolicy(
+  async createFinePolicy(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: CreateFinePolicyDto,
   ) {
-    return this.payroll.createFinePolicy(
-      this.payroll.requireTenant(tenantId),
-      dto,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      finePoliciesPageAllowed,
+      'Нет доступа к разделу «Политики штрафов»',
     );
+    this.requireMutate(
+      canMutateFinePolicies(user.role),
+      'Недостаточно прав для изменения политик штрафов',
+    );
+    return this.payroll.createFinePolicy(tid, dto);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('fine-policies/bulk-delete')
-  bulkDeleteFinePolicies(
+  async bulkDeleteFinePolicies(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: BulkFinePolicyIdsDto,
   ) {
-    return this.payroll.bulkDeleteFinePolicies(
-      this.payroll.requireTenant(tenantId),
-      dto.ids ?? [],
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      finePoliciesPageAllowed,
+      'Нет доступа к разделу «Политики штрафов»',
     );
+    this.requireMutate(
+      canMutateFinePolicies(user.role),
+      'Недостаточно прав для изменения политик штрафов',
+    );
+    return this.payroll.bulkDeleteFinePolicies(tid, dto.ids ?? []);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(...STAFF)
   @Get('fine-policies/:id')
-  getFinePolicy(
+  async getFinePolicy(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.payroll.getFinePolicy(this.payroll.requireTenant(tenantId), id);
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      finePoliciesPageAllowed,
+      'Нет доступа к разделу «Политики штрафов»',
+    );
+    return this.payroll.getFinePolicy(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Patch('fine-policies/:id')
-  updateFinePolicy(
+  async updateFinePolicy(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: UpdateFinePolicyDto,
   ) {
-    return this.payroll.updateFinePolicy(
-      this.payroll.requireTenant(tenantId),
-      id,
-      dto,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      finePoliciesPageAllowed,
+      'Нет доступа к разделу «Политики штрафов»',
     );
+    this.requireMutate(
+      canMutateFinePolicies(user.role),
+      'Недостаточно прав для изменения политик штрафов',
+    );
+    return this.payroll.updateFinePolicy(tid, id, dto);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Delete('fine-policies/:id')
-  deleteFinePolicy(
+  async deleteFinePolicy(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.payroll.deleteFinePolicy(
-      this.payroll.requireTenant(tenantId),
-      id,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      finePoliciesPageAllowed,
+      'Нет доступа к разделу «Политики штрафов»',
     );
+    this.requireMutate(
+      canMutateFinePolicies(user.role),
+      'Недостаточно прав для изменения политик штрафов',
+    );
+    return this.payroll.deleteFinePolicy(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('fine-policies/:id/copy')
-  copyFinePolicy(
+  async copyFinePolicy(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.payroll.copyFinePolicy(this.payroll.requireTenant(tenantId), id);
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      finePoliciesPageAllowed,
+      'Нет доступа к разделу «Политики штрафов»',
+    );
+    this.requireMutate(
+      canMutateFinePolicies(user.role),
+      'Недостаточно прав для изменения политик штрафов',
+    );
+    return this.payroll.copyFinePolicy(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(...STAFF)
   @Get('allowance-policies')
   @ApiQuery({ name: 'scope', required: false })
-  listAllowancePolicies(
+  async listAllowancePolicies(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('scope') scope?: string,
   ) {
-    return this.payroll.listAllowancePolicies(
-      this.payroll.requireTenant(tenantId),
-      scope,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      allowancePoliciesPageAllowed,
+      'Нет доступа к разделу «Политика доплат»',
     );
+    return this.payroll.listAllowancePolicies(tid, scope);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('allowance-policies')
-  createAllowancePolicy(
+  async createAllowancePolicy(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: CreateAllowancePolicyDto,
   ) {
-    return this.payroll.createAllowancePolicy(
-      this.payroll.requireTenant(tenantId),
-      dto,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      allowancePoliciesPageAllowed,
+      'Нет доступа к разделу «Политика доплат»',
     );
+    this.requireMutate(
+      canMutateAllowancePolicies(user.role),
+      'Недостаточно прав для изменения политик доплат',
+    );
+    return this.payroll.createAllowancePolicy(tid, dto);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('allowance-policies/bulk-delete')
-  bulkDeleteAllowancePolicies(
+  async bulkDeleteAllowancePolicies(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: BulkFinePolicyIdsDto,
   ) {
-    return this.payroll.bulkDeleteAllowancePolicies(
-      this.payroll.requireTenant(tenantId),
-      dto.ids ?? [],
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      allowancePoliciesPageAllowed,
+      'Нет доступа к разделу «Политика доплат»',
     );
+    this.requireMutate(
+      canMutateAllowancePolicies(user.role),
+      'Недостаточно прав для изменения политик доплат',
+    );
+    return this.payroll.bulkDeleteAllowancePolicies(tid, dto.ids ?? []);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(...STAFF)
   @Get('allowance-policies/:id')
-  getAllowancePolicy(
+  async getAllowancePolicy(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.payroll.getAllowancePolicy(
-      this.payroll.requireTenant(tenantId),
-      id,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      allowancePoliciesPageAllowed,
+      'Нет доступа к разделу «Политика доплат»',
     );
+    return this.payroll.getAllowancePolicy(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Patch('allowance-policies/:id')
-  updateAllowancePolicy(
+  async updateAllowancePolicy(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: UpdateAllowancePolicyDto,
   ) {
-    return this.payroll.updateAllowancePolicy(
-      this.payroll.requireTenant(tenantId),
-      id,
-      dto,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      allowancePoliciesPageAllowed,
+      'Нет доступа к разделу «Политика доплат»',
     );
+    this.requireMutate(
+      canMutateAllowancePolicies(user.role),
+      'Недостаточно прав для изменения политик доплат',
+    );
+    return this.payroll.updateAllowancePolicy(tid, id, dto);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Delete('allowance-policies/:id')
-  deleteAllowancePolicy(
+  async deleteAllowancePolicy(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.payroll.deleteAllowancePolicy(
-      this.payroll.requireTenant(tenantId),
-      id,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      allowancePoliciesPageAllowed,
+      'Нет доступа к разделу «Политика доплат»',
     );
+    this.requireMutate(
+      canMutateAllowancePolicies(user.role),
+      'Недостаточно прав для изменения политик доплат',
+    );
+    return this.payroll.deleteAllowancePolicy(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('allowance-policies/:id/copy')
-  copyAllowancePolicy(
+  async copyAllowancePolicy(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.payroll.copyAllowancePolicy(
-      this.payroll.requireTenant(tenantId),
-      id,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      allowancePoliciesPageAllowed,
+      'Нет доступа к разделу «Политика доплат»',
     );
+    this.requireMutate(
+      canMutateAllowancePolicies(user.role),
+      'Недостаточно прав для изменения политик доплат',
+    );
+    return this.payroll.copyAllowancePolicy(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(...STAFF)
   @Get('periods')
-  listPeriods(@CurrentTenant() tenantId: string | null) {
-    return this.payroll.listPeriods(this.payroll.requireTenant(tenantId));
+  async listPeriods(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      payrollPageAllowed,
+      'Нет доступа к разделу «Периоды и авансы»',
+    );
+    return this.payroll.listPeriods(tid);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('periods')
-  createPeriod(
+  async createPeriod(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: CreatePeriodDto,
   ) {
-    return this.payroll.createPeriod(this.payroll.requireTenant(tenantId), dto);
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      payrollPageAllowed,
+      'Нет доступа к разделу «Периоды и авансы»',
+    );
+    this.requireMutate(canMutatePayroll(user.role), 'Недостаточно прав для изменения зарплаты');
+    return this.payroll.createPeriod(tid, dto);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(...STAFF)
   @Get('periods/:id')
-  getPeriod(
+  async getPeriod(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.payroll.getPeriod(this.payroll.requireTenant(tenantId), id);
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      payrollPageAllowed,
+      'Нет доступа к разделу «Периоды и авансы»',
+    );
+    return this.payroll.getPeriod(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('periods/:id/calculate')
-  calculate(
+  async calculate(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: CalculatePeriodDto,
   ) {
-    return this.payroll.calculatePeriod(
-      this.payroll.requireTenant(tenantId),
-      id,
-      dto,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      payrollPageAllowed,
+      'Нет доступа к разделу «Периоды и авансы»',
     );
+    this.requireMutate(canMutatePayroll(user.role), 'Недостаточно прав для изменения зарплаты');
+    return this.payroll.calculatePeriod(tid, id, dto);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Patch('periods/:id/close')
-  closePeriod(
+  async closePeriod(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.payroll.closePeriod(this.payroll.requireTenant(tenantId), id);
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      payrollPageAllowed,
+      'Нет доступа к разделу «Периоды и авансы»',
+    );
+    this.requireMutate(canMutatePayroll(user.role), 'Недостаточно прав для изменения зарплаты');
+    return this.payroll.closePeriod(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Patch('periods/:id/reopen')
-  reopenPeriod(
+  async reopenPeriod(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.payroll.reopenPeriod(this.payroll.requireTenant(tenantId), id);
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      payrollPageAllowed,
+      'Нет доступа к разделу «Периоды и авансы»',
+    );
+    this.requireMutate(canMutatePayroll(user.role), 'Недостаточно прав для изменения зарплаты');
+    return this.payroll.reopenPeriod(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(...STAFF)
   @Get('periods/:id/vedomost')
-  vedomost(
+  async vedomost(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.payroll.vedomost(this.payroll.requireTenant(tenantId), id);
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      payrollPageAllowed,
+      'Нет доступа к разделу «Периоды и авансы»',
+    );
+    return this.payroll.vedomost(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('lines')
-  createLine(
+  async createLine(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: CreateManualLineDto,
   ) {
-    return this.payroll.createManualLine(
-      this.payroll.requireTenant(tenantId),
-      dto,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      payrollPageAllowed,
+      'Нет доступа к разделу «Периоды и авансы»',
     );
+    this.requireMutate(canMutatePayroll(user.role), 'Недостаточно прав для изменения зарплаты');
+    return this.payroll.createManualLine(tid, dto);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('lines/import')
   @ApiBody({
     type: ImportRowsDto,
     description:
       'Rows: periodId OR year+month, employeeTabNumber OR employeeId, type? (default other), amount, description?',
   })
-  importLines(
+  async importLines(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() body: ImportRowsDto,
   ) {
-    return this.payroll.importLines(
-      this.payroll.requireTenant(tenantId),
-      body.rows ?? [],
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      payrollPageAllowed,
+      'Нет доступа к разделу «Периоды и авансы»',
     );
+    this.requireMutate(canMutatePayroll(user.role), 'Недостаточно прав для изменения зарплаты');
+    return this.payroll.importLines(tid, body.rows ?? []);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(...STAFF)
   @Get('lines/export.xlsx')
   @ApiQuery({ name: 'periodId', required: true })
   async exportLines(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('periodId') periodId: string,
     @Res() res?: Response,
   ) {
-    const { buffer, filename } = await this.payroll.exportLinesXlsx(
-      this.payroll.requireTenant(tenantId),
-      periodId,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      payrollPageAllowed,
+      'Нет доступа к разделу «Периоды и авансы»',
     );
+    const { buffer, filename } = await this.payroll.exportLinesXlsx(tid, periodId);
     sendExcelAttachment(res!, buffer, filename);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(...STAFF)
   @Get('lines')
   @ApiQuery({ name: 'periodId', required: true })
-  listLines(
+  async listLines(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('periodId') periodId: string,
   ) {
-    return this.payroll.listLines(
-      this.payroll.requireTenant(tenantId),
-      periodId,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      payrollPageAllowed,
+      'Нет доступа к разделу «Периоды и авансы»',
     );
+    return this.payroll.listLines(tid, periodId);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('lines/:id/post')
-  postLine(
+  async postLine(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.payroll.postPayrollLine(this.payroll.requireTenant(tenantId), id);
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      payrollPageAllowed,
+      'Нет доступа к разделу «Периоды и авансы»',
+    );
+    this.requireMutate(canMutatePayroll(user.role), 'Недостаточно прав для изменения зарплаты');
+    return this.payroll.postPayrollLine(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('lines/:id/cancel')
-  cancelLine(
+  async cancelLine(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.payroll.cancelPayrollLine(this.payroll.requireTenant(tenantId), id);
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      payrollPageAllowed,
+      'Нет доступа к разделу «Периоды и авансы»',
+    );
+    this.requireMutate(canMutatePayroll(user.role), 'Недостаточно прав для изменения зарплаты');
+    return this.payroll.cancelPayrollLine(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(...STAFF)
   @Get('advances')
-  listAdvances(@CurrentTenant() tenantId: string | null) {
-    return this.payroll.listAdvances(this.payroll.requireTenant(tenantId));
+  async listAdvances(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      payrollPageAllowed,
+      'Нет доступа к разделу «Периоды и авансы»',
+    );
+    return this.payroll.listAdvances(tid);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('advances')
-  createAdvance(
+  async createAdvance(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: CreateAdvanceDto,
   ) {
-    return this.payroll.createAdvance(
-      this.payroll.requireTenant(tenantId),
-      dto,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      payrollPageAllowed,
+      'Нет доступа к разделу «Периоды и авансы»',
     );
+    this.requireMutate(canMutatePayroll(user.role), 'Недостаточно прав для изменения зарплаты');
+    return this.payroll.createAdvance(tid, dto);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('advances/import')
   @ApiBody({
     type: ImportRowsDto,
     description:
       'Rows: employeeTabNumber OR employeeId, amount, periodId?, note?, status? (default draft)',
   })
-  importAdvances(
+  async importAdvances(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() body: ImportRowsDto,
   ) {
-    return this.payroll.importAdvances(
-      this.payroll.requireTenant(tenantId),
-      body.rows ?? [],
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      payrollPageAllowed,
+      'Нет доступа к разделу «Периоды и авансы»',
     );
+    this.requireMutate(canMutatePayroll(user.role), 'Недостаточно прав для изменения зарплаты');
+    return this.payroll.importAdvances(tid, body.rows ?? []);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(...STAFF)
   @Get('advances/export.xlsx')
   async exportAdvances(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Res() res?: Response,
   ) {
-    const { buffer, filename } = await this.payroll.exportAdvancesXlsx(
-      this.payroll.requireTenant(tenantId),
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      payrollPageAllowed,
+      'Нет доступа к разделу «Периоды и авансы»',
     );
+    const { buffer, filename } = await this.payroll.exportAdvancesXlsx(tid);
     sendExcelAttachment(res!, buffer, filename);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Post('advances/:id/pay')
-  payAdvance(
-    @CurrentTenant() tenantId: string | null,
-    @Param('id') id: string,
-  ) {
-    return this.payroll.payAdvance(this.payroll.requireTenant(tenantId), id);
-  }
-
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
-  @Get('timesheets/settings')
-  getTimesheetSettings(@CurrentTenant() tenantId: string | null) {
-    return this.payroll.getTimesheetSettings(this.payroll.requireTenant(tenantId));
-  }
-
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
-  @Patch('timesheets/settings')
-  patchTimesheetSettings(
-    @CurrentTenant() tenantId: string | null,
-    @Body() dto: TimesheetSettingsDto,
-  ) {
-    return this.payroll.patchTimesheetSettings(
-      this.payroll.requireTenant(tenantId),
-      dto,
-    );
-  }
-
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
-  @Post('timesheets/fill')
-  fillTimesheetLines(
-    @CurrentTenant() tenantId: string | null,
-    @Body() dto: FillTimesheetDto,
-  ) {
-    return this.payroll.fillTimesheetLines(
-      this.payroll.requireTenant(tenantId),
-      dto,
-    );
-  }
-
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
-  @Post('timesheets/bulk-post')
-  bulkPostTimesheetSheets(
-    @CurrentTenant() tenantId: string | null,
-    @Body() dto: BulkFinePolicyIdsDto,
-  ) {
-    return this.payroll.bulkPostTimesheetSheets(
-      this.payroll.requireTenant(tenantId),
-      dto.ids ?? [],
-    );
-  }
-
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
-  @Post('timesheets/bulk-cancel')
-  bulkCancelTimesheetSheets(
-    @CurrentTenant() tenantId: string | null,
-    @Body() dto: BulkFinePolicyIdsDto,
-  ) {
-    return this.payroll.bulkCancelTimesheetSheets(
-      this.payroll.requireTenant(tenantId),
-      dto.ids ?? [],
-    );
-  }
-
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
-  @Post('timesheets/bulk-delete')
-  bulkDeleteTimesheetSheets(
-    @CurrentTenant() tenantId: string | null,
-    @Body() dto: BulkFinePolicyIdsDto,
-  ) {
-    return this.payroll.bulkDeleteTimesheetSheets(
-      this.payroll.requireTenant(tenantId),
-      dto.ids ?? [],
-    );
-  }
-
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
-  @Get('timesheets')
-  listTimesheetSheets(@CurrentTenant() tenantId: string | null) {
-    return this.payroll.listTimesheetSheets(this.payroll.requireTenant(tenantId));
-  }
-
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
-  @Post('timesheets')
-  createTimesheetSheet(
-    @CurrentTenant() tenantId: string | null,
-    @Body() dto: CreateTimesheetSheetDto,
-  ) {
-    return this.payroll.createTimesheetSheet(
-      this.payroll.requireTenant(tenantId),
-      dto,
-    );
-  }
-
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
-  @Get('timesheets/:id')
-  getTimesheetSheet(
-    @CurrentTenant() tenantId: string | null,
-    @Param('id') id: string,
-  ) {
-    return this.payroll.getTimesheetSheet(
-      this.payroll.requireTenant(tenantId),
-      id,
-    );
-  }
-
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
-  @Patch('timesheets/:id')
-  updateTimesheetSheet(
-    @CurrentTenant() tenantId: string | null,
-    @Param('id') id: string,
-    @Body() dto: UpdateTimesheetSheetDto,
-  ) {
-    return this.payroll.updateTimesheetSheet(
-      this.payroll.requireTenant(tenantId),
-      id,
-      dto,
-    );
-  }
-
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
-  @Delete('timesheets/:id')
-  deleteTimesheetSheet(
-    @CurrentTenant() tenantId: string | null,
-    @Param('id') id: string,
-  ) {
-    return this.payroll.deleteTimesheetSheet(
-      this.payroll.requireTenant(tenantId),
-      id,
-    );
-  }
-
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
-  @Post('timesheets/:id/post')
-  postTimesheetSheet(
+  async payAdvance(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.payroll.postTimesheetSheet(
-      this.payroll.requireTenant(tenantId),
-      id,
-      user?.userId,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      payrollPageAllowed,
+      'Нет доступа к разделу «Периоды и авансы»',
     );
+    this.requireMutate(canMutatePayroll(user.role), 'Недостаточно прав для изменения зарплаты');
+    return this.payroll.payAdvance(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
-  @Post('timesheets/:id/cancel')
-  cancelTimesheetSheet(
+  @Roles(...STAFF)
+  @Get('timesheets/settings')
+  async getTimesheetSettings(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      timesheetsPageAllowed,
+      'Нет доступа к разделу «Табель»',
+    );
+    return this.payroll.getTimesheetSettings(tid);
+  }
+
+  @Roles(...STAFF)
+  @Patch('timesheets/settings')
+  async patchTimesheetSettings(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: TimesheetSettingsDto,
+  ) {
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      timesheetsPageAllowed,
+      'Нет доступа к разделу «Табель»',
+    );
+    this.requireMutate(canMutateTimesheets(user.role), 'Недостаточно прав для изменения табеля');
+    return this.payroll.patchTimesheetSettings(tid, dto);
+  }
+
+  @Roles(...STAFF)
+  @Post('timesheets/fill')
+  async fillTimesheetLines(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: FillTimesheetDto,
+  ) {
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      timesheetsPageAllowed,
+      'Нет доступа к разделу «Табель»',
+    );
+    this.requireMutate(canMutateTimesheets(user.role), 'Недостаточно прав для изменения табеля');
+    return this.payroll.fillTimesheetLines(tid, dto);
+  }
+
+  @Roles(...STAFF)
+  @Post('timesheets/bulk-post')
+  async bulkPostTimesheetSheets(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: BulkFinePolicyIdsDto,
+  ) {
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      timesheetsPageAllowed,
+      'Нет доступа к разделу «Табель»',
+    );
+    this.requireMutate(canMutateTimesheets(user.role), 'Недостаточно прав для изменения табеля');
+    return this.payroll.bulkPostTimesheetSheets(tid, dto.ids ?? []);
+  }
+
+  @Roles(...STAFF)
+  @Post('timesheets/bulk-cancel')
+  async bulkCancelTimesheetSheets(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: BulkFinePolicyIdsDto,
+  ) {
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      timesheetsPageAllowed,
+      'Нет доступа к разделу «Табель»',
+    );
+    this.requireMutate(canMutateTimesheets(user.role), 'Недостаточно прав для изменения табеля');
+    return this.payroll.bulkCancelTimesheetSheets(tid, dto.ids ?? []);
+  }
+
+  @Roles(...STAFF)
+  @Post('timesheets/bulk-delete')
+  async bulkDeleteTimesheetSheets(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: BulkFinePolicyIdsDto,
+  ) {
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      timesheetsPageAllowed,
+      'Нет доступа к разделу «Табель»',
+    );
+    this.requireMutate(canMutateTimesheets(user.role), 'Недостаточно прав для изменения табеля');
+    return this.payroll.bulkDeleteTimesheetSheets(tid, dto.ids ?? []);
+  }
+
+  @Roles(...STAFF)
+  @Get('timesheets')
+  async listTimesheetSheets(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      timesheetsPageAllowed,
+      'Нет доступа к разделу «Табель»',
+    );
+    return this.payroll.listTimesheetSheets(tid);
+  }
+
+  @Roles(...STAFF)
+  @Post('timesheets')
+  async createTimesheetSheet(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateTimesheetSheetDto,
+  ) {
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      timesheetsPageAllowed,
+      'Нет доступа к разделу «Табель»',
+    );
+    this.requireMutate(canMutateTimesheets(user.role), 'Недостаточно прав для изменения табеля');
+    return this.payroll.createTimesheetSheet(tid, dto);
+  }
+
+  @Roles(...STAFF)
+  @Get('timesheets/:id')
+  async getTimesheetSheet(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.payroll.cancelTimesheetSheet(
-      this.payroll.requireTenant(tenantId),
-      id,
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      timesheetsPageAllowed,
+      'Нет доступа к разделу «Табель»',
     );
+    return this.payroll.getTimesheetSheet(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(...STAFF)
+  @Patch('timesheets/:id')
+  async updateTimesheetSheet(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() dto: UpdateTimesheetSheetDto,
+  ) {
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      timesheetsPageAllowed,
+      'Нет доступа к разделу «Табель»',
+    );
+    this.requireMutate(canMutateTimesheets(user.role), 'Недостаточно прав для изменения табеля');
+    return this.payroll.updateTimesheetSheet(tid, id, dto);
+  }
+
+  @Roles(...STAFF)
+  @Delete('timesheets/:id')
+  async deleteTimesheetSheet(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      timesheetsPageAllowed,
+      'Нет доступа к разделу «Табель»',
+    );
+    this.requireMutate(canMutateTimesheets(user.role), 'Недостаточно прав для изменения табеля');
+    return this.payroll.deleteTimesheetSheet(tid, id);
+  }
+
+  @Roles(...STAFF)
+  @Post('timesheets/:id/post')
+  async postTimesheetSheet(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      timesheetsPageAllowed,
+      'Нет доступа к разделу «Табель»',
+    );
+    this.requireMutate(canMutateTimesheets(user.role), 'Недостаточно прав для изменения табеля');
+    return this.payroll.postTimesheetSheet(tid, id, user?.userId);
+  }
+
+  @Roles(...STAFF)
+  @Post('timesheets/:id/cancel')
+  async cancelTimesheetSheet(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+  ) {
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      timesheetsPageAllowed,
+      'Нет доступа к разделу «Табель»',
+    );
+    this.requireMutate(canMutateTimesheets(user.role), 'Недостаточно прав для изменения табеля');
+    return this.payroll.cancelTimesheetSheet(tid, id);
+  }
+
+  @Roles(...STAFF)
   @Get('timesheet')
   @ApiQuery({ name: 'year', required: false })
   @ApiQuery({ name: 'month', required: false })
-  timesheet(
+  async timesheet(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('year') year?: string,
     @Query('month') month?: string,
   ) {
+    const tid = await this.requireAccess(
+      tenantId,
+      user,
+      timesheetsPageAllowed,
+      'Нет доступа к разделу «Табель»',
+    );
     const now = new Date();
     const y = Number(year);
     const m = Number(month);
     return this.payroll.timesheet(
-      this.payroll.requireTenant(tenantId),
+      tid,
       Number.isFinite(y) && y > 1900 ? y : now.getFullYear(),
       Number.isFinite(m) && m >= 1 && m <= 12 ? m : now.getMonth() + 1,
     );
   }
 }
-

@@ -7,7 +7,8 @@ import { confirm } from '@/lib/dialogs';
 import { FilterPanel, matchesFilterValue, useFilterFromUrl } from '@/components/FilterPanel';
 import { MonthPeriodPicker } from '@/components/MonthPeriodPicker';
 import { runListBulk, togglePage, toggleSelect } from '@/components/ListBulkBar';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateTimesheets } from '@/lib/role-access';
 import { downloadCsv } from '@/lib/csv';
 import { formatMonthRu } from '@/lib/fine-policies';
 import { padNumber, type TimesheetSheetRow } from '@/lib/timesheets';
@@ -31,6 +32,7 @@ function fmtDate(iso?: string | null) {
 }
 
 function TimesheetsInner() {
+  const canWrite = canMutateTimesheets(getSession()?.user?.role);
   const router = useRouter();
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl([...FILTER_KEYS]);
@@ -243,18 +245,22 @@ function TimesheetsInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
-          <button
-            type="button"
-            className={styles.toolBtn}
-            onClick={() => setSettingsOpen(true)}
-          >
-            <i className="fas fa-cog" aria-hidden />
-            Настройки
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
+          {canWrite ? (
+            <button
+              type="button"
+              className={styles.toolBtn}
+              onClick={() => setSettingsOpen(true)}
+            >
+              <i className="fas fa-cog" aria-hidden />
+              Настройки
+            </button>
+          ) : null}
         </div>
 
         <div className={styles.rightTools}>
@@ -345,7 +351,7 @@ function TimesheetsInner() {
 
       {error ? <p className={styles.error}>{error}</p> : null}
 
-      {selected.size > 0 ? (
+      {canWrite && selected.size > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{selected.size}</strong>
@@ -545,7 +551,7 @@ function TimesheetsInner() {
       </div>
 
       <TimesheetFormModal
-        open={modalOpen}
+        open={canWrite && modalOpen}
         onClose={closeModal}
         onSaved={(id, openAfter) => {
           closeModal();
@@ -555,7 +561,7 @@ function TimesheetsInner() {
       />
 
       <TimesheetSettingsModal
-        open={settingsOpen}
+        open={canWrite && settingsOpen}
         onClose={() => setSettingsOpen(false)}
         onSaved={() => undefined}
       />
