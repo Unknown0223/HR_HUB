@@ -82,11 +82,26 @@
   animation-delay: calc(var(--i) * -2.1s);
 }
 
+/* Snowflakes — never leaf diamond shape in winter. */
 .winter .bit {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35);
+  background: var(--bit);
+  opacity: 0.85;
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.45),
+    0 0 8px rgba(255, 255, 255, 0.8);
+  animation-name: seasonSnow;
+}
+
+@keyframes seasonSnow {
+  0% {
+    transform: translate3d(0, -10vh, 0);
+  }
+  100% {
+    transform: translate3d(18px, 110vh, 0);
+  }
 }
 
 .summer .bit {
@@ -153,6 +168,7 @@
   .orbs,
   .bit {
     animation: none;
+    opacity: 0.55;
   }
 }
 

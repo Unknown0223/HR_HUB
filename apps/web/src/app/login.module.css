@@ -81,7 +81,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  animation: brandIn 0.7s cubic-bezier(0.33, 1, 0.32, 1) both;
+  /* transform-only + no fill: hidden/throttled tabs must not lock opacity at 0 */
+  animation: brandIn 0.7s cubic-bezier(0.33, 1, 0.32, 1);
 }
 
 .brandMark {
@@ -127,7 +128,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  animation: cardIn 0.75s cubic-bezier(0.33, 1, 0.32, 1) 0.12s both;
+  animation: cardIn 0.75s cubic-bezier(0.33, 1, 0.32, 1) 0.12s;
 }
 
 .title {
@@ -135,14 +136,14 @@
   font-size: 26px;
   font-weight: 800;
   color: #10264a;
-  animation: itemIn 0.55s cubic-bezier(0.33, 1, 0.32, 1) 0.28s both;
+  animation: itemIn 0.55s cubic-bezier(0.33, 1, 0.32, 1) 0.28s;
 }
 
 .subtitle {
   margin: -8px 0 4px;
   font-size: 13px;
   color: #5b7096;
-  animation: itemIn 0.55s cubic-bezier(0.33, 1, 0.32, 1) 0.28s both;
+  animation: itemIn 0.55s cubic-bezier(0.33, 1, 0.32, 1) 0.28s;
 }
 
 .field {
@@ -160,7 +161,7 @@
     background 240ms cubic-bezier(0.33, 1, 0.32, 1),
     border-color 240ms cubic-bezier(0.33, 1, 0.32, 1),
     box-shadow 240ms cubic-bezier(0.33, 1, 0.32, 1);
-  animation: itemIn 0.55s cubic-bezier(0.33, 1, 0.32, 1) both;
+  animation: itemIn 0.55s cubic-bezier(0.33, 1, 0.32, 1);
 }
 
 .field:nth-of-type(1) {
@@ -341,7 +342,7 @@
   flex-wrap: wrap;
   gap: 8px 12px;
   padding: 0 4px;
-  animation: itemIn 0.55s cubic-bezier(0.33, 1, 0.32, 1) 0.56s both;
+  animation: itemIn 0.55s cubic-bezier(0.33, 1, 0.32, 1) 0.56s;
 }
 
 .remember {
@@ -408,7 +409,7 @@
   background: linear-gradient(135deg, #8ab9ff 0%, #1768f5 55%, #0b45ad 100%);
   box-shadow: 0 9px 20px rgba(23, 104, 245, 0.4);
   transition: transform 120ms ease, box-shadow 200ms ease;
-  animation: itemIn 0.55s cubic-bezier(0.33, 1, 0.32, 1) 0.64s both;
+  animation: itemIn 0.55s cubic-bezier(0.33, 1, 0.32, 1) 0.64s;
 }
 
 .submit:hover:not(:disabled) {
@@ -439,7 +440,7 @@
   justify-content: center;
   gap: 10px;
   transition: background 160ms ease, border-color 160ms ease, transform 120ms ease;
-  animation: itemIn 0.55s cubic-bezier(0.33, 1, 0.32, 1) 0.72s both;
+  animation: itemIn 0.55s cubic-bezier(0.33, 1, 0.32, 1) 0.72s;
 }
 
 .telegram:hover:not(:disabled) {
@@ -530,33 +531,27 @@
 
 @keyframes brandIn {
   from {
-    opacity: 0;
     transform: translateY(-12px);
   }
   to {
-    opacity: 1;
     transform: none;
   }
 }
 
 @keyframes cardIn {
   from {
-    opacity: 0;
     transform: translateY(28px);
   }
   to {
-    opacity: 1;
     transform: none;
   }
 }
 
 @keyframes itemIn {
   from {
-    opacity: 0;
     transform: translateY(16px);
   }
   to {
-    opacity: 1;
     transform: none;
   }
 }
@@ -622,7 +617,10 @@
   .subtitle,
   .field,
   .options,
-  .submit {
-    animation: none;
+  .submit,
+  .telegram {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 }
