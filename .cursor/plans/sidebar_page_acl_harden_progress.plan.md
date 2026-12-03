@@ -1,4 +1,4 @@
-# Sidebar page ACL harden — continuity plan
+﻿# Sidebar page ACL harden — continuity plan
 
 **Branch:** `feature/sidebar-reports-access`  
 **Updated:** 2026-12-03  
@@ -12,7 +12,7 @@ git checkout feature/sidebar-reports-access
 git pull
 ```
 
-Then: `/implement navbatdagisi` — next section is **`reports` / «Отчёты»**.
+Then: `/implement navbatdagisi` — next section is **`analytics` / «Аналитика»**.
 
 ## Harden bar (do not change)
 
@@ -28,7 +28,7 @@ For each page in a section:
 
 Source of truth for nav order: `apps/web/src/lib/nav-registry.ts` → `NAV_SECTIONS`.
 
-## Done (pushed through payments)
+## Done
 
 | # | Section id | Label | Commit (tip of section) | Notes |
 |---|------------|-------|-------------------------|-------|
@@ -39,38 +39,38 @@ Source of truth for nav order: `apps/web/src/lib/nav-registry.ts` → `NAV_SECTI
 | 36–41 | `schedules` | Графики работы | `2c8f37f` | work-schedules, calendars, rosters, shifts |
 | 42–47 | `requests` | Заявки | `406b295` | absence/schedule/roster/overtime/location/trips |
 | 48–56 | `payroll` | Зарплата | `93f7e33` | periods, advances, timesheets, accruals, policies |
-| 57–64 | `payments` | Начисления и выплаты | *(this commit)* | one-time/bonus/sales accruals, gph-services, settlements, payment-orders, loans, travel-expenses |
+| 57–64 | `payments` | Начисления и выплаты | `7abcfda` (+ `c873407` smoke fix) | one-time/bonus/sales, gph-services, settlements, orders, loans, travel |
+| 65–70 | `reports` | Отчёты | *(this commit)* | hub + category tabs (client filter); `/api/reports/*` quick page-grant ACL; catalog analytics deferred to analytics wave |
 
 Also on branch (not ACL harden): `794965a` Face Recognition best-of-all plan.
 
-**Latest ACL tip:** payments #57–#64 (Начисления и выплаты).
+**Latest ACL tip:** reports #65–#70.
 
 ## Next (not started)
 
 | Order | Section id | Label | Pages to harden |
 |-------|------------|-------|-----------------|
-| **NEXT** | **`reports`** | **Отчёты** | `/reports` + category tabs |
-| | `analytics` | Аналитика | division-stats, year-summary, dismissal, personnel-changes |
+| **NEXT** | **`analytics`** | **Аналитика** | division-stats, year-summary, dismissal, personnel-changes |
 | | `access` | Доступы | access overview, employees, users, roles, mobile, audit |
 | | `maintenance` | Устройства и интеграции | devices, device-control/link, artix/iiko/billz, stub integrations |
 | | `communications` | Коммуникации | news, broadcasts, feedback, … |
 | | (remaining) | справочники / settings / home / assistant | finish whatever remains in `NAV_SECTIONS` after the above |
 
-Page numbering after payments continues at **#65+** inside `reports`.
+Page numbering after reports continues at **#71+** inside `analytics`.
 
 ## Useful smoke scripts (pattern)
 
 - Section pages: `npm run smoke:pages-NN-…`
-- Deep: `smoke:pages-hr-docs-deep`, `smoke:pages-org-deep`, `smoke:pages-attendance-deep`, `smoke:pages-schedules-deep`, `smoke:pages-requests-deep`, `smoke:pages-payroll-deep`, `smoke:pages-payments-deep`
+- Deep: `…-payroll-deep`, `…-payments-deep`, `…-reports-deep`
 - API tests: `npm test -w @hr-hub/api`
-- Local servers: API `:3002`, web `:3001` (`npm run dev` — nest watch may die with process-not-found; restart carefully)
+- Local servers: API `:3002`, web `:3001`
 
 ## Prod readiness (honest)
 
-- **Demo/ACL solid** for hardened #1–#64 (page grant + mutate smokes + units).
-- **Not full prod:** remaining NAV sections; staging; multi-role browser E2E; nested form UX gaps; duplicated role Sets.
-- Live page/deep smokes for payments need API up on `:3002` with demo users.
+- **Demo/ACL solid** for hardened #1–#70 (page grant + mutate/read smokes + units) when verified live.
+- **Not full prod:** remaining NAV sections (analytics → …); staging; multi-role browser E2E; nested form UX gaps; catalog `/api/catalog/analytics/*` still role-only until analytics wave; category nav tabs are hub filters (ReportsHub).
 
 ## Do not commit with ACL work
 
 Local dirty often present and **unrelated**: office-link binaries/icons, seasons assets, mobile, `.env.vps.example`, prisma/ai unrelated edits, `.agents`/`.cursor` skill copies. Leave them out of ACL commits unless explicitly requested.
+

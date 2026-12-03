@@ -176,7 +176,14 @@
     "smoke:pages-62-payment-orders": "node scripts/smoke-pages-62-payment-orders.js",
     "smoke:pages-63-loans": "node scripts/smoke-pages-63-loans.js",
     "smoke:pages-64-travel-expenses": "node scripts/smoke-pages-64-travel-expenses.js",
-    "smoke:pages-payments-deep": "node scripts/smoke-pages-payments-deep-verify.js"
+    "smoke:pages-payments-deep": "node scripts/smoke-pages-payments-deep-verify.js",
+    "smoke:pages-65-reports": "node scripts/smoke-pages-65-reports.js",
+    "smoke:pages-66-reports-hr": "node scripts/smoke-pages-66-reports-hr.js",
+    "smoke:pages-67-reports-attendance": "node scripts/smoke-pages-67-reports-attendance.js",
+    "smoke:pages-68-reports-payroll": "node scripts/smoke-pages-68-reports-payroll.js",
+    "smoke:pages-69-reports-finance": "node scripts/smoke-pages-69-reports-finance.js",
+    "smoke:pages-70-reports-quick": "node scripts/smoke-pages-70-reports-quick.js",
+    "smoke:pages-reports-deep": "node scripts/smoke-pages-reports-deep-verify.js"
   },
   "engines": {
     "node": ">=20"
