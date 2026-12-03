@@ -202,7 +202,10 @@
     "smoke:pages-84-device-control": "node scripts/smoke-pages-84-device-control.js",
     "smoke:pages-85-device-link": "node scripts/smoke-pages-85-device-link.js",
     "smoke:pages-86-93-integrations": "node scripts/smoke-pages-86-93-integrations.js",
-    "smoke:pages-maintenance-deep": "node scripts/smoke-pages-maintenance-deep-verify.js"
+    "smoke:pages-maintenance-deep": "node scripts/smoke-pages-maintenance-deep-verify.js",
+    "smoke:pages-94-news": "node scripts/smoke-pages-94-news.js",
+    "smoke:pages-95-101-communications": "node scripts/smoke-pages-95-101-communications.js",
+    "smoke:pages-communications-deep": "node scripts/smoke-pages-communications-deep-verify.js"
   },
   "engines": {
     "node": ">=20"

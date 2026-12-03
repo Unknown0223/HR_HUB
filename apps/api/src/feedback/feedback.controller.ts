@@ -1,9 +1,31 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  ForbiddenException,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiQuery, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { Roles } from '../auth/decorators';
 import { AuthUser, CurrentUser } from '../auth/current-user.decorator';
 import { CurrentTenant } from '../tenant/current-tenant.decorator';
+import {
+  MyAccess,
+  broadcastsPageAllowed,
+  canMutateBroadcasts,
+  canMutateBroadcastsDelete,
+  canMutateFeedback,
+  canMutateFeedbackDelete,
+  feedbackPageAllowed,
+} from '../access/communications-access';
+import { SettingsService } from '../settings/settings.service';
 import { BroadcastsService } from './broadcasts.service';
 import { FeedbackService } from './feedback.service';
 import {
@@ -26,7 +48,29 @@ const ALL_ROLES = [Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager
 @Controller('feedback')
 @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
 export class FeedbackController {
-  constructor(private readonly feedback: FeedbackService) {}
+  constructor(
+    private readonly feedback: FeedbackService,
+    private readonly settings: SettingsService,
+  ) {}
+
+  private async getAccess(tenantId: string, user: AuthUser): Promise<MyAccess> {
+    try {
+      return await this.settings.getMyAccess(tenantId, user);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Не удалось проверить права доступа. Повторите позже.',
+      );
+    }
+  }
+
+  private async requireFeedbackPage(tenantId: string | null, user: AuthUser): Promise<string> {
+    const tid = this.feedback.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!feedbackPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Предложения и жалобы»');
+    }
+    return tid;
+  }
 
   @Get()
   @ApiQuery({ name: 'status', required: false, description: 'open | closed | all | new | in_progress | resolved | rejected' })
@@ -34,7 +78,7 @@ export class FeedbackController {
   @ApiQuery({ name: 'q', required: false })
   @ApiQuery({ name: 'assignee', required: false, description: 'me | none | <userId>' })
   @ApiQuery({ name: 'overdue', required: false })
-  list(
+  async list(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Query('status') status?: string,
@@ -43,7 +87,8 @@ export class FeedbackController {
     @Query('assignee') assignee?: string,
     @Query('overdue') overdue?: string,
   ) {
-    return this.feedback.list(this.feedback.requireTenant(tenantId), {
+    const tid = await this.requireFeedbackPage(tenantId, user);
+    return this.feedback.list(tid, {
       status,
       type,
       q,
@@ -56,44 +101,72 @@ export class FeedbackController {
   @Get('stats')
   @ApiQuery({ name: 'from', required: false })
   @ApiQuery({ name: 'to', required: false })
-  stats(@CurrentTenant() tenantId: string | null, @Query('from') from?: string, @Query('to') to?: string) {
-    return this.feedback.stats(this.feedback.requireTenant(tenantId), from, to);
+  async stats(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    const tid = await this.requireFeedbackPage(tenantId, user);
+    return this.feedback.stats(tid, from, to);
   }
 
   @Get('staff')
-  staff(@CurrentTenant() tenantId: string | null) {
-    return this.feedback.staffUsers(this.feedback.requireTenant(tenantId));
+  async staff(@CurrentTenant() tenantId: string | null, @CurrentUser() user: AuthUser) {
+    const tid = await this.requireFeedbackPage(tenantId, user);
+    return this.feedback.staffUsers(tid);
   }
 
   @Get(':id')
-  get(@CurrentTenant() tenantId: string | null, @Param('id', ParseUUIDPipe) id: string) {
-    return this.feedback.get(this.feedback.requireTenant(tenantId), id);
+  async get(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    const tid = await this.requireFeedbackPage(tenantId, user);
+    return this.feedback.get(tid, id);
   }
 
   @Post(':id/messages')
-  reply(
+  async reply(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: StaffMessageDto,
   ) {
-    return this.feedback.reply(this.feedback.requireTenant(tenantId), user, id, dto);
+    const tid = await this.requireFeedbackPage(tenantId, user);
+    if (!canMutateFeedback(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для ответа на обращения');
+    }
+    return this.feedback.reply(tid, user, id, dto);
   }
 
   @Patch(':id')
-  update(
+  async update(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateFeedbackDto,
   ) {
-    return this.feedback.update(this.feedback.requireTenant(tenantId), user, id, dto);
+    const tid = await this.requireFeedbackPage(tenantId, user);
+    if (!canMutateFeedback(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения обращений');
+    }
+    return this.feedback.update(tid, user, id, dto);
   }
 
   @Delete(':id')
   @Roles(Role.platform_admin, Role.tenant_admin)
-  remove(@CurrentTenant() tenantId: string | null, @Param('id', ParseUUIDPipe) id: string) {
-    return this.feedback.remove(this.feedback.requireTenant(tenantId), id);
+  async remove(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    const tid = await this.requireFeedbackPage(tenantId, user);
+    if (!canMutateFeedbackDelete(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для удаления обращений');
+    }
+    return this.feedback.remove(tid, id);
   }
 }
 
@@ -150,41 +223,97 @@ export class MeFeedbackController {
 @Controller('broadcasts')
 @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
 export class BroadcastsController {
-  constructor(private readonly broadcasts: BroadcastsService) {}
+  constructor(
+    private readonly broadcasts: BroadcastsService,
+    private readonly settings: SettingsService,
+  ) {}
+
+  private async getAccess(tenantId: string, user: AuthUser): Promise<MyAccess> {
+    try {
+      return await this.settings.getMyAccess(tenantId, user);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Не удалось проверить права доступа. Повторите позже.',
+      );
+    }
+  }
+
+  private async requireBroadcastsPage(tenantId: string | null, user: AuthUser): Promise<string> {
+    const tid = this.broadcasts.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!broadcastsPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Рассылка»');
+    }
+    return tid;
+  }
 
   @Get()
-  list(@CurrentTenant() tenantId: string | null) {
-    return this.broadcasts.list(this.broadcasts.requireTenant(tenantId));
+  async list(@CurrentTenant() tenantId: string | null, @CurrentUser() user: AuthUser) {
+    const tid = await this.requireBroadcastsPage(tenantId, user);
+    return this.broadcasts.list(tid);
   }
 
   @Post('preview')
-  preview(@CurrentTenant() tenantId: string | null, @Body() dto: AudienceDto) {
-    return this.broadcasts.preview(this.broadcasts.requireTenant(tenantId), dto);
+  async preview(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: AudienceDto,
+  ) {
+    const tid = await this.requireBroadcastsPage(tenantId, user);
+    if (!canMutateBroadcasts(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для рассылки');
+    }
+    return this.broadcasts.preview(tid, dto);
   }
 
   @Post()
-  create(
+  async create(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Body() dto: CreateBroadcastDto,
   ) {
-    return this.broadcasts.create(this.broadcasts.requireTenant(tenantId), user, dto);
+    const tid = await this.requireBroadcastsPage(tenantId, user);
+    if (!canMutateBroadcasts(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для рассылки');
+    }
+    return this.broadcasts.create(tid, user, dto);
   }
 
   @Get(':id')
-  get(@CurrentTenant() tenantId: string | null, @Param('id', ParseUUIDPipe) id: string) {
-    return this.broadcasts.get(this.broadcasts.requireTenant(tenantId), id);
+  async get(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    const tid = await this.requireBroadcastsPage(tenantId, user);
+    return this.broadcasts.get(tid, id);
   }
 
   @Post(':id/remind')
-  remind(@CurrentTenant() tenantId: string | null, @Param('id', ParseUUIDPipe) id: string) {
-    return this.broadcasts.remind(this.broadcasts.requireTenant(tenantId), id);
+  async remind(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    const tid = await this.requireBroadcastsPage(tenantId, user);
+    if (!canMutateBroadcasts(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для рассылки');
+    }
+    return this.broadcasts.remind(tid, id);
   }
 
   @Delete(':id')
   @Roles(Role.platform_admin, Role.tenant_admin)
-  remove(@CurrentTenant() tenantId: string | null, @Param('id', ParseUUIDPipe) id: string) {
-    return this.broadcasts.remove(this.broadcasts.requireTenant(tenantId), id);
+  async remove(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    const tid = await this.requireBroadcastsPage(tenantId, user);
+    if (!canMutateBroadcastsDelete(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для удаления рассылок');
+    }
+    return this.broadcasts.remove(tid, id);
   }
 }
 

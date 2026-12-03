@@ -5,6 +5,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PageSubnav } from '@/components/PageSubnav';
 import { apiFetch, getSession } from '@/lib/api';
+import { canMutateBroadcasts } from '@/lib/role-access';
 import { confirm } from '@/lib/dialogs';
 import { pct, type BroadcastDetail, type BroadcastRow } from '@/lib/feedback';
 import { fmtDateTimeTz } from '@/lib/tz';
@@ -262,9 +263,11 @@ function BroadcastsInner() {
           <Link href="/feedback" className={rs.btn}>
             <i className="fas fa-comment-dots" aria-hidden /> Обращения
           </Link>
-          <button type="button" className={rs.btnPrimary} onClick={() => setComposer(true)}>
-            <i className="fas fa-plus" aria-hidden /> Новая рассылка
-          </button>
+          {canMutateBroadcasts(role) ? (
+            <button type="button" className={rs.btnPrimary} onClick={() => setComposer(true)}>
+              <i className="fas fa-plus" aria-hidden /> Новая рассылка
+            </button>
+          ) : null}
         </div>
       </div>
 

@@ -2,7 +2,8 @@
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateNews, canMutateNewsDelete } from '@/lib/role-access';
 import { sanitizeNewsHref, sanitizeNewsHtml } from '@/lib/sanitize-news-html';
 import { PageSubnav } from '@/components/PageSubnav';
 import css from './page.module.css';
@@ -174,6 +175,9 @@ const I = {
 };
 
 export default function NewsFeedPage() {
+  const role = getSession()?.user?.role;
+  const canWrite = canMutateNews(role);
+  const canDelete = canMutateNewsDelete(role);
   const [items, setItems] = useState<NewsItem[]>([]);
   const [birthdays, setBirthdays] = useState<Birthday[]>([]);
   const [loading, setLoading] = useState(true);
@@ -292,10 +296,12 @@ export default function NewsFeedPage() {
               <p className={css.headSub}>Объявления, приказы и события компании</p>
             </div>
           </div>
-          <button type="button" className={css.addBtn} onClick={openModal}>
-            {I.plus}
-            Новая публикация
-          </button>
+          {canWrite ? (
+            <button type="button" className={css.addBtn} onClick={openModal}>
+              {I.plus}
+              Новая публикация
+            </button>
+          ) : null}
         </header>
 
         {error ? <div className={css.errorBanner}>{error}</div> : null}
@@ -350,15 +356,17 @@ export default function NewsFeedPage() {
                           {item.sendToAll ? (
                             <span className={css.sendBadge}>Всем</span>
                           ) : null}
-                          <button
-                            type="button"
-                            className={css.deleteBtn}
-                            title="Удалить"
-                            aria-label="Удалить"
-                            onClick={() => void onDelete(item.id)}
-                          >
-                            {I.x}
-                          </button>
+                          {canDelete ? (
+                            <button
+                              type="button"
+                              className={css.deleteBtn}
+                              title="Удалить"
+                              aria-label="Удалить"
+                              onClick={() => void onDelete(item.id)}
+                            >
+                              {I.x}
+                            </button>
+                          ) : null}
                         </div>
                       </div>
                       {item.title ? <h3 className={css.postTitle}>{item.title}</h3> : null}

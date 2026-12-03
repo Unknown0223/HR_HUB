@@ -26,6 +26,7 @@ import {
   canMutateIntegrations,
   integrationsReadAllowed,
 } from '../access/maintenance-access';
+import { telegramPageAllowed } from '../access/communications-access';
 import {
   CreateDictionaryDto,
   CreateDictionaryItemDto,
@@ -106,7 +107,7 @@ export class SettingsController {
   ): Promise<string> {
     const tid = this.settings.requireTenant(tenantId);
     const access = await this.getAccess(tid, user);
-    if (!integrationsReadAllowed(access)) {
+    if (!integrationsReadAllowed(access) && !telegramPageAllowed(access)) {
       throw new ForbiddenException('Нет доступа к разделу интеграций');
     }
     return tid;

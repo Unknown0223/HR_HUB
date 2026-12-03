@@ -377,6 +377,55 @@ export function canMutateIntegrations(role?: string | null) {
   return role === 'platform_admin' || role === 'tenant_admin';
 }
 
+/** Новости create — HR/admins + managers. */
+export function canMutateNews(role?: string | null) {
+  return (
+    role === 'platform_admin' ||
+    role === 'tenant_admin' ||
+    role === 'hr' ||
+    role === 'manager'
+  );
+}
+
+/** Новости delete — HR/admins. */
+export function canMutateNewsDelete(role?: string | null) {
+  return role === 'platform_admin' || role === 'tenant_admin' || role === 'hr';
+}
+
+/** Рассылки — HR/admins. */
+export function canMutateBroadcasts(role?: string | null) {
+  return role === 'platform_admin' || role === 'tenant_admin' || role === 'hr';
+}
+
+/** Обратная связь (staff) — HR/admins. */
+export function canMutateFeedback(role?: string | null) {
+  return role === 'platform_admin' || role === 'tenant_admin' || role === 'hr';
+}
+
+/** Заявки Telegram — HR/admins. */
+export function canMutateJoinRequests(role?: string | null) {
+  return role === 'platform_admin' || role === 'tenant_admin' || role === 'hr';
+}
+
+/** Telegram webhook setup — admins. */
+export function canMutateTelegramAdmin(role?: string | null) {
+  return role === 'platform_admin' || role === 'tenant_admin';
+}
+
+/** Видео-отметка settings — admins; staff assign — HR/admins. */
+export function canMutatePunchVideoSettings(role?: string | null) {
+  return role === 'platform_admin' || role === 'tenant_admin';
+}
+
+export function canMutatePunchVideoStaff(role?: string | null) {
+  return role === 'platform_admin' || role === 'tenant_admin' || role === 'hr';
+}
+
+/** SMTP — admins. */
+export function canMutateSmtp(role?: string | null) {
+  return role === 'platform_admin' || role === 'tenant_admin';
+}
+
 /** Bitrix webhook test/sync — portal credential, admins only. */
 export function canOperateTenureBitrix(role?: string | null) {
   return role === 'platform_admin' || role === 'tenant_admin';

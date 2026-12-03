@@ -2,12 +2,14 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   Post,
   Query,
   Headers,
   BadRequestException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -22,6 +24,14 @@ import { CurrentTenant } from '../tenant/current-tenant.decorator';
 import { Roles, Public } from '../auth/decorators';
 import { SkipTenant } from '../tenant/decorators';
 import { CurrentUser, AuthUser } from '../auth/current-user.decorator';
+import {
+  MyAccess,
+  canMutateJoinRequests,
+  canMutateTelegramAdmin,
+  joinRequestsPageAllowed,
+  telegramPageAllowed,
+} from '../access/communications-access';
+import { SettingsService } from '../settings/settings.service';
 import { TelegramService } from './telegram.service';
 import { TelegramLinksService } from './telegram-links.service';
 
@@ -54,6 +64,7 @@ export class TelegramController {
   constructor(
     private readonly telegram: TelegramService,
     private readonly links: TelegramLinksService,
+    private readonly settings: SettingsService,
   ) {}
 
   private requireTenant(tenantId: string | null): string {
@@ -61,23 +72,72 @@ export class TelegramController {
     return tenantId;
   }
 
+  private async getAccess(tenantId: string, user: AuthUser): Promise<MyAccess> {
+    try {
+      return await this.settings.getMyAccess(tenantId, user);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Не удалось проверить права доступа. Повторите позже.',
+      );
+    }
+  }
+
+  private async requireTelegramOrJoin(
+    tenantId: string | null,
+    user: AuthUser,
+  ): Promise<string> {
+    const tid = this.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!telegramPageAllowed(access) && !joinRequestsPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу Telegram / заявкам');
+    }
+    return tid;
+  }
+
+  private async requireTelegramPage(tenantId: string | null, user: AuthUser): Promise<string> {
+    const tid = this.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!telegramPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Telegram Bot»');
+    }
+    return tid;
+  }
+
+  private async requireJoinRequestsPage(
+    tenantId: string | null,
+    user: AuthUser,
+  ): Promise<string> {
+    const tid = this.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!joinRequestsPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Заявки из Telegram»');
+    }
+    return tid;
+  }
+
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Get('status')
-  status(@CurrentTenant() tenantId: string | null) {
-    return this.telegram.status(this.requireTenant(tenantId));
+  async status(@CurrentTenant() tenantId: string | null, @CurrentUser() user: AuthUser) {
+    const tid = await this.requireTelegramOrJoin(tenantId, user);
+    return this.telegram.status(tid);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin)
   @Post('setup-webhook')
-  setupWebhook(
+  async setupWebhook(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: SetupWebhookDto,
   ) {
-    return this.telegram.setupWebhook(this.requireTenant(tenantId), {
+    const tid = await this.requireTelegramPage(tenantId, user);
+    if (!canMutateTelegramAdmin(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для настройки webhook');
+    }
+    return this.telegram.setupWebhook(tid, {
       publicApiUrl: dto.publicApiUrl,
     });
   }
@@ -86,32 +146,42 @@ export class TelegramController {
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('invites')
-  createInvite(@CurrentTenant() tenantId: string | null) {
-    return this.telegram.createInvite(this.requireTenant(tenantId));
+  async createInvite(@CurrentTenant() tenantId: string | null, @CurrentUser() user: AuthUser) {
+    const tid = await this.requireJoinRequestsPage(tenantId, user);
+    if (!canMutateJoinRequests(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для приглашений Telegram');
+    }
+    return this.telegram.createInvite(tid);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Get('join-requests')
-  list(
+  async list(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('status') status?: string,
   ) {
-    return this.telegram.listJoinRequests(this.requireTenant(tenantId), status);
+    const tid = await this.requireJoinRequestsPage(tenantId, user);
+    return this.telegram.listJoinRequests(tid, status);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('join-requests/:id/approve')
-  approve(
+  async approve(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: ApproveJoinDto,
   ) {
-    return this.telegram.approveJoinRequest(this.requireTenant(tenantId), id, {
+    const tid = await this.requireJoinRequestsPage(tenantId, user);
+    if (!canMutateJoinRequests(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для заявок Telegram');
+    }
+    return this.telegram.approveJoinRequest(tid, id, {
       tabNumber: dto.tabNumber,
       reviewedBy: user?.userId,
     });
@@ -121,17 +191,17 @@ export class TelegramController {
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('join-requests/:id/reject')
-  reject(
+  async reject(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() _dto: RejectJoinDto,
   ) {
-    return this.telegram.rejectJoinRequest(
-      this.requireTenant(tenantId),
-      id,
-      user?.userId,
-    );
+    const tid = await this.requireJoinRequestsPage(tenantId, user);
+    if (!canMutateJoinRequests(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для заявок Telegram');
+    }
+    return this.telegram.rejectJoinRequest(tid, id, user?.userId);
   }
 
   /** The signed-in user's own bot link: drives the «connect Telegram» prompt on web and mobile. */

@@ -1,10 +1,29 @@
-import { BadRequestException, Body, Controller, Get, Put, Post, Query, UploadedFiles, UseInterceptors } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  Put,
+  Post,
+  Query,
+  ServiceUnavailableException,
+  UploadedFiles,
+  UseInterceptors,
+} from '@nestjs/common';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { Roles } from '../auth/decorators';
 import { AuthUser, CurrentUser } from '../auth/current-user.decorator';
 import { CurrentTenant } from '../tenant/current-tenant.decorator';
+import {
+  MyAccess,
+  canMutatePunchVideoSettings,
+  canMutatePunchVideoStaff,
+  punchVideoPageAllowed,
+} from '../access/communications-access';
+import { SettingsService } from '../settings/settings.service';
 import { MeService } from './me.service';
 import { PunchVideoService } from './punch-video.service';
 import { PUNCH_VIDEO_MAX_BYTES } from './punch-video';
@@ -17,21 +36,50 @@ export class PunchVideoController {
   constructor(
     private readonly video: PunchVideoService,
     private readonly me: MeService,
+    private readonly settings: SettingsService,
   ) {}
+
+  private async getAccess(tenantId: string, user: AuthUser): Promise<MyAccess> {
+    try {
+      return await this.settings.getMyAccess(tenantId, user);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Не удалось проверить права доступа. Повторите позже.',
+      );
+    }
+  }
+
+  private async requirePunchVideoPage(
+    tenantId: string | null,
+    user: AuthUser,
+  ): Promise<string> {
+    const tid = this.me.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!punchVideoPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Видео-отметка»');
+    }
+    return tid;
+  }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Get('settings/punch-video')
-  getSettings(@CurrentTenant() tenantId: string | null) {
-    return this.video.getSettings(this.me.requireTenant(tenantId));
+  async getSettings(@CurrentTenant() tenantId: string | null, @CurrentUser() user: AuthUser) {
+    const tid = await this.requirePunchVideoPage(tenantId, user);
+    return this.video.getSettings(tid);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin)
   @Put('settings/punch-video')
-  saveSettings(
+  async saveSettings(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() body: { enabled?: boolean; codeRequired?: boolean; chatId?: string },
   ) {
-    return this.video.saveSettings(this.me.requireTenant(tenantId), {
+    const tid = await this.requirePunchVideoPage(tenantId, user);
+    if (!canMutatePunchVideoSettings(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для настроек видео-отметки');
+    }
+    return this.video.saveSettings(tid, {
       enabled: body.enabled,
       codeRequired: body.codeRequired,
       chatId: body.chatId,
@@ -40,25 +88,33 @@ export class PunchVideoController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Get('settings/punch-video/staff')
-  staff(
+  async staff(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('q') q?: string,
     @Query('employeeId') employeeId?: string,
   ) {
-    return this.video.staff(this.me.requireTenant(tenantId), q || '', employeeId);
+    const tid = await this.requirePunchVideoPage(tenantId, user);
+    return this.video.staff(tid, q || '', employeeId);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Put('settings/punch-video/staff')
-  assign(
+  async assign(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Body() body: { employeeIds?: string[]; enabled?: boolean; codeRequired?: boolean },
   ) {
-    const ids = Array.isArray(body.employeeIds) ? body.employeeIds.filter((id) => typeof id === 'string') : [];
+    const tid = await this.requirePunchVideoPage(tenantId, user);
+    if (!canMutatePunchVideoStaff(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для назначения видео-отметки');
+    }
+    const ids = Array.isArray(body.employeeIds)
+      ? body.employeeIds.filter((id) => typeof id === 'string')
+      : [];
     if (!ids.length) throw new BadRequestException('Xodim tanlanmagan');
     return this.video.assign(
-      this.me.requireTenant(tenantId),
+      tid,
       user,
       ids,
       body.enabled === true,
@@ -74,10 +130,15 @@ export class PunchVideoController {
 
   @Post('me/punch-video')
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileFieldsInterceptor([
-    { name: 'front', maxCount: 1 },
-    { name: 'back', maxCount: 1 },
-  ], { limits: { fileSize: PUNCH_VIDEO_MAX_BYTES } }))
+  @UseInterceptors(
+    FileFieldsInterceptor(
+      [
+        { name: 'front', maxCount: 1 },
+        { name: 'back', maxCount: 1 },
+      ],
+      { limits: { fileSize: PUNCH_VIDEO_MAX_BYTES } },
+    ),
+  )
   async punch(
     @CurrentUser() user: AuthUser,
     @UploadedFiles() files: { front?: Express.Multer.File[]; back?: Express.Multer.File[] },
