@@ -45,11 +45,11 @@ Source of truth for nav order: `apps/web/src/lib/nav-registry.ts` → `NAV_SECTI
 | 94–101 | `communications` | Коммуникации | `e579036` | news, broadcasts, feedback, join-requests, telegram, punch-video, smtp, google-form |
 | 102+ | `dictionaries` | Справочники | `c757cd7` | catalog dict pages + settings dict mutate by code; hire-exceptions; absence/time/dismissal types |
 | 125+ | `settings` | Настройки | `e40ade8` | system/quickstart/org/payroll/account/person-docs/photos; catalog builders; settings dict mutate (banks/coa/…) |
-| 150–151 | `home` + `assistant` | Главная / AI | *(this commit)* | `/dashboard` page grant; AI providers gated; homeHref grant-aware |
+| 150–151 | `home` + `assistant` | Главная / AI | `b2e85a7` | `/dashboard` page grant; AI providers gated; homeHref grant-aware |
 
 Also on branch (not ACL harden): `794965a` Face Recognition best-of-all plan.
 
-**Latest ACL tip:** home + assistant #150–#151.
+**Latest ACL tip:** home + assistant #150–#151 (`b2e85a7`).
 
 ## Next
 
