@@ -7,8 +7,9 @@ import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { FilterPanel, useFilterFromUrl } from '@/components/FilterPanel';
 import { PageSubnav } from '@/components/PageSubnav';
 import { SecretInput } from '@/components/SecretInput';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
+import { canMutateIntegrations } from '@/lib/role-access';
 import { SearchLookup } from '@/app/(app)/catalog/avg-salaries/SearchLookup';
 import {
   DEFAULT_ROLES,
@@ -69,6 +70,7 @@ export function ArtixPage({ section }: { section: ArtixSection }) {
 }
 
 function ArtixInner({ section }: { section: ArtixSection }) {
+  const canWrite = canMutateIntegrations(getSession()?.user?.role);
   const router = useRouter();
   const searchParams = useSearchParams();
   const filters = useFilterFromUrl([...FILTER_KEYS]);
@@ -415,14 +417,16 @@ function ArtixInner({ section }: { section: ArtixSection }) {
       <div className={extra.card}>
         <div className={extra.cardHead}>
           <h2 className={extra.cardTitle}>Настройки</h2>
-          <button
-            type="button"
-            className={formStyles.btnSave}
-            disabled={saving || !dirty}
-            onClick={() => void saveSettings()}
-          >
-            Сохранить
-          </button>
+          {canWrite ? (
+            <button
+              type="button"
+              className={formStyles.btnSave}
+              disabled={saving || !dirty}
+              onClick={() => void saveSettings()}
+            >
+              Сохранить
+            </button>
+          ) : null}
         </div>
         <div className={extra.fields}>
           <div className={formStyles.statusBlock}>
@@ -430,6 +434,7 @@ function ArtixInner({ section }: { section: ArtixSection }) {
               <button
                 type="button"
                 className={`${formStyles.toggle} ${enabled ? formStyles.toggleOn : ''}`}
+                disabled={!canWrite}
                 onClick={() => {
                   setEnabled((v) => !v);
                   setDirty(true);

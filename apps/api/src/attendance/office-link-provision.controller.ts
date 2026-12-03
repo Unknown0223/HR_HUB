@@ -4,6 +4,7 @@ import {
   createParamDecorator,
   Delete,
   ExecutionContext,
+  ForbiddenException,
   Get,
   NotFoundException,
   Param,
@@ -11,6 +12,7 @@ import {
   Post,
   Query,
   Res,
+  ServiceUnavailableException,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -25,6 +27,12 @@ import { Roles, Public } from '../auth/decorators';
 import { CurrentUser, AuthUser } from '../auth/current-user.decorator';
 import { CurrentTenant } from '../tenant/current-tenant.decorator';
 import { SkipTenant } from '../tenant/decorators';
+import {
+  MyAccess,
+  canMutateDeviceLink,
+  deviceLinkPageAllowed,
+} from '../access/maintenance-access';
+import { SettingsService } from '../settings/settings.service';
 import { AttendanceService } from './attendance.service';
 import {
   PairingAuthContext,
@@ -52,7 +60,29 @@ const CurrentPairing = createParamDecorator(
 @ApiTags('office-link')
 @Controller('attendance/office-link')
 export class OfficeLinkProvisionController {
-  constructor(private readonly attendance: AttendanceService) {}
+  constructor(
+    private readonly attendance: AttendanceService,
+    private readonly settings: SettingsService,
+  ) {}
+
+  private async getAccess(tenantId: string, user: AuthUser): Promise<MyAccess> {
+    try {
+      return await this.settings.getMyAccess(tenantId, user);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Не удалось проверить права доступа. Повторите позже.',
+      );
+    }
+  }
+
+  private async requireLinkPage(tenantId: string | null, user: AuthUser): Promise<string> {
+    const tid = this.attendance.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!deviceLinkPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Связь с офисом»');
+    }
+    return tid;
+  }
 
   // ── JWT admin ──────────────────────────────────────────────
 
@@ -60,46 +90,50 @@ export class OfficeLinkProvisionController {
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin)
   @Post('pairing-token')
-  createPairingToken(
+  async createPairingToken(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Body() dto: CreatePairingTokenDto,
   ) {
-    return this.attendance.createPairingToken(
-      this.attendance.requireTenant(tenantId),
-      user.userId,
-      dto.ttlSec,
-    );
+    const tid = await this.requireLinkPage(tenantId, user);
+    if (!canMutateDeviceLink(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для выдачи pairing-токена');
+    }
+    return this.attendance.createPairingToken(tid, user.userId, dto.ttlSec);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Get('sessions')
-  listSessions(@CurrentTenant() tenantId: string | null) {
-    return this.attendance.listProvisionSessions(
-      this.attendance.requireTenant(tenantId),
-    );
+  async listSessions(@CurrentTenant() tenantId: string | null, @CurrentUser() user: AuthUser) {
+    const tid = await this.requireLinkPage(tenantId, user);
+    return this.attendance.listProvisionSessions(tid);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin)
   @Delete('sessions')
-  clearSessions(@CurrentTenant() tenantId: string | null) {
-    return this.attendance.clearProvisionSessions(
-      this.attendance.requireTenant(tenantId),
-    );
+  async clearSessions(@CurrentTenant() tenantId: string | null, @CurrentUser() user: AuthUser) {
+    const tid = await this.requireLinkPage(tenantId, user);
+    if (!canMutateDeviceLink(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для очистки сессий связи');
+    }
+    return this.attendance.clearProvisionSessions(tid);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Get('download')
-  downloadExe(
+  async downloadExe(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Res({ passthrough: true }) res: Response,
     @Query('redirect') redirect?: string,
   ) {
+    await this.requireLinkPage(tenantId, user);
     const info = this.attendance.getOfficeLinkDownload();
     if (redirect !== '0' && info.url) {
       res.redirect(302, info.url);
@@ -116,7 +150,12 @@ export class OfficeLinkProvisionController {
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Get('download-android')
-  async downloadAndroid(@Res() res: Response) {
+  async downloadAndroid(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Res() res: Response,
+  ) {
+    await this.requireLinkPage(tenantId, user);
     const apk = await this.attendance.loadOfficeLinkAndroidApk();
     if (!apk) {
       throw new NotFoundException(
@@ -142,11 +181,12 @@ export class OfficeLinkProvisionController {
   @Get('download-bound')
   async downloadBound(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Res() res: Response,
     @Query('format') format?: string,
     // Express request host via header fallback on Response.req
   ) {
-    const tid = this.attendance.requireTenant(tenantId);
+    const tid = await this.requireLinkPage(tenantId, user);
     const req = res.req as { headers?: Record<string, string | string[] | undefined> };
     const xf = req?.headers?.['x-forwarded-host'];
     const hostHeader = req?.headers?.host;

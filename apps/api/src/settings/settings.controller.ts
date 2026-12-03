@@ -23,6 +23,10 @@ import {
   usersPageAllowed,
 } from '../access/access-pages-access';
 import {
+  canMutateIntegrations,
+  integrationsReadAllowed,
+} from '../access/maintenance-access';
+import {
   CreateDictionaryDto,
   CreateDictionaryItemDto,
   CreateIntegrationDto,
@@ -92,6 +96,18 @@ export class SettingsController {
     const access = await this.getAccess(tid, user);
     if (!auditPageAllowed(access)) {
       throw new ForbiddenException('Нет доступа к разделу «Журнал аудита»');
+    }
+    return tid;
+  }
+
+  private async requireIntegrationsRead(
+    tenantId: string | null,
+    user: AuthUser,
+  ): Promise<string> {
+    const tid = this.settings.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!integrationsReadAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу интеграций');
     }
     return tid;
   }
@@ -417,30 +433,35 @@ export class SettingsController {
     );
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('integrations')
-  listIntegrations(@CurrentTenant() tenantId: string | null) {
-    return this.settings.listIntegrations(
-      this.settings.requireTenant(tenantId),
-    );
+  async listIntegrations(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const tid = await this.requireIntegrationsRead(tenantId, user);
+    return this.settings.listIntegrations(tid);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin)
   @Post('integrations')
-  createIntegration(
+  async createIntegration(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: CreateIntegrationDto,
   ) {
-    return this.settings.createIntegration(
-      this.settings.requireTenant(tenantId),
-      dto,
-    );
+    const tid = await this.requireIntegrationsRead(tenantId, user);
+    if (!canMutateIntegrations(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения интеграций');
+    }
+    return this.settings.createIntegration(tid, dto);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin)
   @Patch('integrations/:id')
-  updateIntegration(
+  async updateIntegration(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body()
     body: {
@@ -449,23 +470,25 @@ export class SettingsController {
       config?: Record<string, unknown>;
     },
   ) {
-    return this.settings.updateIntegration(
-      this.settings.requireTenant(tenantId),
-      id,
-      body,
-    );
+    const tid = await this.requireIntegrationsRead(tenantId, user);
+    if (!canMutateIntegrations(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения интеграций');
+    }
+    return this.settings.updateIntegration(tid, id, body);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin)
   @Post('integrations/:id/sync')
-  syncIntegration(
+  async syncIntegration(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.settings.syncIntegration(
-      this.settings.requireTenant(tenantId),
-      id,
-    );
+    const tid = await this.requireIntegrationsRead(tenantId, user);
+    if (!canMutateIntegrations(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения интеграций');
+    }
+    return this.settings.syncIntegration(tid, id);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)

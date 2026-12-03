@@ -90,6 +90,13 @@ import {
   productionCalendarsPageAllowed,
   workSchedulesPageAllowed,
 } from '../catalog/schedules-access';
+import {
+  canMutateDeviceSecrets,
+  canMutateDevices,
+  deviceControlPageAllowed,
+  devicesPageAllowed,
+  devicesReadAllowed,
+} from '../access/maintenance-access';
 
 @ApiTags('attendance')
 @Controller('attendance')
@@ -124,6 +131,33 @@ export class AttendanceController {
 
   private requireMutate(ok: boolean, deny: string) {
     if (!ok) throw new ForbiddenException(deny);
+  }
+
+  private async requireDevicesRead(tenantId: string | null, user: AuthUser): Promise<string> {
+    return this.requireAccess(
+      tenantId,
+      user,
+      devicesReadAllowed,
+      'Нет доступа к разделу «Устройства»',
+    );
+  }
+
+  private async requireDevicesPage(tenantId: string | null, user: AuthUser): Promise<string> {
+    return this.requireAccess(
+      tenantId,
+      user,
+      devicesPageAllowed,
+      'Нет доступа к разделу «Устройства»',
+    );
+  }
+
+  private async requireDeviceRemotePage(tenantId: string | null, user: AuthUser): Promise<string> {
+    return this.requireAccess(
+      tenantId,
+      user,
+      (a) => devicesPageAllowed(a) || deviceControlPageAllowed(a),
+      'Нет доступа к разделу «Удалённое управление»',
+    );
   }
 
   // --- Locations ---
@@ -228,75 +262,68 @@ export class AttendanceController {
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('devices')
   @ApiQuery({ name: 'filter', required: false, description: 'new = never seen AND status new/registered' })
-  listDevices(
+  async listDevices(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Query('filter') filter?: string,
   ) {
-    return this.attendance.listDevices(
-      this.attendance.requireTenant(tenantId),
-      filter,
-      user?.role,
-    );
+    const tid = await this.requireDevicesRead(tenantId, user);
+    return this.attendance.listDevices(tid, filter, user?.role);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('devices')
-  createDevice(
+  async createDevice(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: CreateDeviceDto,
   ) {
-    return this.attendance.createDevice(
-      this.attendance.requireTenant(tenantId),
-      dto,
-    );
+    const tid = await this.requireDevicesPage(tenantId, user);
+    this.requireMutate(canMutateDevices(user.role), 'Недостаточно прав для изменения устройств');
+    return this.attendance.createDevice(tid, dto);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('devices/register-gw')
-  registerGw(@CurrentTenant() tenantId: string | null) {
-    return this.attendance.registerTenantDevices(
-      this.attendance.requireTenant(tenantId),
-    );
+  async registerGw(@CurrentTenant() tenantId: string | null, @CurrentUser() user: AuthUser) {
+    const tid = await this.requireDevicesPage(tenantId, user);
+    this.requireMutate(canMutateDevices(user.role), 'Недостаточно прав для изменения устройств');
+    return this.attendance.registerTenantDevices(tid);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('devices/bulk-delete')
-  bulkDeleteDevices(
+  async bulkDeleteDevices(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: BulkDeviceIdsDto,
   ) {
-    return this.attendance.bulkDeleteDevices(
-      this.attendance.requireTenant(tenantId),
-      dto.ids,
-    );
+    const tid = await this.requireDevicesPage(tenantId, user);
+    this.requireMutate(canMutateDevices(user.role), 'Недостаточно прав для изменения устройств');
+    return this.attendance.bulkDeleteDevices(tid, dto.ids);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('devices/:id')
-  getDevice(
+  async getDevice(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Req() req: Request,
   ) {
-    return this.attendance.getDevice(
-      this.attendance.requireTenant(tenantId),
-      id,
-      user?.role,
-      {
-        userId: user?.userId,
-        ip: DeviceCredentialAuditService.clientIp(req),
-      },
-    );
+    const tid = await this.requireDevicesRead(tenantId, user);
+    return this.attendance.getDevice(tid, id, user?.role, {
+      userId: user?.userId,
+      ip: DeviceCredentialAuditService.clientIp(req),
+    });
   }
 
   @ApiBearerAuth()
@@ -304,14 +331,20 @@ export class AttendanceController {
   @Roles(Role.platform_admin, Role.tenant_admin)
   @Get('devices/:id/credential-audits')
   @ApiQuery({ name: 'limit', required: false })
-  listCredentialAudits(
+  async listCredentialAudits(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Query('limit') limit?: string,
   ) {
+    const tid = await this.requireDevicesPage(tenantId, user);
+    this.requireMutate(
+      canMutateDeviceSecrets(user.role),
+      'Недостаточно прав для аудита учётных данных устройств',
+    );
     const n = limit ? Number(limit) : undefined;
     return this.attendance.listDeviceCredentialAudits(
-      this.attendance.requireTenant(tenantId),
+      tid,
       id,
       Number.isFinite(n) ? n : undefined,
     );
@@ -321,103 +354,106 @@ export class AttendanceController {
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Patch('devices/:id')
-  updateDevice(
+  async updateDevice(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: UpdateDeviceDto,
   ) {
-    return this.attendance.updateDevice(this.attendance.requireTenant(tenantId), id, dto);
+    const tid = await this.requireDevicesPage(tenantId, user);
+    this.requireMutate(canMutateDevices(user.role), 'Недостаточно прав для изменения устройств');
+    return this.attendance.updateDevice(tid, id, dto);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('devices/:id/change-password')
-  changeDevicePassword(
+  async changeDevicePassword(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: ChangeDevicePasswordDto,
     @Req() req: Request,
   ) {
-    return this.attendance.changeDevicePassword(
-      this.attendance.requireTenant(tenantId),
-      id,
-      dto.newPassword,
-      {
-        userId: user?.userId,
-        ip: DeviceCredentialAuditService.clientIp(req),
-      },
-    );
+    const tid = await this.requireDevicesPage(tenantId, user);
+    this.requireMutate(canMutateDevices(user.role), 'Недостаточно прав для изменения устройств');
+    return this.attendance.changeDevicePassword(tid, id, dto.newPassword, {
+      userId: user?.userId,
+      ip: DeviceCredentialAuditService.clientIp(req),
+    });
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin)
   @Post('devices/:id/apply-connectivity')
-  applyDeviceConnectivity(
+  async applyDeviceConnectivity(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: ApplyDeviceConnectivityDto = {},
   ) {
-    return this.attendance.applyDeviceConnectivity(
-      this.attendance.requireTenant(tenantId),
-      id,
-      dto || {},
+    const tid = await this.requireDevicesPage(tenantId, user);
+    this.requireMutate(
+      canMutateDeviceSecrets(user.role),
+      'Недостаточно прав для изменения подключения устройств',
     );
+    return this.attendance.applyDeviceConnectivity(tid, id, dto || {});
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin)
   @Post('devices/:id/confirm-link')
-  confirmDeviceLink(
+  async confirmDeviceLink(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Req() req: Request,
   ) {
-    return this.attendance.confirmDeviceLink(
-      this.attendance.requireTenant(tenantId),
-      id,
-      {
-        userId: user?.userId,
-        ip: DeviceCredentialAuditService.clientIp(req),
-      },
+    const tid = await this.requireDevicesPage(tenantId, user);
+    this.requireMutate(
+      canMutateDeviceSecrets(user.role),
+      'Недостаточно прав для подтверждения связи устройств',
     );
+    return this.attendance.confirmDeviceLink(tid, id, {
+      userId: user?.userId,
+      ip: DeviceCredentialAuditService.clientIp(req),
+    });
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('devices/:id/sync-password')
-  syncDevicePassword(
+  async syncDevicePassword(
     @CurrentTenant() tenantId: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: SyncDevicePasswordDto,
     @Req() req: Request,
   ) {
-    return this.attendance.syncDevicePassword(
-      this.attendance.requireTenant(tenantId),
-      id,
-      dto.password,
-      {
-        userId: user?.userId,
-        ip: DeviceCredentialAuditService.clientIp(req),
-      },
-    );
+    const tid = await this.requireDevicesPage(tenantId, user);
+    this.requireMutate(canMutateDevices(user.role), 'Недостаточно прав для изменения устройств');
+    return this.attendance.syncDevicePassword(tid, id, dto.password, {
+      userId: user?.userId,
+      ip: DeviceCredentialAuditService.clientIp(req),
+    });
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Delete('devices/:id')
-  deleteDevice(
+  async deleteDevice(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.attendance.deleteDevice(this.attendance.requireTenant(tenantId), id);
+    const tid = await this.requireDevicesPage(tenantId, user);
+    this.requireMutate(canMutateDevices(user.role), 'Недостаточно прав для изменения устройств');
+    return this.attendance.deleteDevice(tid, id);
   }
 
   @ApiBearerAuth()
@@ -447,19 +483,16 @@ export class AttendanceController {
   })
   async syncDevice(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Query('force') forceQ?: string,
     @Body() body?: { force?: boolean; failedOnly?: boolean },
   ) {
-    const tid = this.attendance.requireTenant(tenantId);
-    const force =
-      body?.force === true || forceQ === '1' || forceQ === 'true';
+    const tid = await this.requireDevicesPage(tenantId, user);
+    this.requireMutate(canMutateDevices(user.role), 'Недостаточно прав для изменения устройств');
+    const force = body?.force === true || forceQ === '1' || forceQ === 'true';
     const failedOnly = body?.failedOnly === true && !force;
-    // Default: incremental (new/pending/failed/photo-newer only). force=true = full reload.
-    const queued = await this.attendance.syncDevicePersons(tid, id, {
-      force,
-      failedOnly,
-    });
+    const queued = await this.attendance.syncDevicePersons(tid, id, { force, failedOnly });
     return { ok: true, queued: true, persons: queued };
   }
 
@@ -478,7 +511,6 @@ export class AttendanceController {
   ) {
     const ct = String(req.headers['content-type'] || '');
     let payload: string | Buffer | Record<string, unknown> | null = null;
-    // Prefer raw bytes (multipart JPEG + JSON) from express.raw middleware.
     if (Buffer.isBuffer(body)) {
       payload = body;
     } else if (Buffer.isBuffer((req as { body?: unknown }).body)) {
@@ -497,32 +529,33 @@ export class AttendanceController {
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('devices/:id/remote')
-  remoteDevice(
+  async remoteDevice(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: RemoteDeviceCommandDto,
   ) {
-    return this.attendance.remoteDeviceCommand(
-      this.attendance.requireTenant(tenantId),
-      id,
-      dto.action,
+    const tid = await this.requireDeviceRemotePage(tenantId, user);
+    this.requireMutate(
+      canMutateDevices(user.role),
+      'Недостаточно прав для удалённого управления устройствами',
     );
+    return this.attendance.remoteDeviceCommand(tid, id, dto.action);
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('devices/:id/apply-mark-settings')
-  applyMarkSettings(
+  async applyMarkSettings(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: ApplyMarkSettingsDto,
   ) {
-    return this.attendance.applyMarkSettings(
-      this.attendance.requireTenant(tenantId),
-      id,
-      dto,
-    );
+    const tid = await this.requireDevicesPage(tenantId, user);
+    this.requireMutate(canMutateDevices(user.role), 'Недостаточно прав для изменения устройств');
+    return this.attendance.applyMarkSettings(tid, id, dto);
   }
 
   @ApiBearerAuth()
@@ -532,18 +565,16 @@ export class AttendanceController {
   @ApiQuery({ name: 'page', required: false })
   @ApiQuery({ name: 'limit', required: false })
   @ApiQuery({ name: 'q', required: false })
-  listDevicePersons(
+  async listDevicePersons(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
     @Query('q') q?: string,
   ) {
-    return this.attendance.listDevicePersons(this.attendance.requireTenant(tenantId), id, {
-      page,
-      limit,
-      q,
-    });
+    const tid = await this.requireDevicesRead(tenantId, user);
+    return this.attendance.listDevicePersons(tid, id, { page, limit, q });
   }
 
   @ApiBearerAuth()
@@ -551,16 +582,17 @@ export class AttendanceController {
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('devices/:id/persons/sync')
   @ApiQuery({ name: 'force', required: false, description: 'Re-queue even already synced faces' })
-  syncDevicePersons(
+  async syncDevicePersons(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Query('force') force?: string,
   ) {
-    return this.attendance.syncDevicePersons(
-      this.attendance.requireTenant(tenantId),
-      id,
-      { force: force === '1' || force === 'true' },
-    );
+    const tid = await this.requireDevicesPage(tenantId, user);
+    this.requireMutate(canMutateDevices(user.role), 'Недостаточно прав для изменения устройств');
+    return this.attendance.syncDevicePersons(tid, id, {
+      force: force === '1' || force === 'true',
+    });
   }
 
   @ApiBearerAuth()
@@ -580,30 +612,28 @@ export class AttendanceController {
       },
     },
   })
-  retryFailedFaceSyncs(
+  async retryFailedFaceSyncs(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() body?: { employeeIds?: string[] },
   ) {
-    return this.attendance.retryFailedFaceSyncs(
-      this.attendance.requireTenant(tenantId),
-      id,
-      { employeeIds: body?.employeeIds },
-    );
+    const tid = await this.requireDevicesPage(tenantId, user);
+    this.requireMutate(canMutateDevices(user.role), 'Недостаточно прав для изменения устройств');
+    return this.attendance.retryFailedFaceSyncs(tid, id, { employeeIds: body?.employeeIds });
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('devices/:id/persons/sync-progress')
-  getDevicePersonsSyncProgress(
+  async getDevicePersonsSyncProgress(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.attendance.getDevicePersonsSyncProgress(
-      this.attendance.requireTenant(tenantId),
-      id,
-    );
+    const tid = await this.requireDevicesRead(tenantId, user);
+    return this.attendance.getDevicePersonsSyncProgress(tid, id);
   }
 
   @ApiBearerAuth()
@@ -613,14 +643,16 @@ export class AttendanceController {
   @ApiQuery({ name: 'all', required: false })
   @ApiQuery({ name: 'page', required: false })
   @ApiQuery({ name: 'limit', required: false })
-  listDeviceMarks(
+  async listDeviceMarks(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Query('all') all?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
-    return this.attendance.listDeviceMarks(this.attendance.requireTenant(tenantId), id, {
+    const tid = await this.requireDevicesRead(tenantId, user);
+    return this.attendance.listDeviceMarks(tid, id, {
       page,
       limit,
       all: all === '1' || all === 'true',
@@ -631,11 +663,13 @@ export class AttendanceController {
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('devices/:id/commands')
-  listDeviceCommands(
+  async listDeviceCommands(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.attendance.listDeviceCommands(this.attendance.requireTenant(tenantId), id);
+    const tid = await this.requireDevicesRead(tenantId, user);
+    return this.attendance.listDeviceCommands(tid, id);
   }
 
   @ApiBearerAuth()
@@ -643,13 +677,15 @@ export class AttendanceController {
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('devices/:id/ignored-persons')
   @ApiQuery({ name: 'scope', required: false, description: 'attached | available' })
-  listIgnoredPersons(
+  async listIgnoredPersons(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Query('scope') scope?: string,
   ) {
+    const tid = await this.requireDevicesRead(tenantId, user);
     return this.attendance.listIgnoredPersons(
-      this.attendance.requireTenant(tenantId),
+      tid,
       id,
       scope === 'available' ? 'available' : 'attached',
     );
@@ -659,34 +695,30 @@ export class AttendanceController {
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('devices/:id/ignored-persons')
-  attachIgnoredPersons(
+  async attachIgnoredPersons(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: DeviceIgnoreDto,
   ) {
-    return this.attendance.setIgnoredPersons(
-      this.attendance.requireTenant(tenantId),
-      id,
-      dto,
-      'attach',
-    );
+    const tid = await this.requireDevicesPage(tenantId, user);
+    this.requireMutate(canMutateDevices(user.role), 'Недостаточно прав для изменения устройств');
+    return this.attendance.setIgnoredPersons(tid, id, dto, 'attach');
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Delete('devices/:id/ignored-persons')
-  detachIgnoredPersons(
+  async detachIgnoredPersons(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: DeviceIgnoreDto,
   ) {
-    return this.attendance.setIgnoredPersons(
-      this.attendance.requireTenant(tenantId),
-      id,
-      dto,
-      'detach',
-    );
+    const tid = await this.requireDevicesPage(tenantId, user);
+    this.requireMutate(canMutateDevices(user.role), 'Недостаточно прав для изменения устройств');
+    return this.attendance.setIgnoredPersons(tid, id, dto, 'detach');
   }
 
   @ApiBearerAuth()
@@ -694,13 +726,15 @@ export class AttendanceController {
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('devices/:id/ignored-divisions')
   @ApiQuery({ name: 'scope', required: false, description: 'attached | available' })
-  listIgnoredDivisions(
+  async listIgnoredDivisions(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Query('scope') scope?: string,
   ) {
+    const tid = await this.requireDevicesRead(tenantId, user);
     return this.attendance.listIgnoredDivisions(
-      this.attendance.requireTenant(tenantId),
+      tid,
       id,
       scope === 'available' ? 'available' : 'attached',
     );
@@ -710,45 +744,44 @@ export class AttendanceController {
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('devices/:id/ignored-divisions')
-  attachIgnoredDivisions(
+  async attachIgnoredDivisions(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: DeviceIgnoreDto,
   ) {
-    return this.attendance.setIgnoredDivisions(
-      this.attendance.requireTenant(tenantId),
-      id,
-      dto,
-      'attach',
-    );
+    const tid = await this.requireDevicesPage(tenantId, user);
+    this.requireMutate(canMutateDevices(user.role), 'Недостаточно прав для изменения устройств');
+    return this.attendance.setIgnoredDivisions(tid, id, dto, 'attach');
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Delete('devices/:id/ignored-divisions')
-  detachIgnoredDivisions(
+  async detachIgnoredDivisions(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Body() dto: DeviceIgnoreDto,
   ) {
-    return this.attendance.setIgnoredDivisions(
-      this.attendance.requireTenant(tenantId),
-      id,
-      dto,
-      'detach',
-    );
+    const tid = await this.requireDevicesPage(tenantId, user);
+    this.requireMutate(canMutateDevices(user.role), 'Недостаточно прав для изменения устройств');
+    return this.attendance.setIgnoredDivisions(tid, id, dto, 'detach');
   }
 
   @ApiBearerAuth()
   @ApiSecurity('tenant')
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('devices/:id/heartbeat')
-  heartbeat(
+  async heartbeat(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('id') id: string,
   ) {
-    return this.attendance.heartbeat(this.attendance.requireTenant(tenantId), id);
+    const tid = await this.requireDevicesPage(tenantId, user);
+    this.requireMutate(canMutateDevices(user.role), 'Недостаточно прав для изменения устройств');
+    return this.attendance.heartbeat(tid, id);
   }
 
   // --- Schedules ---

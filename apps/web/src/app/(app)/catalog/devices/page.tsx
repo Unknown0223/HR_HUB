@@ -13,8 +13,9 @@ import {
   TablePrefsModals,
   useTablePrefs,
 } from '@/components/table-prefs';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
+import { canMutateDevices } from '@/lib/role-access';
 import { prefsConfigFromColumns } from '@/lib/table-field-defs/from-columns';
 import {
   blankDeviceForm,
@@ -182,6 +183,7 @@ function toForm(d: Device): DeviceFormValues {
 }
 
 function DevicesInner() {
+  const canWrite = canMutateDevices(getSession()?.user?.role);
   const router = useRouter();
   const searchParams = useSearchParams();
   const filterNew = searchParams.get('filter') === 'new';
@@ -597,10 +599,12 @@ function DevicesInner() {
 
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <FilterPanel
             inline
             open={filtersOpen}
@@ -673,7 +677,7 @@ function DevicesInner() {
 
       {error ? <p className={styles.error}>{error}</p> : null}
 
-      {checkedIds.length > 0 ? (
+      {canWrite && checkedIds.length > 0 ? (
         <div className={styles.bulkBar}>
           <span className={styles.bulkMeta}>
             Выбрано: <strong>{checkedIds.length}</strong>
@@ -846,27 +850,33 @@ function DevicesInner() {
                               <i className="fas fa-eye" aria-hidden />
                               Просмотр
                             </Link>
-                            <button type="button" onClick={() => openEdit(d.id)}>
-                              <i className="fas fa-pen" aria-hidden />
-                              Изменить
-                            </button>
-                            <button type="button" onClick={() => openApply(d)}>
-                              <i className="fas fa-sliders-h" aria-hidden />
-                              Применить настройки отметок
-                            </button>
+                            {canWrite ? (
+                              <>
+                                <button type="button" onClick={() => openEdit(d.id)}>
+                                  <i className="fas fa-pen" aria-hidden />
+                                  Изменить
+                                </button>
+                                <button type="button" onClick={() => openApply(d)}>
+                                  <i className="fas fa-sliders-h" aria-hidden />
+                                  Применить настройки отметок
+                                </button>
+                              </>
+                            ) : null}
                             <Link href="/catalog/device-control">
                               <i className="fas fa-satellite-dish" aria-hidden />
                               Удалённое управление
                             </Link>
-                            <button
-                              type="button"
-                              className={styles.danger}
-                              disabled={busy}
-                              onClick={() => void remove(d)}
-                            >
-                              <i className="fas fa-trash" aria-hidden />
-                              Удалить
-                            </button>
+                            {canWrite ? (
+                              <button
+                                type="button"
+                                className={styles.danger}
+                                disabled={busy}
+                                onClick={() => void remove(d)}
+                              >
+                                <i className="fas fa-trash" aria-hidden />
+                                Удалить
+                              </button>
+                            ) : null}
                           </div>
                         </td>
                       </tr>

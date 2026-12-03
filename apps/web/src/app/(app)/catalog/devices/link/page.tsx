@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { PageSubnav } from '@/components/PageSubnav';
 import { apiFetch, getAccessToken, getSession } from '@/lib/api';
+import { canMutateDeviceLink } from '@/lib/role-access';
 import { confirm } from '@/lib/dialogs';
 import styles from './page.module.css';
 import shared from '../../../../page-shared.module.css';
@@ -56,6 +57,7 @@ function statusPill(status: string) {
 }
 
 export default function DeviceLinkPage() {
+  const canWrite = canMutateDeviceLink(getSession()?.user?.role);
   const [busy, setBusy] = useState(false);
   const [boundBusy, setBoundBusy] = useState(false);
   const [apkBusy, setApkBusy] = useState(false);
@@ -366,14 +368,18 @@ export default function DeviceLinkPage() {
             При привязке сессии клиент может получить field link key для gateway.
             Альтернатива: ADMIN-PAROL.bat + DEVICE_LINK_KEY (без показа оператору).
           </p>
-          <button
-            type="button"
-            className={styles.primaryBtn}
-            disabled={busy}
-            onClick={() => void createPairing()}
-          >
-            {busy ? 'Создание…' : 'Создать токен'}
-          </button>
+          {canWrite ? (
+            <button
+              type="button"
+              className={styles.primaryBtn}
+              disabled={busy}
+              onClick={() => void createPairing()}
+            >
+              {busy ? 'Создание…' : 'Создать токен'}
+            </button>
+          ) : (
+            <p className={styles.muted}>Создание токена доступно администраторам.</p>
+          )}
           {pairing ? (
             <div className={styles.tokenBox}>
               <div className={styles.tokenMeta}>
@@ -397,14 +403,16 @@ export default function DeviceLinkPage() {
         <div className={styles.cardHeadRow}>
           <h2 className={styles.cardTitle}>3. Сессии подключения</h2>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className={styles.ghostBtn}
-              disabled={clearBusy || sessions.length === 0}
-              onClick={() => void clearSessions()}
-            >
-              {clearBusy ? 'Tozalanmoqda…' : 'Tozalash'}
-            </button>
+            {canWrite ? (
+              <button
+                type="button"
+                className={styles.ghostBtn}
+                disabled={clearBusy || sessions.length === 0}
+                onClick={() => void clearSessions()}
+              >
+                {clearBusy ? 'Tozalanmoqda…' : 'Tozalash'}
+              </button>
+            ) : null}
             <button type="button" className={styles.ghostBtn} onClick={() => void loadSessions()}>
               Обновить
             </button>

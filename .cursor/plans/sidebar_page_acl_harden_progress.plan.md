@@ -12,7 +12,7 @@ git checkout feature/sidebar-reports-access
 git pull
 ```
 
-Then: `/implement navbatdagisi` — next section is **`maintenance` / «Устройства и интеграции»**.
+Then: `/implement navbatdagisi` — next section is **`communications` / «Коммуникации»**.
 
 ## Harden bar (do not change)
 
@@ -42,33 +42,33 @@ Source of truth for nav order: `apps/web/src/lib/nav-registry.ts` → `NAV_SECTI
 | 57–64 | `payments` | Начисления и выплаты | `7abcfda` (+ `c873407` smoke fix) | one-time/bonus/sales, gph-services, settlements, orders, loans, travel |
 | 65–70 | `reports` | Отчёты | `1f90c6d` | hub + category tabs; `/api/reports/*` quick page-grant ACL |
 | 71–75 | `analytics` | Аналитика | `2de5de9` | division-stats, year-summary, dismissal, personnel-changes/moves |
-| 76–82 | `access` | Доступы | `a2ef847` | overview, employees, users, roles, role-access, mobile, audit |
+| 76–82 | `access` | Доступы | `3d7acfd` | overview, employees, users, roles, role-access, mobile, audit |
+| 83–93 | `maintenance` | Устройства и интеграции | `1118f14` | devices, device-control, link, artix/iiko/billz(+sales), onec/esign/mehnat stubs |
 
 Also on branch (not ACL harden): `794965a` Face Recognition best-of-all plan.
 
-**Latest ACL tip:** access #76–#82.
+**Latest ACL tip:** maintenance #83–#93.
 
 ## Next (not started)
 
 | Order | Section id | Label | Pages to harden |
 |-------|------------|-------|-----------------|
-| **NEXT** | **`maintenance`** | **Устройства и интеграции** | devices, device-control/link, artix/iiko/billz, stub integrations |
-| | `communications` | Коммуникации | news, broadcasts, feedback, … |
+| **NEXT** | **`communications`** | **Коммуникации** | news, broadcasts, feedback, … |
 | | (remaining) | справочники / settings / home / assistant | finish whatever remains in `NAV_SECTIONS` after the above |
 
-Page numbering after access continues at **#83+** inside `maintenance`.
+Page numbering after maintenance continues at **#94+** inside `communications`.
 
 ## Useful smoke scripts (pattern)
 
 - Section pages: `npm run smoke:pages-NN-…`
-- Deep: `…-payments-deep`, `…-reports-deep`, `…-analytics-deep`, `…-access-deep`
+- Deep: `…-payments-deep`, `…-reports-deep`, `…-analytics-deep`, `…-access-deep`, `…-maintenance-deep`
 - API tests: `npm test -w @hr-hub/api`
 - Local servers: API `:3002`, web `:3001`
 
 ## Prod readiness (honest)
 
-- **Demo/ACL solid** for hardened #1–#82 when verified live.
-- **Not full prod:** remaining NAV (`maintenance` → …); staging; multi-role browser E2E; other `/api/catalog/analytics/*` report endpoints still role-only outside this nav section.
+- **Demo/ACL solid** for hardened #1–#93 when verified live.
+- **Not full prod:** remaining NAV (`communications` → …); staging; multi-role browser E2E; other `/api/catalog/analytics/*` report endpoints still role-only outside this nav section.
 
 ## Do not commit with ACL work
 

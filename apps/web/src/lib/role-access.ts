@@ -362,6 +362,21 @@ export function canMutateMobileAccess(role?: string | null) {
   return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
 }
 
+/** Устройства / удалённое управление — HR/admins; managers read with page grant. */
+export function canMutateDevices(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Связь с офисом (pairing / clear sessions) — admins only. */
+export function canMutateDeviceLink(role?: string | null) {
+  return role === 'platform_admin' || role === 'tenant_admin';
+}
+
+/** ARTIX / IIKO / Billz / stub integrations mutate — admins only. */
+export function canMutateIntegrations(role?: string | null) {
+  return role === 'platform_admin' || role === 'tenant_admin';
+}
+
 /** Bitrix webhook test/sync — portal credential, admins only. */
 export function canOperateTenureBitrix(role?: string | null) {
   return role === 'platform_admin' || role === 'tenant_admin';

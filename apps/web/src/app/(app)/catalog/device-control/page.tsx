@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState, Fragment } from 'react';
 import Link from 'next/link';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
 import { confirm } from '@/lib/dialogs';
+import { canMutateDevices } from '@/lib/role-access';
 import { PageSubnav } from '@/components/PageSubnav';
 import styles from './page.module.css';
 
@@ -265,6 +266,7 @@ const I = {
 };
 
 export default function DeviceControlPage() {
+  const canWrite = canMutateDevices(getSession()?.user?.role);
   const [rows, setRows] = useState<Device[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -538,22 +540,28 @@ export default function DeviceControlPage() {
                                 </Link>
                               </div>
                               <div className={styles.actionGrid}>
-                                {ACTIONS.map((a) => (
-                                  <button
-                                    key={a.id}
-                                    type="button"
-                                    className={
-                                      a.danger ? styles.actionBtnDanger : styles.actionBtn
-                                    }
-                                    disabled={isBusy}
-                                    onClick={() => void run(d, a.id)}
-                                  >
-                                    <span className={styles.actionIcon}>{I[a.icon]}</span>
-                                    <span className={styles.actionLabel}>
-                                      {isBusy && busyAction === a.id ? '…' : a.label}
-                                    </span>
-                                  </button>
-                                ))}
+                                {canWrite
+                                  ? ACTIONS.map((a) => (
+                                      <button
+                                        key={a.id}
+                                        type="button"
+                                        className={
+                                          a.danger ? styles.actionBtnDanger : styles.actionBtn
+                                        }
+                                        disabled={isBusy}
+                                        onClick={() => void run(d, a.id)}
+                                      >
+                                        <span className={styles.actionIcon}>{I[a.icon]}</span>
+                                        <span className={styles.actionLabel}>
+                                          {isBusy && busyAction === a.id ? '…' : a.label}
+                                        </span>
+                                      </button>
+                                    ))
+                                  : (
+                                      <p className={styles.subtitle}>
+                                        Команды доступны HR и администраторам.
+                                      </p>
+                                    )}
                               </div>
                             </div>
                           </td>
