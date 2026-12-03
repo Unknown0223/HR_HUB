@@ -101,7 +101,7 @@ async function main() {
       'POST',
       '/api/payroll/sales-accruals',
       mgr,
-      {"docDate":"2099-01-01","month":"2099-01"},
+      {"docDate":"2099-01-01","periodFrom":"2099-01-01","periodTo":"2099-01-31"},
     );
   } catch (e) {
     fail('manager ACL', e.message);

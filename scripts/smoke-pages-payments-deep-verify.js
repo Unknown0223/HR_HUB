@@ -84,11 +84,13 @@ async function main() {
   });
   await expectStatus('#58 mgr create bonus', 'POST', '/api/payroll/bonus-accruals', manager, 403, {
     docDate: '2099-01-01',
-    month: '2099-01',
+    startDate: '2099-01-01',
+    endDate: '2099-01-31',
   });
   await expectStatus('#59 mgr create sales', 'POST', '/api/payroll/sales-accruals', manager, 403, {
     docDate: '2099-01-01',
-    month: '2099-01',
+    periodFrom: '2099-01-01',
+    periodTo: '2099-01-31',
   });
   await expectStatus('#60 mgr create gph-service', 'POST', '/api/catalog/gph-services', manager, 403, {
     name: 'smoke',
@@ -104,8 +106,9 @@ async function main() {
   });
   await expectStatus('#63 mgr create loan', 'POST', '/api/payroll/loans', manager, 403, {
     employeeId: fakeId,
-    amount: 1,
+    loanDate: '2099-01-01',
     startDate: '2099-01-01',
+    principal: 1,
   });
   await expectStatus('#64 mgr create travel', 'POST', '/api/payroll/travel-expenses', manager, 403, {
     docDate: '2099-01-01',

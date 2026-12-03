@@ -101,7 +101,7 @@ async function main() {
       'POST',
       '/api/payroll/bonus-accruals',
       mgr,
-      {"docDate":"2099-01-01","month":"2099-01"},
+      {"docDate":"2099-01-01","startDate":"2099-01-01","endDate":"2099-01-31"},
     );
   } catch (e) {
     fail('manager ACL', e.message);

@@ -101,7 +101,7 @@ async function main() {
       'POST',
       '/api/payroll/loans',
       mgr,
-      {"employeeId":"00000000-0000-0000-0000-000000000001","amount":1,"startDate":"2099-01-01"},
+      {"employeeId":"00000000-0000-0000-0000-000000000001","loanDate":"2099-01-01","startDate":"2099-01-01","principal":1},
     );
   } catch (e) {
     fail('manager ACL', e.message);
