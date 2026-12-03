@@ -140,6 +140,13 @@ import {
   settlementsPageAllowed,
   travelExpensesPageAllowed,
 } from '../payroll/payments-access';
+import {
+  dismissalAnalyticsPageAllowed,
+  divisionStatsPageAllowed,
+  personnelChangesPageAllowed,
+  yearSummaryPageAllowed,
+  type MyAccess as AnalyticsMyAccess,
+} from './analytics-access';
 
 const PAGE_HARDENED = new Set([
   'gph-contracts',
@@ -500,6 +507,27 @@ export class CatalogController {
     return tenantId;
   }
 
+  private async requireAnalyticsPage(
+    t: string | null,
+    user: AuthUser,
+    allowed: (access: AnalyticsMyAccess) => boolean,
+    deny: string,
+  ): Promise<string> {
+    const tenantId = this.catalog.requireTenant(t);
+    let access: AnalyticsMyAccess;
+    try {
+      access = await this.settings.getMyAccess(tenantId, user);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Не удалось проверить права доступа. Повторите позже.',
+      );
+    }
+    if (!allowed(access)) {
+      throw new ForbiddenException(deny);
+    }
+    return tenantId;
+  }
+
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager, Role.employee)
   @Get('resources')
   resources() {
@@ -515,15 +543,22 @@ export class CatalogController {
   @ApiQuery({ name: 'divisionGroupId', required: false })
   @ApiQuery({ name: 'scheduleId', required: false })
   @ApiQuery({ name: 'q', required: false })
-  divisionStats(
+  async divisionStats(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('from') from?: string,
     @Query('to') to?: string,
     @Query('divisionGroupId') divisionGroupId?: string,
     @Query('scheduleId') scheduleId?: string,
     @Query('q') q?: string,
   ) {
-    return this.catalog.divisionWorkDashboard(this.catalog.requireTenant(t), {
+    const tenantId = await this.requireAnalyticsPage(
+      t,
+      user,
+      divisionStatsPageAllowed,
+      'Нет доступа к разделу «Статистика работы подразделений»',
+    );
+    return this.catalog.divisionWorkDashboard(tenantId, {
       from,
       to,
       divisionGroupId,
@@ -534,9 +569,19 @@ export class CatalogController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('analytics/year-summary')
-  yearSummary(@CurrentTenant() t: string | null, @Query('year') year?: string) {
+  async yearSummary(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Query('year') year?: string,
+  ) {
+    const tenantId = await this.requireAnalyticsPage(
+      t,
+      user,
+      yearSummaryPageAllowed,
+      'Нет доступа к разделу «Итоги года»',
+    );
     return this.catalog.yearSummary(
-      this.catalog.requireTenant(t),
+      tenantId,
       year ? Number(year) : new Date().getFullYear(),
     );
   }
@@ -544,12 +589,19 @@ export class CatalogController {
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('analytics/year-summary-dashboard')
   @ApiQuery({ name: 'year', required: false })
-  yearSummaryDashboard(
+  async yearSummaryDashboard(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('year') year?: string,
   ) {
+    const tenantId = await this.requireAnalyticsPage(
+      t,
+      user,
+      yearSummaryPageAllowed,
+      'Нет доступа к разделу «Итоги года»',
+    );
     return this.catalog.yearSummaryDashboard(
-      this.catalog.requireTenant(t),
+      tenantId,
       year ? Number(year) : undefined,
     );
   }
@@ -659,15 +711,22 @@ export class CatalogController {
   @ApiQuery({ name: 'divisionIds', required: false })
   @ApiQuery({ name: 'keyEmployee', required: false })
   @ApiQuery({ name: 'basisType', required: false })
-  dismissalsByReason(
+  async dismissalsByReason(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('from') from?: string,
     @Query('to') to?: string,
     @Query('divisionIds') divisionIds?: string,
     @Query('keyEmployee') keyEmployee?: string,
     @Query('basisType') basisType?: string,
   ) {
-    return this.catalog.dismissalsByReason(this.catalog.requireTenant(t), {
+    const tenantId = await this.requireAnalyticsPage(
+      t,
+      user,
+      dismissalAnalyticsPageAllowed,
+      'Нет доступа к разделу «Причины увольнений»',
+    );
+    return this.catalog.dismissalsByReason(tenantId, {
       from,
       to,
       divisionIds,
@@ -680,40 +739,57 @@ export class CatalogController {
   @Get('analytics/dismissals-by-division')
   @ApiQuery({ name: 'from', required: false })
   @ApiQuery({ name: 'to', required: false })
-  dismissalsByDivision(
+  async dismissalsByDivision(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('from') from?: string,
     @Query('to') to?: string,
   ) {
-    return this.catalog.dismissalsByDivision(this.catalog.requireTenant(t), { from, to });
+    const tenantId = await this.requireAnalyticsPage(
+      t,
+      user,
+      dismissalAnalyticsPageAllowed,
+      'Нет доступа к разделу «Причины увольнений»',
+    );
+    return this.catalog.dismissalsByDivision(tenantId, { from, to });
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('analytics/dismissal-dashboard')
   @ApiQuery({ name: 'from', required: false })
   @ApiQuery({ name: 'to', required: false })
-  dismissalDashboard(
+  async dismissalDashboard(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('from') from?: string,
     @Query('to') to?: string,
   ) {
-    return this.catalog.dismissalDashboard(
-      this.catalog.requireTenant(t),
-      from,
-      to,
+    const tenantId = await this.requireAnalyticsPage(
+      t,
+      user,
+      dismissalAnalyticsPageAllowed,
+      'Нет доступа к разделу «Причины увольнений»',
     );
+    return this.catalog.dismissalDashboard(tenantId, from, to);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('analytics/manager-turnover')
   @ApiQuery({ name: 'year', required: false })
   @ApiQuery({ name: 'divisionId', required: false })
-  managerTurnover(
+  async managerTurnover(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('year') year?: string,
     @Query('divisionId', new ParseUUIDPipe({ optional: true })) divisionId?: string,
   ) {
-    return this.catalog.managerTurnoverMatrix(this.catalog.requireTenant(t), {
+    const tenantId = await this.requireAnalyticsPage(
+      t,
+      user,
+      dismissalAnalyticsPageAllowed,
+      'Нет доступа к разделу «Причины увольнений»',
+    );
+    return this.catalog.managerTurnoverMatrix(tenantId, {
       year: year ? Number(year) : undefined,
       divisionId,
     });
@@ -723,12 +799,19 @@ export class CatalogController {
   @Get('analytics/personnel-changes')
   @ApiQuery({ name: 'year', required: false })
   @ApiQuery({ name: 'groupBy', required: false })
-  personnelChanges(
+  async personnelChanges(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('year') year?: string,
     @Query('groupBy') groupBy?: string,
   ) {
-    return this.catalog.personnelChangesDashboard(this.catalog.requireTenant(t), {
+    const tenantId = await this.requireAnalyticsPage(
+      t,
+      user,
+      personnelChangesPageAllowed,
+      'Нет доступа к разделу «Кадровые изменения»',
+    );
+    return this.catalog.personnelChangesDashboard(tenantId, {
       year: year ? Number(year) : undefined,
       groupBy: groupBy === 'position' ? 'position' : 'division',
     });

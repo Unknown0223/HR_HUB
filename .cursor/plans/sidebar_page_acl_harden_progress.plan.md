@@ -12,7 +12,7 @@ git checkout feature/sidebar-reports-access
 git pull
 ```
 
-Then: `/implement navbatdagisi` — next section is **`analytics` / «Аналитика»**.
+Then: `/implement navbatdagisi` — next section is **`access` / «Доступы»**.
 
 ## Harden bar (do not change)
 
@@ -40,37 +40,36 @@ Source of truth for nav order: `apps/web/src/lib/nav-registry.ts` → `NAV_SECTI
 | 42–47 | `requests` | Заявки | `406b295` | absence/schedule/roster/overtime/location/trips |
 | 48–56 | `payroll` | Зарплата | `93f7e33` | periods, advances, timesheets, accruals, policies |
 | 57–64 | `payments` | Начисления и выплаты | `7abcfda` (+ `c873407` smoke fix) | one-time/bonus/sales, gph-services, settlements, orders, loans, travel |
-| 65–70 | `reports` | Отчёты | *(this commit)* | hub + category tabs (client filter); `/api/reports/*` quick page-grant ACL; catalog analytics deferred to analytics wave |
+| 65–70 | `reports` | Отчёты | `1f90c6d` | hub + category tabs; `/api/reports/*` quick page-grant ACL |
+| 71–75 | `analytics` | Аналитика | *(this commit)* | division-stats, year-summary, dismissal, personnel-changes/moves |
 
 Also on branch (not ACL harden): `794965a` Face Recognition best-of-all plan.
 
-**Latest ACL tip:** reports #65–#70.
+**Latest ACL tip:** analytics #71–#75.
 
 ## Next (not started)
 
 | Order | Section id | Label | Pages to harden |
 |-------|------------|-------|-----------------|
-| **NEXT** | **`analytics`** | **Аналитика** | division-stats, year-summary, dismissal, personnel-changes |
-| | `access` | Доступы | access overview, employees, users, roles, mobile, audit |
+| **NEXT** | **`access`** | **Доступы** | access overview, employees, users, roles, mobile, audit |
 | | `maintenance` | Устройства и интеграции | devices, device-control/link, artix/iiko/billz, stub integrations |
 | | `communications` | Коммуникации | news, broadcasts, feedback, … |
 | | (remaining) | справочники / settings / home / assistant | finish whatever remains in `NAV_SECTIONS` after the above |
 
-Page numbering after reports continues at **#71+** inside `analytics`.
+Page numbering after analytics continues at **#76+** inside `access`.
 
 ## Useful smoke scripts (pattern)
 
 - Section pages: `npm run smoke:pages-NN-…`
-- Deep: `…-payroll-deep`, `…-payments-deep`, `…-reports-deep`
+- Deep: `…-payments-deep`, `…-reports-deep`, `…-analytics-deep`
 - API tests: `npm test -w @hr-hub/api`
 - Local servers: API `:3002`, web `:3001`
 
 ## Prod readiness (honest)
 
-- **Demo/ACL solid** for hardened #1–#70 (page grant + mutate/read smokes + units) when verified live.
-- **Not full prod:** remaining NAV sections (analytics → …); staging; multi-role browser E2E; nested form UX gaps; catalog `/api/catalog/analytics/*` still role-only until analytics wave; category nav tabs are hub filters (ReportsHub).
+- **Demo/ACL solid** for hardened #1–#75 when verified live.
+- **Not full prod:** remaining NAV (`access` → …); staging; multi-role browser E2E; other `/api/catalog/analytics/*` report endpoints still role-only outside this nav section.
 
 ## Do not commit with ACL work
 
 Local dirty often present and **unrelated**: office-link binaries/icons, seasons assets, mobile, `.env.vps.example`, prisma/ai unrelated edits, `.agents`/`.cursor` skill copies. Leave them out of ACL commits unless explicitly requested.
-

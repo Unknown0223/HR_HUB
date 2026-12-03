@@ -183,7 +183,13 @@
     "smoke:pages-68-reports-payroll": "node scripts/smoke-pages-68-reports-payroll.js",
     "smoke:pages-69-reports-finance": "node scripts/smoke-pages-69-reports-finance.js",
     "smoke:pages-70-reports-quick": "node scripts/smoke-pages-70-reports-quick.js",
-    "smoke:pages-reports-deep": "node scripts/smoke-pages-reports-deep-verify.js"
+    "smoke:pages-reports-deep": "node scripts/smoke-pages-reports-deep-verify.js",
+    "smoke:pages-71-division-stats": "node scripts/smoke-pages-71-division-stats.js",
+    "smoke:pages-72-year-summary": "node scripts/smoke-pages-72-year-summary.js",
+    "smoke:pages-73-dismissal-analytics": "node scripts/smoke-pages-73-dismissal-analytics.js",
+    "smoke:pages-74-personnel-changes": "node scripts/smoke-pages-74-personnel-changes.js",
+    "smoke:pages-75-personnel-moves": "node scripts/smoke-pages-75-personnel-moves.js",
+    "smoke:pages-analytics-deep": "node scripts/smoke-pages-analytics-deep-verify.js"
   },
   "engines": {
     "node": ">=20"
