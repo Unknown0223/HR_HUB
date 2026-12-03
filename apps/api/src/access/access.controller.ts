@@ -1,32 +1,91 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiQuery, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { Roles } from '../auth/decorators';
 import { AuthUser, CurrentUser } from '../auth/current-user.decorator';
 import { CurrentTenant } from '../tenant/current-tenant.decorator';
+import { SettingsService } from '../settings/settings.service';
 import { AccessService } from './access.service';
 import { AccessReasonDto, BulkAccessDto, GrantAccessDto } from './access.dto';
+import {
+  MyAccess,
+  accessEmployeesPageAllowed,
+  accessSectionPageAllowed,
+  canMutateAccessGrants,
+} from './access-pages-access';
+
+const STAFF = [Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager] as const;
+const HR_ADMIN = [Role.platform_admin, Role.tenant_admin, Role.hr] as const;
 
 @ApiTags('access')
 @ApiBearerAuth()
 @ApiSecurity('tenant')
 @Controller('access')
 export class AccessController {
-  constructor(private readonly access: AccessService) {}
+  constructor(
+    private readonly access: AccessService,
+    private readonly settings: SettingsService,
+  ) {}
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  private async getAccess(tenantId: string, user: AuthUser): Promise<MyAccess> {
+    try {
+      return await this.settings.getMyAccess(tenantId, user);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Не удалось проверить права доступа. Повторите позже.',
+      );
+    }
+  }
+
+  private async requireEmployeesPage(tenantId: string | null, user: AuthUser): Promise<string> {
+    const tid = this.access.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!accessEmployeesPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Доступы сотрудников»');
+    }
+    return tid;
+  }
+
+  private async requireSectionPage(tenantId: string | null, user: AuthUser): Promise<string> {
+    const tid = this.access.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!accessSectionPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Доступы»');
+    }
+    return tid;
+  }
+
+  private requireMutateGrants(user: AuthUser) {
+    if (!canMutateAccessGrants(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения доступов сотрудников');
+    }
+  }
+
+  @Roles(...STAFF)
   @Get('options')
-  options(@CurrentUser() user: AuthUser) {
+  async options(@CurrentTenant() t: string | null, @CurrentUser() user: AuthUser) {
+    await this.requireEmployeesPage(t, user);
     return this.access.options(user.role);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(...STAFF)
   @Get('summary')
-  summary(@CurrentTenant() t: string | null) {
-    return this.access.summary(this.access.requireTenant(t));
+  async summary(@CurrentTenant() t: string | null, @CurrentUser() user: AuthUser) {
+    const tid = await this.requireSectionPage(t, user);
+    return this.access.summary(tid);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(...STAFF)
   @Get('employees')
   @ApiQuery({ name: 'q', required: false })
   @ApiQuery({ name: 'status', required: false })
@@ -37,8 +96,9 @@ export class AccessController {
   @ApiQuery({ name: 'grantStatus', required: false, enum: ['active', 'expiring', 'expired', 'revoked', 'none'] })
   @ApiQuery({ name: 'page', required: false })
   @ApiQuery({ name: 'limit', required: false })
-  listEmployees(
+  async listEmployees(
     @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('q') q?: string,
     @Query('status') status?: string,
     @Query('divisionId') divisionId?: string,
@@ -49,7 +109,8 @@ export class AccessController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
-    return this.access.listEmployees(this.access.requireTenant(t), {
+    const tid = await this.requireEmployeesPage(t, user);
+    return this.access.listEmployees(tid, {
       q,
       status,
       divisionId,
@@ -62,32 +123,51 @@ export class AccessController {
     });
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Roles(...STAFF)
   @Get('employees/:id')
-  getEmployee(@CurrentTenant() t: string | null, @Param('id', ParseUUIDPipe) id: string) {
-    return this.access.getEmployee(this.access.requireTenant(t), id);
+  async getEmployee(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    const tid = await this.requireEmployeesPage(t, user);
+    return this.access.getEmployee(tid, id);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...HR_ADMIN)
   @Post('grants')
-  grant(@CurrentTenant() t: string | null, @CurrentUser() user: AuthUser, @Body() dto: GrantAccessDto) {
-    return this.access.grant(this.access.requireTenant(t), user, dto);
+  async grant(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: GrantAccessDto,
+  ) {
+    const tid = await this.requireEmployeesPage(t, user);
+    this.requireMutateGrants(user);
+    return this.access.grant(tid, user, dto);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...HR_ADMIN)
   @Post('grants/:id/revoke')
-  revoke(
+  async revoke(
     @CurrentTenant() t: string | null,
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AccessReasonDto,
   ) {
-    return this.access.revoke(this.access.requireTenant(t), user, id, dto.reason);
+    const tid = await this.requireEmployeesPage(t, user);
+    this.requireMutateGrants(user);
+    return this.access.revoke(tid, user, id, dto.reason);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...HR_ADMIN)
   @Post('bulk')
-  bulk(@CurrentTenant() t: string | null, @CurrentUser() user: AuthUser, @Body() dto: BulkAccessDto) {
-    return this.access.bulk(this.access.requireTenant(t), user, dto);
+  async bulk(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: BulkAccessDto,
+  ) {
+    const tid = await this.requireEmployeesPage(t, user);
+    this.requireMutateGrants(user);
+    return this.access.bulk(tid, user, dto);
   }
 }

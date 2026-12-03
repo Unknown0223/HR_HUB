@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   ParseUUIDPipe,
@@ -9,11 +10,19 @@ import {
   Post,
   Put,
   Query,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiQuery, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { Roles } from '../auth/decorators';
+import { AuthUser, CurrentUser } from '../auth/current-user.decorator';
 import { CurrentTenant } from '../tenant/current-tenant.decorator';
+import {
+  MyAccess,
+  canMutateMobileAccess,
+  mobileAccessPageAllowed,
+} from '../access/access-pages-access';
+import { SettingsService } from '../settings/settings.service';
 import { EmployeesService } from './employees.service';
 import { MobileAccountsService } from './mobile-accounts.service';
 import {
@@ -21,6 +30,9 @@ import {
   SetMobileAccountDto,
   SetMobileAccountStatusDto,
 } from './mobile-accounts.dto';
+
+const STAFF = [Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager] as const;
+const HR_ADMIN = [Role.platform_admin, Role.tenant_admin, Role.hr] as const;
 
 @ApiTags('mobile-accounts')
 @ApiBearerAuth()
@@ -30,69 +42,107 @@ export class MobileAccountsController {
   constructor(
     private readonly accounts: MobileAccountsService,
     private readonly employees: EmployeesService,
+    private readonly settings: SettingsService,
   ) {}
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  private async getAccess(tenantId: string, user: AuthUser): Promise<MyAccess> {
+    try {
+      return await this.settings.getMyAccess(tenantId, user);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Не удалось проверить права доступа. Повторите позже.',
+      );
+    }
+  }
+
+  private async requirePage(tenantId: string | null, user: AuthUser): Promise<string> {
+    const tid = this.employees.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!mobileAccessPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Мобильное приложение»');
+    }
+    return tid;
+  }
+
+  private requireMutate(user: AuthUser) {
+    if (!canMutateMobileAccess(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения мобильных учётных записей');
+    }
+  }
+
+  @Roles(...STAFF)
   @Get()
   @ApiQuery({ name: 'q', required: false })
   @ApiQuery({ name: 'filter', required: false, enum: ['with', 'without', 'blocked'] })
-  list(
+  async list(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('q') q?: string,
     @Query('filter') filter?: 'with' | 'without' | 'blocked',
   ) {
-    return this.accounts.list(this.employees.requireTenant(tenantId), q, filter);
+    const tid = await this.requirePage(tenantId, user);
+    return this.accounts.list(tid, q, filter);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...HR_ADMIN)
   @Post('temporary-passwords')
-  issueTemporary(
+  async issueTemporary(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Body() dto: IssueTemporaryPasswordsDto,
   ) {
-    return this.accounts.issueTemporaryPasswords(
-      this.employees.requireTenant(tenantId),
-      dto.scope,
-    );
+    const tid = await this.requirePage(tenantId, user);
+    this.requireMutate(user);
+    return this.accounts.issueTemporaryPasswords(tid, dto.scope);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...STAFF)
   @Get(':employeeId')
-  get(
+  async get(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
   ) {
-    return this.accounts.get(this.employees.requireTenant(tenantId), employeeId);
+    const tid = await this.requirePage(tenantId, user);
+    return this.accounts.get(tid, employeeId);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...HR_ADMIN)
   @Put(':employeeId')
   async set(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
     @Body() dto: SetMobileAccountDto,
   ) {
-    const tid = this.employees.requireTenant(tenantId);
+    const tid = await this.requirePage(tenantId, user);
+    this.requireMutate(user);
     const result = await this.accounts.sync(tid, employeeId, dto.login, (dto.password ?? '').trim());
     return { result, ...(await this.accounts.get(tid, employeeId)) };
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...HR_ADMIN)
   @Patch(':employeeId/status')
-  setStatus(
+  async setStatus(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
     @Body() dto: SetMobileAccountStatusDto,
   ) {
-    return this.accounts.setActive(this.employees.requireTenant(tenantId), employeeId, dto.isActive);
+    const tid = await this.requirePage(tenantId, user);
+    this.requireMutate(user);
+    return this.accounts.setActive(tid, employeeId, dto.isActive);
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(...HR_ADMIN)
   @Delete(':employeeId')
-  remove(
+  async remove(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
   ) {
-    return this.accounts.remove(this.employees.requireTenant(tenantId), employeeId);
+    const tid = await this.requirePage(tenantId, user);
+    this.requireMutate(user);
+    return this.accounts.remove(tid, employeeId);
   }
 }

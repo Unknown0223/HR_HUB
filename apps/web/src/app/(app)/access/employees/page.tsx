@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
 import { alert } from '@/lib/dialogs';
+import { canMutateAccessGrants } from '@/lib/role-access';
 import { useUrlParam } from '@/lib/use-url-state';
 import {
   GRANT_STATUS_LABELS,
@@ -80,6 +81,7 @@ export default function EmployeeAccessPage() {
   const [selected, setSelected] = useState<Map<string, string>>(new Map());
   const [modal, setModal] = useState<ModalState>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const canWrite = canMutateAccessGrants(getSession()?.user?.role) && Boolean(options?.canGrant);
 
   const page = Math.max(1, Number(pageParam) || 1);
 
@@ -292,7 +294,7 @@ export default function EmployeeAccessPage() {
         </label>
       </div>
 
-      {options?.canGrant && selected.size > 0 ? (
+      {canWrite && selected.size > 0 ? (
         <div className={styles.bulkBar} role="toolbar" aria-label="Групповые действия">
           <span className={styles.bulkCount}>Выбрано: {selected.size}</span>
           <button
@@ -329,7 +331,7 @@ export default function EmployeeAccessPage() {
         <table className={styles.table}>
           <thead>
             <tr>
-              {options?.canGrant ? (
+              {canWrite ? (
                 <th className={styles.checkCell}>
                   <input
                     type="checkbox"
@@ -352,7 +354,7 @@ export default function EmployeeAccessPage() {
               );
               return (
                 <tr key={r.id}>
-                  {options?.canGrant ? (
+                  {canWrite ? (
                     <td className={styles.checkCell}>
                       <input
                         type="checkbox"
@@ -440,11 +442,15 @@ export default function EmployeeAccessPage() {
           reloadKey={reloadKey}
           onClose={closeDrawer}
           onChanged={refresh}
-          onGrant={(employee) => setModal({ action: 'grant', employees: [employee] })}
+          onGrant={
+            canWrite
+              ? (employee) => setModal({ action: 'grant', employees: [employee] })
+              : undefined
+          }
         />
       ) : null}
 
-      {options && modal ? (
+      {canWrite && options && modal ? (
         <AccessGrantModal
           open
           action={modal.action}

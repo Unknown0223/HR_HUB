@@ -40,7 +40,7 @@ export function EmployeeAccessDrawer({
   reloadKey: number;
   onClose: () => void;
   onChanged: () => void;
-  onGrant: (employee: { id: string; fullName: string }) => void;
+  onGrant?: (employee: { id: string; fullName: string }) => void;
 }) {
   const [detail, setDetail] = useState<AccessEmployeeDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -127,7 +127,7 @@ export function EmployeeAccessDrawer({
           {detail ? (
             <>
               <div className={styles.pagerBtns}>
-                {options.canGrant && detail.employee.status !== 'dismissed' ? (
+                {onGrant && options.canGrant && detail.employee.status !== 'dismissed' ? (
                   <button
                     type="button"
                     className={styles.btnPrimary}
@@ -199,7 +199,10 @@ export function EmployeeAccessDrawer({
                         </div>
                         <div className={styles.chips}>
                           <GrantChip grant={g} />
-                          {g.status !== 'revoked' && typeCanRevoke.has(g.accessType) && revoking !== g.id ? (
+                          {onGrant &&
+                          g.status !== 'revoked' &&
+                          typeCanRevoke.has(g.accessType) &&
+                          revoking !== g.id ? (
                             <button
                               type="button"
                               className={styles.linkBtn}

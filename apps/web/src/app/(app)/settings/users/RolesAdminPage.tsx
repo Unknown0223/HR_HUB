@@ -7,10 +7,10 @@ import { FilterPanel, useFilterFromUrl } from '@/components/FilterPanel';
 import { FormModal } from '@/components/FormModal';
 import modal from '@/components/form-modal.module.css';
 import { PageSubnav } from '@/components/PageSubnav';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
 import { fmtDateTime } from '@/lib/currencies';
-import { migrateMovedGrantKeys } from '@/lib/role-access';
+import { canMutateUsersAdmin, migrateMovedGrantKeys } from '@/lib/role-access';
 import {
   PRODUCTS,
   accessCatalog,
@@ -51,6 +51,7 @@ function RolesInner({ section }: { section: RolesSection }) {
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const q = filters.q;
   const selectedIds = (searchParams.get('ids') || '').split(',').filter(Boolean);
+  const canWrite = canMutateUsersAdmin(getSession()?.user?.role);
 
   const [dictId, setDictId] = useState<string | null>(null);
   const [rows, setRows] = useState<AppRole[]>([]);
@@ -313,14 +314,16 @@ function RolesInner({ section }: { section: RolesSection }) {
       <div className={styles.wrap}>
         <PageSubnav group={SIBLINGS} titleOverride="Роли (прикрепление продуктов)" />
         <div className={formStyles.actions} style={{ marginBottom: '0.5rem' }}>
-          <button
-            type="button"
-            className={formStyles.btnSave}
-            disabled={saving}
-            onClick={() => void saveProducts()}
-          >
-            Сохранить
-          </button>
+          {canWrite ? (
+            <button
+              type="button"
+              className={formStyles.btnSave}
+              disabled={saving}
+              onClick={() => void saveProducts()}
+            >
+              Сохранить
+            </button>
+          ) : null}
           <button type="button" className={formStyles.btnClose} onClick={() => router.push(PATH)}>
             Закрыть
           </button>
@@ -333,6 +336,7 @@ function RolesInner({ section }: { section: RolesSection }) {
               <input
                 type="checkbox"
                 checked={productIds.includes(p.id)}
+                disabled={!canWrite}
                 onChange={(e) =>
                   setProductIds((prev) =>
                     e.target.checked ? [...prev, p.id] : prev.filter((x) => x !== p.id),
@@ -353,14 +357,16 @@ function RolesInner({ section }: { section: RolesSection }) {
         <PageSubnav group={SIBLINGS} titleOverride="Прикрепление доступов (действия)" />
         <div className={styles.toolbar}>
           <div className={styles.leftActions}>
-            <button
-              type="button"
-              className={formStyles.btnSave}
-              disabled={saving}
-              onClick={() => void saveAccess()}
-            >
-              Сохранить
-            </button>
+            {canWrite ? (
+              <button
+                type="button"
+                className={formStyles.btnSave}
+                disabled={saving}
+                onClick={() => void saveAccess()}
+              >
+                Сохранить
+              </button>
+            ) : null}
             <button type="button" className={formStyles.btnClose} onClick={() => router.push(PATH)}>
               Закрыть
             </button>
@@ -421,6 +427,7 @@ function RolesInner({ section }: { section: RolesSection }) {
                       <input
                         type="checkbox"
                         checked={Boolean(grants[r.id]?.[row.key])}
+                        disabled={!canWrite}
                         onChange={(e) =>
                           setGrants((prev) => ({
                             ...prev,
@@ -447,9 +454,11 @@ function RolesInner({ section }: { section: RolesSection }) {
         <div className={styles.wrap}>
           <PageSubnav group={SIBLINGS} titleOverride="Роль (просмотр)" />
           <div className={formStyles.actions} style={{ marginBottom: '0.5rem' }}>
-            <button type="button" className={styles.createBtn} onClick={() => openEdit(viewRow)}>
-              Изменить
-            </button>
+            {canWrite ? (
+              <button type="button" className={styles.createBtn} onClick={() => openEdit(viewRow)}>
+                Изменить
+              </button>
+            ) : null}
             <button type="button" className={formStyles.btnClose} onClick={() => setMode('list')}>
               Закрыть
             </button>
@@ -568,13 +577,15 @@ function RolesInner({ section }: { section: RolesSection }) {
       {error ? <p className={styles.error}>{error}</p> : null}
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              Создать
+            </button>
+          ) : null}
           <button type="button" className={styles.toolBtn} onClick={() => void load()} aria-label="Обновить">
             ↻
           </button>
-          {selected.size > 0 ? (
+          {canWrite && selected.size > 0 ? (
             <>
               <button
                 type="button"

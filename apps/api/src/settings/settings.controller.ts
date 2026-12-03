@@ -1,9 +1,27 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { Roles } from '../auth/decorators';
 import { CurrentTenant } from '../tenant/current-tenant.decorator';
 import { AuthUser, CurrentUser } from '../auth/current-user.decorator';
+import {
+  MyAccess,
+  auditPageAllowed,
+  canMutateUsersAdmin,
+  roleAccessPageAllowed,
+  rolesPageAllowed,
+  usersPageAllowed,
+} from '../access/access-pages-access';
 import {
   CreateDictionaryDto,
   CreateDictionaryItemDto,
@@ -28,6 +46,55 @@ import { SettingsService } from './settings.service';
 @Controller('settings')
 export class SettingsController {
   constructor(private readonly settings: SettingsService) {}
+
+  private async getAccess(tenantId: string, user: AuthUser): Promise<MyAccess> {
+    try {
+      return await this.settings.getMyAccess(tenantId, user);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Не удалось проверить права доступа. Повторите позже.',
+      );
+    }
+  }
+
+  private async requireUsersPage(tenantId: string | null, user: AuthUser): Promise<string> {
+    const tid = this.settings.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!usersPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Пользователи»');
+    }
+    return tid;
+  }
+
+  private async requireRolesOrRoleAccessPage(
+    tenantId: string | null,
+    user: AuthUser,
+  ): Promise<string> {
+    const tid = this.settings.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!roleAccessPageAllowed(access) && !rolesPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Права ролей» / «Роли»');
+    }
+    return tid;
+  }
+
+  private async requireRoleAccessPage(tenantId: string | null, user: AuthUser): Promise<string> {
+    const tid = this.settings.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!roleAccessPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Права ролей»');
+    }
+    return tid;
+  }
+
+  private async requireAuditPage(tenantId: string | null, user: AuthUser): Promise<string> {
+    const tid = this.settings.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!auditPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Журнал аудита»');
+    }
+    return tid;
+  }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Get('org')
@@ -142,59 +209,82 @@ export class SettingsController {
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Get('users')
-  listUsers(@CurrentTenant() tenantId: string | null) {
-    return this.settings.listUsers(this.settings.requireTenant(tenantId));
+  async listUsers(@CurrentTenant() tenantId: string | null, @CurrentUser() user: AuthUser) {
+    // Roles page also loads users; allow either exact users or roles/role-access grants.
+    const tid = this.settings.requireTenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (
+      !usersPageAllowed(access) &&
+      !rolesPageAllowed(access) &&
+      !roleAccessPageAllowed(access)
+    ) {
+      throw new ForbiddenException('Нет доступа к разделу «Пользователи»');
+    }
+    return this.settings.listUsers(tid);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin)
   @Get('users/scope-options')
-  userScopeOptions(
+  async userScopeOptions(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('locationIds') locationIds?: string,
   ) {
-    return this.settings.userScopeOptions(this.settings.requireTenant(tenantId), locationIds);
+    const tid = await this.requireUsersPage(tenantId, user);
+    if (!canMutateUsersAdmin(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения пользователей');
+    }
+    return this.settings.userScopeOptions(tid, locationIds);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin)
   @Post('users')
-  createUser(
+  async createUser(
     @CurrentTenant() tenantId: string | null,
     @Body() dto: CreateUserDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.settings.createUser(this.settings.requireTenant(tenantId), dto, user);
+    const tid = await this.requireUsersPage(tenantId, user);
+    if (!canMutateUsersAdmin(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения пользователей');
+    }
+    return this.settings.createUser(tid, dto, user);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin)
   @Patch('users/:id')
-  updateUser(
+  async updateUser(
     @CurrentTenant() tenantId: string | null,
     @Param('id') id: string,
     @Body() dto: UpdateUserDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.settings.updateUser(
-      this.settings.requireTenant(tenantId),
-      id,
-      dto,
-      user,
-    );
+    const tid = await this.requireUsersPage(tenantId, user);
+    if (!canMutateUsersAdmin(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения пользователей');
+    }
+    return this.settings.updateUser(tid, id, dto, user);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin)
   @Post('users/:id/delete')
-  deleteUser(
+  async deleteUser(
     @CurrentTenant() tenantId: string | null,
     @Param('id') id: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.settings.deleteUser(this.settings.requireTenant(tenantId), id, user);
+    const tid = await this.requireUsersPage(tenantId, user);
+    if (!canMutateUsersAdmin(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения пользователей');
+    }
+    return this.settings.deleteUser(tid, id, user);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Get('role-access')
-  getRoleAccess(@CurrentTenant() tenantId: string | null) {
-    return this.settings.getRoleAccess(this.settings.requireTenant(tenantId));
+  async getRoleAccess(@CurrentTenant() tenantId: string | null, @CurrentUser() user: AuthUser) {
+    const tid = await this.requireRolesOrRoleAccessPage(tenantId, user);
+    return this.settings.getRoleAccess(tid);
   }
 
   /** Effective grants for the current user (nav / page gating). */
@@ -215,16 +305,16 @@ export class SettingsController {
 
   @Roles(Role.platform_admin, Role.tenant_admin)
   @Patch('role-access')
-  updateRoleAccess(
+  async updateRoleAccess(
     @CurrentTenant() tenantId: string | null,
     @Body() dto: { grants?: Record<string, Record<string, boolean>> },
     @CurrentUser() user: AuthUser,
   ) {
-    return this.settings.updateRoleAccess(
-      this.settings.requireTenant(tenantId),
-      dto,
-      user,
-    );
+    const tid = await this.requireRoleAccessPage(tenantId, user);
+    if (!canMutateUsersAdmin(user.role)) {
+      throw new ForbiddenException('Недостаточно прав для изменения прав ролей');
+    }
+    return this.settings.updateRoleAccess(tid, dto, user);
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
@@ -378,16 +468,18 @@ export class SettingsController {
     );
   }
 
-  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
   @Get('audit')
-  listAudit(
+  async listAudit(
     @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
     @Query('entity') entity?: string,
     @Query('entityId') entityId?: string,
     @Query('from') from?: string,
     @Query('to') to?: string,
   ) {
-    return this.settings.listAudit(this.settings.requireTenant(tenantId), {
+    const tid = await this.requireAuditPage(tenantId, user);
+    return this.settings.listAudit(tid, {
       entity,
       entityId,
       from,

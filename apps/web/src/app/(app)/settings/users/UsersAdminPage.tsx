@@ -11,6 +11,7 @@ import { SearchLookup } from '@/app/(app)/catalog/avg-salaries/SearchLookup';
 import { MultiLookup } from '@/app/(app)/catalog/cashboxes/MultiLookup';
 import { apiFetch, getSession } from '@/lib/api';
 import { downloadCsv } from '@/lib/csv';
+import { canMutateUsersAdmin } from '@/lib/role-access';
 import {
   SCOPED_AUTH_ROLES,
   TIMEZONES,
@@ -55,6 +56,7 @@ function UsersInner() {
   const filters = useFilterFromUrl([...FILTER_KEYS]);
   const q = filters.q;
   const fileRef = useRef<HTMLInputElement>(null);
+  const canWrite = canMutateUsersAdmin(getSession()?.user?.role);
 
   const [rows, setRows] = useState<AppUser[]>([]);
   const [locations, setLocations] = useState<ScopeLocation[]>([]);
@@ -632,10 +634,12 @@ function UsersInner() {
       {error ? <p className={styles.error}>{error}</p> : null}
       <div className={styles.toolbar}>
         <div className={styles.leftActions}>
-          <button type="button" className={styles.createBtn} onClick={openCreate}>
-            <i className="fas fa-plus" aria-hidden />
-            Создать
-          </button>
+          {canWrite ? (
+            <button type="button" className={styles.createBtn} onClick={openCreate}>
+              <i className="fas fa-plus" aria-hidden />
+              Создать
+            </button>
+          ) : null}
           <FilterPanel
             inline
             urlSync
@@ -649,7 +653,7 @@ function UsersInner() {
               { type: 'isActive', key: 'isActive', label: 'Статус' },
             ]}
           />
-          {selected.size > 0 ? (
+          {canWrite && selected.size > 0 ? (
             <>
               <div className={extra.statusWrap}>
                 <button
@@ -856,24 +860,28 @@ function UsersInner() {
                           <button type="button" onClick={() => openView(u)}>
                             Просмотреть
                           </button>
-                          <button type="button" onClick={() => openEdit(u)}>
-                            Изменить
-                          </button>
-                          <button
-                            type="button"
-                            className={styles.danger}
-                            disabled={busy}
-                            onClick={() => void deleteIds([u.id], `Удалить «${u.fullName}»?`)}
-                          >
-                            Удалить
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void setActiveIds([u.id], !u.isActive)}
-                          >
-                            {u.isActive ? 'Неактивный' : 'Активный'}
-                          </button>
+                          {canWrite ? (
+                            <>
+                              <button type="button" onClick={() => openEdit(u)}>
+                                Изменить
+                              </button>
+                              <button
+                                type="button"
+                                className={styles.danger}
+                                disabled={busy}
+                                onClick={() => void deleteIds([u.id], `Удалить «${u.fullName}»?`)}
+                              >
+                                Удалить
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void setActiveIds([u.id], !u.isActive)}
+                              >
+                                {u.isActive ? 'Неактивный' : 'Активный'}
+                              </button>
+                            </>
+                          ) : null}
                         </div>
                       ) : null}
                     </td>

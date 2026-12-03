@@ -189,7 +189,15 @@
     "smoke:pages-73-dismissal-analytics": "node scripts/smoke-pages-73-dismissal-analytics.js",
     "smoke:pages-74-personnel-changes": "node scripts/smoke-pages-74-personnel-changes.js",
     "smoke:pages-75-personnel-moves": "node scripts/smoke-pages-75-personnel-moves.js",
-    "smoke:pages-analytics-deep": "node scripts/smoke-pages-analytics-deep-verify.js"
+    "smoke:pages-analytics-deep": "node scripts/smoke-pages-analytics-deep-verify.js",
+    "smoke:pages-76-access-overview": "node scripts/smoke-pages-76-access-overview.js",
+    "smoke:pages-77-access-employees": "node scripts/smoke-pages-77-access-employees.js",
+    "smoke:pages-78-users": "node scripts/smoke-pages-78-users.js",
+    "smoke:pages-79-roles": "node scripts/smoke-pages-79-roles.js",
+    "smoke:pages-80-role-access": "node scripts/smoke-pages-80-role-access.js",
+    "smoke:pages-81-mobile-access": "node scripts/smoke-pages-81-mobile-access.js",
+    "smoke:pages-82-audit": "node scripts/smoke-pages-82-audit.js",
+    "smoke:pages-access-deep": "node scripts/smoke-pages-access-deep-verify.js"
   },
   "engines": {
     "node": ">=20"

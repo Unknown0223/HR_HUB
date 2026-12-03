@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PageSubnav } from '@/components/PageSubnav';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateMobileAccess } from '@/lib/role-access';
 import { downloadStyledXlsx } from '@/lib/xlsx-download';
 import shared from '../../../page-shared.module.css';
 import styles from './page.module.css';
@@ -84,6 +85,7 @@ function fmtDate(v: string | null) {
 }
 
 export default function MobileAccessPage() {
+  const canWrite = canMutateMobileAccess(getSession()?.user?.role);
   const [data, setData] = useState<ListResponse | null>(null);
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<Filter>('');
@@ -418,17 +420,19 @@ export default function MobileAccessPage() {
             Показано: {data.total} · с аккаунтом: {data.withAccount}
           </span>
         ) : null}
-        <button
-          type="button"
-          className={`${shared.btn} ${styles.bulkBtn}`}
-          onClick={() => {
-            setBulkErr('');
-            setBulkScope('without');
-            setBulkOpen(true);
-          }}
-        >
-          <i className="fas fa-key" /> Выдать одноразовые пароли
-        </button>
+        {canWrite ? (
+          <button
+            type="button"
+            className={`${shared.btn} ${styles.bulkBtn}`}
+            onClick={() => {
+              setBulkErr('');
+              setBulkScope('without');
+              setBulkOpen(true);
+            }}
+          >
+            <i className="fas fa-key" /> Выдать одноразовые пароли
+          </button>
+        ) : null}
       </div>
 
       {error ? <p className={styles.error}>{error}</p> : null}
@@ -494,6 +498,7 @@ export default function MobileAccessPage() {
                   )}
                 </td>
                 <td className={styles.actions}>
+                  {canWrite ? (
                   <button
                     type="button"
                     className={row.account ? shared.btnGhost : shared.btn}
@@ -502,7 +507,8 @@ export default function MobileAccessPage() {
                   >
                     {row.account ? 'Сменить пароль' : 'Создать аккаунт'}
                   </button>
-                  {row.account ? (
+                  ) : null}
+                  {canWrite && row.account ? (
                     <>
                       <button
                         type="button"

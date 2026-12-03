@@ -347,6 +347,21 @@ export function canMutateAnalytics(role?: string | null) {
   return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
 }
 
+/** Доступы сотрудников — HR/admins; managers read with page grant. */
+export function canMutateAccessGrants(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Пользователи / права ролей mutate — tenant/platform admins only. */
+export function canMutateUsersAdmin(role?: string | null) {
+  return role === 'platform_admin' || role === 'tenant_admin';
+}
+
+/** Мобильные учётные записи — HR/admins; managers read with page grant. */
+export function canMutateMobileAccess(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
 /** Bitrix webhook test/sync — portal credential, admins only. */
 export function canOperateTenureBitrix(role?: string | null) {
   return role === 'platform_admin' || role === 'tenant_admin';
