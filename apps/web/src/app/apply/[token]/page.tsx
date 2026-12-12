@@ -2,6 +2,7 @@
 
 import { useParams } from 'next/navigation';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { formatUzPhone, uzPhoneComplete } from '@/lib/apply-form';
 import { botUrl, type RecruitQuestion } from '@/lib/recruitment';
 import styles from './apply.module.css';
 
@@ -86,14 +87,21 @@ export default function ApplyPage() {
 
   const tgLink = career ? botUrl(career.botUsername, career.botStart) : '';
 
+  const requiredTotal = vacancy ? 2 + vacancy.questions.filter((q) => q.required).length : 0;
+  const requiredDone = vacancy
+    ? (fullName.trim().split(/\s+/).filter(Boolean).length >= 2 ? 1 : 0) +
+      (uzPhoneComplete(phone) ? 1 : 0) +
+      vacancy.questions.filter((q) => q.required && answers[q.id]?.trim()).length
+    : 0;
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!vacancy) return;
-    if (fullName.trim().split(/\s+/).length < 2) {
+    if (fullName.trim().split(/\s+/).filter(Boolean).length < 2) {
       setError('Familiya va ismingizni to‘liq yozing');
       return;
     }
-    if (phone.replace(/\D/g, '').length < 9) {
+    if (!uzPhoneComplete(phone)) {
       setError('Telefon raqamini to‘liq kiriting');
       return;
     }
@@ -183,6 +191,7 @@ export default function ApplyPage() {
       <header className={styles.hero}>
         <span className={styles.company}>{career.company}</span>
         <h1>{vacancy ? vacancy.title : 'Ochiq vakansiyalar'}</h1>
+        {vacancy?.position ? <p>{vacancy.position}</p> : null}
         {!vacancy ? <p>O‘zingizga mos vakansiyani tanlang va qisqa anketani to‘ldiring.</p> : null}
       </header>
 
@@ -197,7 +206,7 @@ export default function ApplyPage() {
               <button key={v.id} type="button" className={styles.vacancy} onClick={() => setSelectedId(v.id)}>
                 <span className={styles.vacTitle}>{v.title}</span>
                 <span className={styles.vacMeta}>
-                  {[v.division, salary(v)].filter(Boolean).join(' · ') || 'Batafsil'}
+                  {[v.division, v.position, salary(v)].filter(Boolean).join(' · ') || 'Batafsil'}
                 </span>
                 <i className="fas fa-chevron-right" aria-hidden />
               </button>
@@ -213,8 +222,8 @@ export default function ApplyPage() {
           </div>
         )
       ) : (
-        <>
-          <section className={styles.card}>
+        <div className={styles.layout}>
+          <section className={`${styles.card} ${styles.aside}`}>
             {career.vacancies.length > 1 ? (
               <button type="button" className={styles.back} onClick={() => setSelectedId(null)}>
                 <i className="fas fa-arrow-left" aria-hidden /> Barcha vakansiyalar
@@ -237,7 +246,12 @@ export default function ApplyPage() {
                 </span>
               ) : null}
             </div>
-            {vacancy.description ? <p className={styles.text}>{vacancy.description}</p> : null}
+            {vacancy.description ? (
+              <>
+                <h2 className={styles.h2}>Ish haqida</h2>
+                <p className={styles.text}>{vacancy.description}</p>
+              </>
+            ) : null}
             {vacancy.requirements ? (
               <>
                 <h2 className={styles.h2}>Talablar</h2>
@@ -246,105 +260,119 @@ export default function ApplyPage() {
             ) : null}
           </section>
 
-          {tgLink ? (
-            <a className={styles.tgCard} href={tgLink} target="_blank" rel="noreferrer">
-              <i className="fab fa-telegram-plane" aria-hidden />
-              <span>
-                <b>Telegram orqali to‘ldirish</b>
-                <small>Anketani bot savollariga javob berib yuboring</small>
-              </span>
-              <i className="fas fa-chevron-right" aria-hidden />
-            </a>
-          ) : null}
+          <div className={styles.formCol}>
+            {tgLink ? (
+              <a className={styles.tgCard} href={tgLink} target="_blank" rel="noreferrer">
+                <i className="fab fa-telegram-plane" aria-hidden />
+                <span>
+                  <b>Telegram orqali to‘ldirish</b>
+                  <small>Anketani bot savollariga javob berib yuboring</small>
+                </span>
+                <i className="fas fa-chevron-right" aria-hidden />
+              </a>
+            ) : null}
 
-          <form className={styles.card} onSubmit={(e) => void submit(e)} noValidate>
-            <h2 className={styles.h2}>Anketa</h2>
-            <label className={styles.field}>
-              <span>
-                Familiya va ism <em>*</em>
-              </span>
+            <form className={styles.card} onSubmit={(e) => void submit(e)} noValidate>
+              <div className={styles.formHead}>
+                <h2 className={styles.h2}>Anketa</h2>
+                <span className={styles.progress}>
+                  {requiredDone} / {requiredTotal} majburiy javob
+                </span>
+              </div>
+              <label className={styles.field}>
+                <span>
+                  Familiya va ism <em>*</em>
+                </span>
+                <input
+                  value={fullName}
+                  autoComplete="name"
+                  maxLength={200}
+                  placeholder="Karimov Ali"
+                  onChange={(e) => setFullName(e.target.value)}
+                />
+              </label>
+              <label className={styles.field}>
+                <span>
+                  Telefon raqami <em>*</em>
+                </span>
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  value={phone}
+                  autoComplete="tel"
+                  maxLength={17}
+                  placeholder="+998 90 123 45 67"
+                  onChange={(e) => setPhone(formatUzPhone(e.target.value))}
+                />
+                <small className={styles.hint}>Raqam +998 bilan yoziladi</small>
+              </label>
+              {vacancy.questions.map((q) => {
+                const options = q.type === 'yesno' ? YES_NO : q.type === 'choice' ? q.options ?? [] : null;
+                const Wrap = options ? 'div' : 'label';
+                return (
+                  <Wrap key={q.id} className={styles.field}>
+                    <span>
+                      {q.label} {q.required ? <em>*</em> : null}
+                    </span>
+                    {options ? (
+                      <div className={styles.options} role="group" aria-label={q.label}>
+                        {options.map((o) => (
+                          <button
+                            key={o}
+                            type="button"
+                            aria-pressed={answers[q.id] === o}
+                            className={answers[q.id] === o ? styles.optionActive : styles.option}
+                            onClick={() => setAnswers((a) => ({ ...a, [q.id]: o }))}
+                          >
+                            {answers[q.id] === o ? <i className="fas fa-check" aria-hidden /> : null}
+                            {o}
+                          </button>
+                        ))}
+                      </div>
+                    ) : q.type === 'textarea' ? (
+                      <textarea
+                        value={answers[q.id] ?? ''}
+                        maxLength={2000}
+                        onChange={(e) => setAnswers((a) => ({ ...a, [q.id]: e.target.value }))}
+                      />
+                    ) : (
+                      <input
+                        inputMode={q.type === 'number' ? 'numeric' : undefined}
+                        value={answers[q.id] ?? ''}
+                        maxLength={q.type === 'number' ? 10 : 500}
+                        onChange={(e) =>
+                          setAnswers((a) => ({
+                            ...a,
+                            [q.id]: q.type === 'number' ? e.target.value.replace(/[^\d.,]/g, '') : e.target.value,
+                          }))
+                        }
+                      />
+                    )}
+                  </Wrap>
+                );
+              })}
               <input
-                value={fullName}
-                autoComplete="name"
-                maxLength={200}
-                placeholder="Karimov Ali"
-                onChange={(e) => setFullName(e.target.value)}
+                className={styles.hp}
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+                name="website"
               />
-            </label>
-            <label className={styles.field}>
-              <span>
-                Telefon raqami <em>*</em>
-              </span>
-              <input
-                type="tel"
-                value={phone}
-                autoComplete="tel"
-                maxLength={20}
-                onChange={(e) => setPhone(e.target.value)}
-              />
-            </label>
-            {vacancy.questions.map((q) => {
-              const options = q.type === 'yesno' ? YES_NO : q.type === 'choice' ? q.options ?? [] : null;
-              const Wrap = options ? 'div' : 'label';
-              return (
-                <Wrap key={q.id} className={styles.field}>
-                  <span>
-                    {q.label} {q.required ? <em>*</em> : null}
-                  </span>
-                  {options ? (
-                    <div className={styles.options}>
-                      {options.map((o) => (
-                        <button
-                          key={o}
-                          type="button"
-                          className={answers[q.id] === o ? styles.optionActive : styles.option}
-                          onClick={() => setAnswers((a) => ({ ...a, [q.id]: o }))}
-                        >
-                          {o}
-                        </button>
-                      ))}
-                    </div>
-                  ) : q.type === 'textarea' ? (
-                    <textarea
-                      value={answers[q.id] ?? ''}
-                      maxLength={2000}
-                      onChange={(e) => setAnswers((a) => ({ ...a, [q.id]: e.target.value }))}
-                    />
-                  ) : (
-                    <input
-                      inputMode={q.type === 'number' ? 'numeric' : undefined}
-                      value={answers[q.id] ?? ''}
-                      maxLength={q.type === 'number' ? 10 : 500}
-                      onChange={(e) =>
-                        setAnswers((a) => ({
-                          ...a,
-                          [q.id]: q.type === 'number' ? e.target.value.replace(/[^\d.,]/g, '') : e.target.value,
-                        }))
-                      }
-                    />
-                  )}
-                </Wrap>
-              );
-            })}
-            <input
-              className={styles.hp}
-              tabIndex={-1}
-              autoComplete="off"
-              aria-hidden
-              value={website}
-              onChange={(e) => setWebsite(e.target.value)}
-              name="website"
-            />
-            {error ? <p className={styles.error}>{error}</p> : null}
-            <button type="submit" className={styles.submit} disabled={sending}>
-              {sending ? 'Yuborilmoqda…' : 'Anketani yuborish'}
-            </button>
-            <p className={styles.muted}>
-              Yuborish orqali siz ma’lumotlaringiz {career.company} tomonidan ishga qabul qilish maqsadida ishlatilishiga
-              rozilik bildirasiz.
-            </p>
-          </form>
-        </>
+              {error ? <p className={styles.error}>{error}</p> : null}
+              <div className={styles.actions}>
+                <button type="submit" className={styles.submit} disabled={sending}>
+                  {sending ? 'Yuborilmoqda…' : 'Anketani yuborish'}
+                </button>
+                <p className={styles.muted}>
+                  Yuborish orqali siz ma’lumotlaringiz {career.company} tomonidan ishga qabul qilish maqsadida ishlatilishiga
+                  rozilik bildirasiz.
+                </p>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </main>
   );
