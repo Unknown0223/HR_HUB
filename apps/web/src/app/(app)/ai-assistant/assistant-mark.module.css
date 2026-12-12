@@ -21,6 +21,12 @@
   fill: #fff;
   transform-box: fill-box;
   transform-origin: center;
+  transition: transform 80ms ease-in-out;
+}
+
+.shut .eye,
+.shut .eyeRight {
+  transform: scaleY(0.12);
 }
 
 .light .body {
@@ -50,12 +56,8 @@
   pointer-events: none;
 }
 
-.idle .svg {
-  animation: float 3.4s ease-in-out infinite;
-}
-
-.idle .eyes {
-  animation: blink 4.8s ease-in-out infinite;
+.gaze {
+  transition: transform 280ms ease-in-out;
 }
 
 .working .svg {
@@ -63,7 +65,7 @@
 }
 
 .working .eyes {
-  animation: look 1.6s ease-in-out infinite;
+  animation: none;
 }
 
 .working .orbit {
@@ -76,7 +78,7 @@
 }
 
 .waiting .svg {
-  animation: wait 1.8s ease-in-out infinite;
+  animation: none;
 }
 
 .done .svg {
@@ -91,28 +93,6 @@
   fill: #e5484d;
 }
 
-@keyframes float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-6%);
-  }
-}
-
-@keyframes blink {
-  0%,
-  42%,
-  48%,
-  100% {
-    transform: scaleY(1);
-  }
-  45% {
-    transform: scaleY(0.12);
-  }
-}
-
 @keyframes work {
   0%,
   100% {
@@ -123,29 +103,9 @@
   }
 }
 
-@keyframes look {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  50% {
-    transform: translateX(-6%);
-  }
-}
-
 @keyframes spin {
   to {
     transform: rotate(360deg);
-  }
-}
-
-@keyframes wait {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(4%);
   }
 }
 
@@ -175,8 +135,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .idle .svg,
   .idle .eyes,
+  .looking .eyes,
   .working .svg,
   .working .eyes,
   .working .orbit,
@@ -188,5 +148,10 @@
 
   .working .orbit {
     opacity: 0;
+  }
+
+  .gaze,
+  .eye {
+    transition: none;
   }
 }
