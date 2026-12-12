@@ -291,9 +291,17 @@ export const FORM_SIBLINGS: Record<string, SiblingGroup> = {
   'dismissal-analytics': {
     title: 'Причины увольнений',
     siblings: [
+      { label: 'Текучесть кадров', href: '/offboarding/turnover' },
       { label: 'Кадровые изменения', href: '/catalog/personnel-changes' },
       { label: 'Итоги года', href: '/catalog/year-summary' },
       { label: 'Причины увольнения', href: '/catalog/dismissal-reasons' },
+    ],
+  },
+  'offboarding-turnover': {
+    title: 'Текучесть кадров',
+    siblings: [
+      { label: 'Причины увольнений', href: '/catalog/dismissal-analytics' },
+      { label: 'Кадровые изменения', href: '/catalog/personnel-changes' },
     ],
   },
   'personnel-changes': {

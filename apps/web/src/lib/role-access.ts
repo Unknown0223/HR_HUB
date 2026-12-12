@@ -553,6 +553,10 @@ export function isHrefAllowed(
   if (pathname === '/catalog/candidates' && allowed.some((h) => h.split('?')[0] === '/catalog/applications')) {
     return true;
   }
+  // Current HR grant for dismissal analytics also opens the turnover page.
+  if (pathname === '/offboarding/turnover' && allowed.some((h) => h.split('?')[0] === '/catalog/dismissal-analytics')) {
+    return true;
+  }
 
   const qs = search.startsWith('?') ? search.slice(1) : search;
   const have = new URLSearchParams(qs);

@@ -12,9 +12,10 @@ import {
   parseScheduleSettings,
 } from '../attendance/schedule-settings';
 import { round2 } from './catalog-hours.util';
-import { buildTurnoverMatrix, divisionSubtree } from './manager-turnover';
+import { buildTurnoverMatrix, divisionSubtree, resolveManager } from './manager-turnover';
+import { buildTurnoverOverview, type TurnoverPeriod } from './turnover-overview';
 import { runUnscoped } from '../common/data-scope';
-import { fmtHm, minutesOfDay } from '../attendance/attendance-day';
+import { fmtHm, minutesOfDay, workDateOnly } from '../attendance/attendance-day';
 import { CHANNEL_LABELS, STAGE_LABELS } from '../recruitment/recruitment.constants';
 
 /**
@@ -8317,6 +8318,115 @@ ORDER BY pp.month;`,
       rows,
       colTotals,
       grandTotal: colTotals.reduce((s, n) => s + n, 0),
+    };
+  }
+
+  /** «Найм и увольнения» — FBDG turnover cards adapted to division managers and real hire counts. */
+  async turnoverOverview(
+    tenantId: string,
+    opts: {
+      period?: string;
+      year?: number;
+      month?: number;
+      day?: number;
+      divisionId?: string;
+      regionId?: string;
+      managerId?: string;
+    } = {},
+  ) {
+    const today = workDateOnly(new Date());
+    const year =
+      opts.year && Number.isInteger(opts.year) && opts.year >= 2000 && opts.year <= 2100
+        ? opts.year
+        : today.getUTCFullYear();
+    const month = opts.month && opts.month >= 1 && opts.month <= 12 ? opts.month : undefined;
+    const day = opts.day && opts.day >= 1 && opts.day <= 31 ? opts.day : undefined;
+    let asOf = today;
+    if (year !== today.getUTCFullYear() || month || day) {
+      const m = month ?? (year === today.getUTCFullYear() ? today.getUTCMonth() + 1 : 12);
+      const last = new Date(Date.UTC(year, m, 0)).getUTCDate();
+      const d = day ? Math.min(day, last) : year === today.getUTCFullYear() && m === today.getUTCMonth() + 1 ? today.getUTCDate() : last;
+      asOf = new Date(Date.UTC(year, m - 1, d));
+      if (asOf > today) asOf = today;
+    }
+    const period: TurnoverPeriod =
+      opts.period === 'month' || opts.period === 'quarter' || opts.period === 'half' || opts.period === 'year'
+        ? opts.period
+        : 'year';
+
+    const divisions = await runUnscoped(() =>
+      this.prisma.division.findMany({
+        where: { tenantId },
+        select: { id: true, parentId: true, managerId: true, name: true },
+      }),
+    );
+    const subtree = opts.divisionId ? divisionSubtree(opts.divisionId, divisions) : null;
+    const byId = new Map(divisions.map((d) => [d.id, d]));
+
+    const employees = await this.prisma.employee.findMany({
+      where: { tenantId },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        middleName: true,
+        status: true,
+        hiredAt: true,
+        dismissedAt: true,
+        divisionId: true,
+        regionId: true,
+        division: { select: { name: true } },
+      },
+    });
+
+    const fio = (p: { lastName: string; firstName: string; middleName: string | null }) =>
+      [p.lastName, p.firstName, p.middleName].filter(Boolean).join(' ');
+    const managerIds = [...new Set(divisions.map((d) => d.managerId).filter((x): x is string => !!x))];
+    const managers = managerIds.length
+      ? await runUnscoped(() =>
+          this.prisma.employee.findMany({
+            where: { tenantId, id: { in: managerIds } },
+            select: { id: true, firstName: true, lastName: true, middleName: true },
+          }),
+        )
+      : [];
+    const managerNames = new Map(managers.map((m) => [m.id, fio(m)]));
+
+    const scoped = employees.filter((e) => {
+      if (subtree && (!e.divisionId || !subtree.has(e.divisionId))) return false;
+      if (opts.regionId && e.regionId !== opts.regionId) return false;
+      if (opts.managerId === 'none') return resolveManager(e.divisionId, e.id, byId) === null;
+      if (opts.managerId && resolveManager(e.divisionId, e.id, byId) !== opts.managerId) return false;
+      return true;
+    });
+
+    const overview = buildTurnoverOverview({
+      asOf,
+      period,
+      divisions,
+      managerNames,
+      employees: scoped.map((e) => ({
+        id: e.id,
+        name: fio(e),
+        status: e.status,
+        hiredAt: e.hiredAt,
+        dismissedAt: e.dismissedAt,
+        divisionId: e.divisionId,
+        division: e.division?.name ?? null,
+        regionId: e.regionId,
+      })),
+    });
+
+    return {
+      ...overview,
+      period,
+      year,
+      divisions: divisions
+        .map((d) => ({ id: d.id, name: d.name }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'ru')),
+      managers: [...managerNames.entries()]
+        .map(([id, name]) => ({ id, name }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'ru')),
     };
   }
 

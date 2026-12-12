@@ -8,6 +8,7 @@ export type MyAccess = { bypass: boolean; allowed: string[] };
 export const DIVISION_STATS_PAGE = '/catalog/division-stats';
 export const YEAR_SUMMARY_PAGE = '/catalog/year-summary';
 export const DISMISSAL_ANALYTICS_PAGE = '/catalog/dismissal-analytics';
+export const TURNOVER_PAGE = '/offboarding/turnover';
 export const PERSONNEL_CHANGES_PAGE = '/catalog/personnel-changes';
 
 const STAFF = new Set(['platform_admin', 'tenant_admin', 'hr', 'manager']);
@@ -34,6 +35,11 @@ export function yearSummaryPageAllowed(access: MyAccess): boolean {
 
 export function dismissalAnalyticsPageAllowed(access: MyAccess): boolean {
   return pageAllowed(access, DISMISSAL_ANALYTICS_PAGE);
+}
+
+/** Turnover page, and the existing dismissal-analytics grant, both open the overview and the manager matrix. */
+export function turnoverPageAllowed(access: MyAccess): boolean {
+  return pageAllowed(access, TURNOVER_PAGE, DISMISSAL_ANALYTICS_PAGE);
 }
 
 /** Base page and `?groupBy=position` (Кадровые перемещения) share this grant path. */

@@ -3898,6 +3898,21 @@ export class CatalogService {
     return this.reports.dismissalDashboard(tenantId, from, to);
   }
 
+  async turnoverOverview(
+    tenantId: string,
+    opts: {
+      period?: string;
+      year?: number;
+      month?: number;
+      day?: number;
+      divisionId?: string;
+      regionId?: string;
+      managerId?: string;
+    } = {},
+  ) {
+    return this.reports.turnoverOverview(tenantId, opts);
+  }
+
   async managerTurnoverMatrix(tenantId: string, opts: { year?: number; divisionId?: string } = {}) {
     return this.reports.managerTurnoverMatrix(tenantId, opts);
   }

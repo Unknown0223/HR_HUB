@@ -13,6 +13,7 @@ export type NavSectionId =
   | 'home'
   | 'assistant'
   | 'employees'
+  | 'offboarding'
   | 'hr-docs'
   | 'org'
   | 'attendance'
@@ -121,6 +122,26 @@ export const NAV_SECTIONS: NavSection[] = [
             label: 'Аналитика подбора',
             href: '/catalog/recruitment-analytics',
             faIcon: 'fa-chart-bar',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'offboarding',
+    label: 'Оффбординг',
+    faIcon: 'fa-door-closed',
+    prefixes: ['/offboarding'],
+    groups: [
+      {
+        id: 'offboarding',
+        title: 'Оффбординг',
+        items: [
+          {
+            id: 'turnover',
+            label: 'Текучесть кадров',
+            href: '/offboarding/turnover',
+            faIcon: 'fa-chart-line',
           },
         ],
       },

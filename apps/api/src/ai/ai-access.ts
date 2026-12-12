@@ -51,7 +51,7 @@ export function pagesForApi(apiPath: string): string[] | 'always' {
     return FIXED.recruitment;
   }
   if (first === 'catalog') {
-    if (second === 'analytics') return ['/catalog/dismissal-analytics', '/catalog/year-summary', '/catalog/division-stats', '/reports'];
+    if (second === 'analytics') return ['/catalog/dismissal-analytics', '/offboarding/turnover', '/catalog/year-summary', '/catalog/division-stats', '/reports'];
     if (second === 'reports') return ['/reports'];
     return second ? [`/catalog/${second}`, '/reports'] : ['/catalog'];
   }
@@ -94,7 +94,7 @@ export const TOOL_PAGES: Record<string, string[] | 'always'> = {
   attendance_today: ['/attendance', '/dashboard'],
   attendance_period: ['/attendance', '/reports'],
   hires_dismissals: ['/employees', '/catalog/dismissal-analytics', '/catalog/personnel-changes'],
-  manager_turnover: ['/catalog/dismissal-analytics'],
+  manager_turnover: ['/catalog/dismissal-analytics', '/offboarding/turnover'],
   year_summary: ['/catalog/year-summary'],
   recruitment_funnel: ['/catalog/recruitment-analytics'],
   tenure_overview: ['/tenure'],

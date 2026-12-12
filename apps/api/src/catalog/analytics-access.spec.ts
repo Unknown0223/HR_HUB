@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   canMutateAnalytics,
   dismissalAnalyticsPageAllowed,
+  turnoverPageAllowed,
   divisionStatsPageAllowed,
   isAnalyticsStaffRole,
   personnelChangesPageAllowed,
@@ -29,6 +30,16 @@ test('analytics pages: own grant only; sibling does not unlock', () => {
       allowed: ['/catalog/dismissal-analytics'],
     }),
     true,
+  );
+  assert.equal(turnoverPageAllowed({ bypass: false, allowed: ['/offboarding/turnover'] }), true);
+  assert.equal(
+    turnoverPageAllowed({ bypass: false, allowed: ['/catalog/dismissal-analytics'] }),
+    true,
+  );
+  assert.equal(turnoverPageAllowed({ bypass: false, allowed: ['/catalog/year-summary'] }), false);
+  assert.equal(
+    dismissalAnalyticsPageAllowed({ bypass: false, allowed: ['/offboarding/turnover'] }),
+    false,
   );
   assert.equal(
     personnelChangesPageAllowed({

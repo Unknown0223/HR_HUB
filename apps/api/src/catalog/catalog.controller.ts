@@ -142,6 +142,7 @@ import {
 } from '../payroll/payments-access';
 import {
   dismissalAnalyticsPageAllowed,
+  turnoverPageAllowed,
   divisionStatsPageAllowed,
   personnelChangesPageAllowed,
   yearSummaryPageAllowed,
@@ -905,12 +906,51 @@ export class CatalogController {
     const tenantId = await this.requireAnalyticsPage(
       t,
       user,
-      dismissalAnalyticsPageAllowed,
-      'Нет доступа к разделу «Причины увольнений»',
+      turnoverPageAllowed,
+      'Нет доступа к разделу «Текучесть кадров»',
     );
     return this.catalog.managerTurnoverMatrix(tenantId, {
       year: year ? Number(year) : undefined,
       divisionId,
+    });
+  }
+
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr, Role.manager)
+  @Get('analytics/turnover-overview')
+  @ApiQuery({ name: 'period', required: false })
+  @ApiQuery({ name: 'year', required: false })
+  @ApiQuery({ name: 'month', required: false })
+  @ApiQuery({ name: 'day', required: false })
+  @ApiQuery({ name: 'divisionId', required: false })
+  @ApiQuery({ name: 'regionId', required: false })
+  @ApiQuery({ name: 'managerId', required: false })
+  async turnoverOverview(
+    @CurrentTenant() t: string | null,
+    @CurrentUser() user: AuthUser,
+    @Query('period') period?: string,
+    @Query('year') year?: string,
+    @Query('month') month?: string,
+    @Query('day') day?: string,
+    @Query('divisionId', new ParseUUIDPipe({ optional: true })) divisionId?: string,
+    @Query('regionId', new ParseUUIDPipe({ optional: true })) regionId?: string,
+    @Query('managerId') managerId?: string,
+  ) {
+    const tenantId = await this.requireAnalyticsPage(
+      t,
+      user,
+      turnoverPageAllowed,
+      'Нет доступа к разделу «Текучесть кадров»',
+    );
+    const manager =
+      managerId && managerId !== 'none' && !/^[0-9a-f-]{36}$/i.test(managerId) ? undefined : managerId;
+    return this.catalog.turnoverOverview(tenantId, {
+      period,
+      year: year ? Number(year) : undefined,
+      month: month ? Number(month) : undefined,
+      day: day ? Number(day) : undefined,
+      divisionId,
+      regionId,
+      managerId: manager,
     });
   }
 

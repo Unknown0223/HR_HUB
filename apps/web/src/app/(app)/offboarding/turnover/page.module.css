@@ -1,0 +1,251 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  width: 100%;
+  padding: 1.25rem 1.5rem 2.5rem;
+  color: var(--ink-strong, #0f172a);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  padding: 14px 16px;
+  background: var(--surface, #fff);
+  border: 1px solid var(--line, #e2e8f0);
+  border-radius: 16px;
+}
+
+.filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: var(--ink-muted, #64748b);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.filters select,
+.filters input {
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--ink-strong, #0f172a);
+  border: 1.5px solid var(--line, #cbd5e1);
+  border-radius: 9px;
+  height: 36px;
+  padding: 0 11px;
+  background: var(--surface, #fff);
+  min-width: 140px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+
+.search {
+  flex: 1 1 180px;
+}
+
+.linkBtn,
+.excelBtn {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.linkBtn {
+  border: 1px solid var(--line, #cbd5e1);
+  color: var(--ink-strong, #0f172a);
+  background: var(--surface, #fff);
+}
+
+.excelBtn {
+  border: none;
+  background: #1768f5;
+  color: #fff;
+}
+
+.excelBtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.error {
+  margin: 0;
+  padding: 11px 14px;
+  border-radius: 11px;
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  color: #be123c;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.loading {
+  margin: 1.25rem 0;
+  color: var(--ink-muted, #64748b);
+  text-align: center;
+}
+
+.kpiRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.kpi,
+.risk,
+.card {
+  background: var(--surface, #fff);
+  border: 1px solid var(--line, #e2e8f0);
+  border-radius: 16px;
+  padding: 16px 18px;
+}
+
+.kpi span,
+.risk h2,
+.cardHead p {
+  display: block;
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--ink-muted, #64748b);
+  font-weight: 650;
+}
+
+.kpi strong {
+  display: block;
+  margin-top: 8px;
+  font-size: 1.6rem;
+  letter-spacing: -0.03em;
+}
+
+.kpi strong em {
+  font-style: normal;
+  font-size: 0.9rem;
+  color: var(--ink-muted, #64748b);
+}
+
+.kpi small,
+.risk small,
+.risk p {
+  display: block;
+  margin-top: 6px;
+  color: #475569;
+  font-size: 0.8rem;
+}
+
+.metaRow {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+.metaRow div {
+  background: var(--surface, #fff);
+  border: 1px solid var(--line, #e2e8f0);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+
+.metaRow b {
+  display: block;
+  font-size: 1.2rem;
+}
+
+.metaRow span {
+  color: var(--ink-muted, #64748b);
+  font-size: 0.75rem;
+}
+
+.riskRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.85rem;
+}
+
+.risk strong {
+  display: block;
+  margin-top: 8px;
+  font-size: 1.15rem;
+}
+
+.cardHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+
+.cardHead h2 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.periods {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.periods button,
+.tableWrap th button {
+  appearance: none;
+  border: 1px solid var(--line, #cbd5e1);
+  background: #fff;
+  border-radius: 999px;
+  height: 32px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.periodOn {
+  background: #1768f5 !important;
+  border-color: #1768f5 !important;
+  color: #fff;
+}
+
+.tableWrap {
+  overflow: auto;
+}
+
+.tableWrap table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.tableWrap th,
+.tableWrap td {
+  text-align: left;
+  padding: 10px 8px;
+  border-bottom: 1px solid #eef2f7;
+}
+
+.tableWrap th button {
+  border: none;
+  padding: 0;
+  height: auto;
+  border-radius: 0;
+}
+
+@media (max-width: 900px) {
+  .kpiRow,
+  .riskRow,
+  .metaRow {
+    grid-template-columns: 1fr 1fr;
+  }
+}
