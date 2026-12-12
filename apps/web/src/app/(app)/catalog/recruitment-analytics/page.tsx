@@ -44,6 +44,9 @@ type Analytics = {
   byVacancy: (Summary & { vacancyId: string | null; title: string; headcount: number | null; status: VacancyStatus | null })[];
   rejectReasons: { reason: string; count: number }[];
   timeline: { week: string; applications: number; hired: number }[];
+  daily?: { day: string; applications: number; hired: number }[];
+  heatmap?: { cells: number[][]; max: number };
+  avgDaysOnStage?: { stage: CandidateStage; label: string; avgDays: number | null }[];
 };
 
 function addDays(ymd: string, n: number) {
@@ -135,6 +138,9 @@ function AnalyticsInner() {
   const t = data?.totals;
   const funnelMax = Math.max(1, ...(data?.funnel.map((f) => f.count) ?? [1]));
   const weekMax = Math.max(1, ...(data?.timeline.flatMap((w) => [w.applications, w.hired]) ?? [1]));
+  const dayMax = Math.max(1, ...(data?.daily?.flatMap((d) => [d.applications, d.hired]) ?? [1]));
+  const heatMax = Math.max(1, data?.heatmap?.max ?? 1);
+  const HEAT_DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
   const sourceMax = Math.max(1, ...(data?.bySource.map((s) => s.total) ?? [1]));
   const reasonMax = Math.max(1, ...(data?.rejectReasons.map((r) => r.count) ?? [1]));
 
@@ -270,6 +276,98 @@ function AnalyticsInner() {
                     </span>
                   </div>
                 </>
+              ) : (
+                <p className={styles.muted}>Нет данных</p>
+              )}
+            </section>
+
+            <section className={styles.chartCard}>
+              <h2 className={styles.chartTitle}>Динамика поступления заявок</h2>
+              {data.daily?.length ? (
+                <>
+                  <div className={styles.timelineChart}>
+                    {data.daily.map((d) => (
+                      <div key={d.day} className={styles.weekCol} title={`${d.day}: ${d.applications} заявок, ${d.hired} принято`}>
+                        <div className={styles.weekBars}>
+                          <div className={styles.weekBar} style={{ height: `${(d.applications / dayMax) * 100}%`, background: '#1768f5' }} />
+                          <div className={styles.weekBar} style={{ height: `${(d.hired / dayMax) * 100}%`, background: '#0ca678' }} />
+                        </div>
+                        <span className={styles.weekLabel}>
+                          {new Date(`${d.day}T00:00:00Z`).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', timeZone: 'UTC' })}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className={styles.legend}>
+                    <span>
+                      <i style={{ background: '#1768f5' }} />
+                      Заявки
+                    </span>
+                    <span>
+                      <i style={{ background: '#0ca678' }} />
+                      Принято
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <p className={styles.muted}>Нет данных</p>
+              )}
+            </section>
+
+            <section className={styles.chartCard}>
+              <h2 className={styles.chartTitle}>Среднее время на этапе (дней)</h2>
+              {data.avgDaysOnStage?.some((s) => s.avgDays != null) ? (
+                <div className={styles.bars}>
+                  {data.avgDaysOnStage
+                    .filter((s) => s.avgDays != null)
+                    .map((s) => (
+                      <div key={s.stage} className={styles.barRow}>
+                        <span>{s.label}</span>
+                        <div className={styles.barTrack}>
+                          <div
+                            className={styles.barFill}
+                            style={{
+                              width: `${Math.min(100, ((s.avgDays ?? 0) / Math.max(1, ...data.avgDaysOnStage!.map((x) => x.avgDays ?? 0))) * 100)}%`,
+                              background: STAGE_COLORS[s.stage],
+                            }}
+                          />
+                        </div>
+                        <span className={styles.barValue}>{s.avgDays}</span>
+                      </div>
+                    ))}
+                </div>
+              ) : (
+                <p className={styles.muted}>Нет данных</p>
+              )}
+            </section>
+
+            <section className={`${styles.chartCard} ${styles.chartWide}`}>
+              <h2 className={styles.chartTitle}>Когда приходят заявки</h2>
+              <p className={styles.muted}>Тепловая карта по дню недели и часу (Ташкент) — для планирования откликов.</p>
+              {data.heatmap ? (
+                <div className={styles.heatWrap}>
+                  <div className={styles.heatHours}>
+                    <span />
+                    {Array.from({ length: 24 }, (_, h) => (
+                      <span key={h}>{h}</span>
+                    ))}
+                  </div>
+                  {data.heatmap.cells.map((row, day) => (
+                    <div key={HEAT_DAYS[day]} className={styles.heatRow}>
+                      <span>{HEAT_DAYS[day]}</span>
+                      {row.map((n, hour) => (
+                        <span
+                          key={hour}
+                          className={styles.heatCell}
+                          title={`${HEAT_DAYS[day]} ${hour}:00 — ${n}`}
+                          style={{ background: n ? `rgba(23, 104, 245, ${0.15 + (n / heatMax) * 0.85})` : 'var(--surface-muted)' }}
+                        >
+                          {n || ''}
+                        </span>
+                      ))}
+                    </div>
+                  ))}
+                </div>
               ) : (
                 <p className={styles.muted}>Нет данных</p>
               )}

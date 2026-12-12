@@ -113,8 +113,9 @@ export const NAV_SECTIONS: NavSection[] = [
         id: 'recruiting',
         title: 'Подбор',
         items: [
-          { id: 'candidates', label: 'Кандидаты', href: '/catalog/candidates', faIcon: 'fa-user-plus' },
           { id: 'vacancies', label: 'Вакансии', href: '/catalog/vacancies', faIcon: 'fa-door-open' },
+          { id: 'applications', label: 'Заявки', href: '/catalog/applications', faIcon: 'fa-inbox' },
+          { id: 'candidates', label: 'Кандидаты', href: '/catalog/candidates', faIcon: 'fa-user-plus' },
           {
             id: 'recruitment-analytics',
             label: 'Аналитика подбора',

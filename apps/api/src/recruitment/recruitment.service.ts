@@ -10,7 +10,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { EmployeesService } from '../employees/employees.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { TelegramBotClient } from '../telegram/telegram-bot.client';
-import { ATTENDANCE_TZ } from '../attendance/attendance-day';
+import { ATTENDANCE_TZ, ymdInTz } from '../attendance/attendance-day';
+import { applicationHeatmap, avgDaysOnStage, dailyApplicationTrend } from './recruitment-insights';
 import {
   CHANNEL_LABELS,
   DEFAULT_QUESTIONS,
@@ -792,6 +793,7 @@ export class RecruitmentService {
         rejectReason: true,
         createdAt: true,
         hiredAt: true,
+        stageChangedAt: true,
         stageEvents: { select: { toStage: true, createdAt: true } },
       },
     });
@@ -925,6 +927,12 @@ export class RecruitmentService {
       byVacancy,
       rejectReasons,
       timeline: [...weeks.values()].sort((a, b) => a.week.localeCompare(b.week)),
+      daily: dailyApplicationTrend(candidates, ymdInTz(from), ymdInTz(to)),
+      heatmap: applicationHeatmap(candidates.map((c) => c.createdAt)),
+      avgDaysOnStage: avgDaysOnStage(candidates, now).map((row) => ({
+        ...row,
+        label: STAGE_LABELS[row.stage as CandidateStage] ?? row.stage,
+      })),
     };
   }
 }

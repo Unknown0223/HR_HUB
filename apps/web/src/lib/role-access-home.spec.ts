@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { canMutateEmployees, canUseDashboardApi, homeHrefForRole } from './role-access';
+import { canMutateEmployees, canUseDashboardApi, homeHrefForRole, isHrefAllowed } from './role-access';
 
 describe('canUseDashboardApi', () => {
   it('allows hr/manager/admin roles that match the dashboard controller', () => {
@@ -44,5 +44,14 @@ describe('homeHrefForRole', () => {
   it('falls back to AI assistant when nothing else is allowed', () => {
     assert.equal(homeHrefForRole('employee', []), '/ai-assistant');
     assert.equal(homeHrefForRole('employee', ['/', '/dashboard']), '/ai-assistant');
+  });
+});
+
+describe('isHrefAllowed recruitment applications', () => {
+  it('opens the applications table from a candidates grant', () => {
+    assert.equal(isHrefAllowed('/catalog/applications', '', ['/catalog/candidates'], false), true);
+    assert.equal(isHrefAllowed('/catalog/applications', '', ['/catalog/applications'], false), true);
+    assert.equal(isHrefAllowed('/catalog/applications', '', ['/catalog/vacancies'], false), false);
+    assert.equal(isHrefAllowed('/catalog/candidates', '?candidate=1', ['/catalog/applications'], false), true);
   });
 });

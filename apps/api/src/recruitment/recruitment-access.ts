@@ -1,10 +1,11 @@
 /**
- * Pure ACL helpers for Подбор: candidates, vacancies, recruitment-analytics — tested without Nest DI.
+ * Pure ACL helpers for Подбор: applications, candidates, vacancies, recruitment-analytics — tested without Nest DI.
  */
 
 export type MyAccess = { bypass: boolean; allowed: string[] };
 
 export const CANDIDATES_PAGE = '/catalog/candidates';
+export const APPLICATIONS_PAGE = '/catalog/applications';
 export const VACANCIES_PAGE = '/catalog/vacancies';
 export const RECRUITMENT_ANALYTICS_PAGE = '/catalog/recruitment-analytics';
 
@@ -26,6 +27,11 @@ export function candidatesPageAllowed(access: MyAccess): boolean {
   return pageAllowed(access, CANDIDATES_PAGE);
 }
 
+/** Заявки list: own grant, or the existing candidates grant (same records). */
+export function applicationsPageAllowed(access: MyAccess): boolean {
+  return pageAllowed(access, APPLICATIONS_PAGE) || candidatesPageAllowed(access);
+}
+
 export function vacanciesPageAllowed(access: MyAccess): boolean {
   return pageAllowed(access, VACANCIES_PAGE);
 }
@@ -38,6 +44,7 @@ export function recruitmentAnalyticsPageAllowed(access: MyAccess): boolean {
 export function anyRecruitmentPageAllowed(access: MyAccess): boolean {
   return (
     candidatesPageAllowed(access) ||
+    applicationsPageAllowed(access) ||
     vacanciesPageAllowed(access) ||
     recruitmentAnalyticsPageAllowed(access)
   );

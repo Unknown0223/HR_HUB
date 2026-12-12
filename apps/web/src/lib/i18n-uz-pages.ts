@@ -182,6 +182,8 @@ export const UZ_PAGES: UzDictionary = {
     // Page headers that reuse menu labels
     'Выслуга лет': 'Ish staji',
     'Аналитика подбора': 'Saralash tahlili',
+    'Заявки': 'Arizalar',
+    'Заявки кандидатов': 'Nomzod arizalari',
     'Рассылка новостей и решений': 'Yangiliklar va qarorlar tarqatmasi',
     'Предложения и жалобы': 'Taklif va shikoyatlar',
     'Видео-отметка': 'Video-belgilash',

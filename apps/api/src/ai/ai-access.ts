@@ -22,7 +22,7 @@ const FIXED: Record<string, string[]> = {
   attendance: ['/attendance', '/dashboard'],
   tracking: ['/attendance'],
   'advance-requests': ['/payroll/advance-requests'],
-  recruitment: ['/catalog/vacancies', '/catalog/candidates', '/catalog/recruitment-analytics'],
+  recruitment: ['/catalog/vacancies', '/catalog/applications', '/catalog/candidates', '/catalog/recruitment-analytics'],
   news: ['/news'],
   feedback: ['/feedback'],
   broadcasts: ['/broadcasts'],
@@ -87,7 +87,7 @@ export const TOOL_PAGES: Record<string, string[] | 'always'> = {
   hires_dismissals: ['/employees', '/catalog/dismissal-analytics', '/catalog/personnel-changes'],
   manager_turnover: ['/catalog/dismissal-analytics'],
   year_summary: ['/catalog/year-summary'],
-  recruitment_funnel: ['/catalog/recruitment-analytics', '/catalog/vacancies', '/catalog/candidates'],
+  recruitment_funnel: ['/catalog/recruitment-analytics', '/catalog/vacancies', '/catalog/applications', '/catalog/candidates'],
   tenure_overview: ['/tenure'],
   payroll_summary: ['/payroll'],
 };

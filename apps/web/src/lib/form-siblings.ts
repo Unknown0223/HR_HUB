@@ -712,15 +712,28 @@ export const FORM_SIBLINGS: Record<string, SiblingGroup> = {
   },
   candidates: {
     title: 'Кандидаты',
-    siblings: [{ label: 'Вакансии', href: '/catalog/vacancies' }],
+    siblings: [
+      { label: 'Вакансии', href: '/catalog/vacancies' },
+      { label: 'Заявки', href: '/catalog/applications' },
+    ],
   },
   vacancies: {
     title: 'Вакансии',
-    siblings: [{ label: 'Кандидаты', href: '/catalog/candidates' }],
+    siblings: [
+      { label: 'Заявки', href: '/catalog/applications' },
+      { label: 'Кандидаты', href: '/catalog/candidates' },
+    ],
+  },
+  applications: {
+    title: 'Заявки',
+    siblings: [
+      { label: 'Вакансии', href: '/catalog/vacancies' },
+      { label: 'Кандидаты', href: '/catalog/candidates' },
+    ],
   },
   'recruitment-analytics': {
     title: 'Аналитика подбора',
-    siblings: [],
+    siblings: [{ label: 'Заявки', href: '/catalog/applications' }],
   },
   feedback: {
     title: 'Предложения и жалобы',
@@ -845,5 +858,6 @@ export const CATALOG_SIBLING_KEY: Record<string, string> = {
   'bonus-accruals': 'bonus-accruals',
   'internal-trips': 'internal-trips',
   candidates: 'candidates',
+  applications: 'applications',
   vacancies: 'vacancies',
 };

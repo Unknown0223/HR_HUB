@@ -546,6 +546,13 @@ export function isHrefAllowed(
   if (bypass) return true;
   // Fallback landing so a locked user is never stuck on a blank shell.
   if (pathname === '/dashboard' || pathname === '/') return true;
+  // Applications table reads the same candidate records as the funnel.
+  if (pathname === '/catalog/applications' && allowed.some((h) => h.split('?')[0] === '/catalog/candidates')) {
+    return true;
+  }
+  if (pathname === '/catalog/candidates' && allowed.some((h) => h.split('?')[0] === '/catalog/applications')) {
+    return true;
+  }
 
   const qs = search.startsWith('?') ? search.slice(1) : search;
   const have = new URLSearchParams(qs);

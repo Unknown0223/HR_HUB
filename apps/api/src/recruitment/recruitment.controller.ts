@@ -20,6 +20,7 @@ import { CurrentTenant } from '../tenant/current-tenant.decorator';
 import { SettingsService } from '../settings/settings.service';
 import {
   anyRecruitmentPageAllowed,
+  applicationsPageAllowed,
   canMutateRecruitment,
   canReadVacancyCatalog,
   candidatesPageAllowed,
@@ -75,6 +76,15 @@ export class RecruitmentController {
     const access = await this.getAccess(tid, user);
     if (!candidatesPageAllowed(access)) {
       throw new ForbiddenException('Нет доступа к разделу «Кандидаты»');
+    }
+    return tid;
+  }
+
+  private async requireApplicationsPage(tenantId: string | null, user: AuthUser) {
+    const tid = this.tenant(tenantId);
+    const access = await this.getAccess(tid, user);
+    if (!applicationsPageAllowed(access)) {
+      throw new ForbiddenException('Нет доступа к разделу «Заявки»');
     }
     return tid;
   }
@@ -212,7 +222,7 @@ export class RecruitmentController {
     @Query('from') from?: string,
     @Query('to') to?: string,
   ) {
-    const tid = await this.requireCandidatesPage(tenantId, user);
+    const tid = await this.requireApplicationsPage(tenantId, user);
     const rows = await this.svc.listCandidates(tid, {
       vacancyId,
       stage,
@@ -232,7 +242,7 @@ export class RecruitmentController {
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    const tid = await this.requireCandidatesPage(tenantId, user);
+    const tid = await this.requireApplicationsPage(tenantId, user);
     const row = await this.svc.getCandidate(tid, id);
     return redactCandidatePii(row as unknown as Record<string, unknown>, user.role);
   }

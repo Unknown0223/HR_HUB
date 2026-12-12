@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   anyRecruitmentPageAllowed,
   canMutateRecruitment,
+  applicationsPageAllowed,
   candidatesPageAllowed,
   isRecruitmentStaffRole,
   recruitmentAnalyticsPageAllowed,
@@ -18,6 +19,9 @@ test('page grants: bypass or matching href', () => {
   assert.equal(candidatesPageAllowed({ bypass: false, allowed: ['/employees'] }), false);
   assert.equal(anyRecruitmentPageAllowed({ bypass: false, allowed: ['/catalog/vacancies'] }), true);
   assert.equal(anyRecruitmentPageAllowed({ bypass: false, allowed: [] }), false);
+  assert.equal(applicationsPageAllowed({ bypass: false, allowed: ['/catalog/applications'] }), true);
+  assert.equal(applicationsPageAllowed({ bypass: false, allowed: ['/catalog/candidates'] }), true);
+  assert.equal(applicationsPageAllowed({ bypass: false, allowed: ['/catalog/vacancies'] }), false);
 });
 
 test('mutate: HR yes, manager no', () => {
