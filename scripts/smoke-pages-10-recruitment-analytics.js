@@ -69,7 +69,7 @@ async function expect403(label, method, path, auth, body) {
 function rangeQs() {
   const to = new Date();
   const from = new Date(to);
-  from.setUTCDate(from.getUTCDate() - 29);
+  from.setUTCDate(from.getUTCDate() - 364);
   const iso = (d) => d.toISOString();
   const qs = new URLSearchParams({ from: iso(from), to: iso(to) });
   return qs.toString();
@@ -93,6 +93,14 @@ async function main() {
   }
   if (!Array.isArray(data.json?.funnel)) fail('funnel array', 'missing');
   else ok('funnel', `stages=${data.json.funnel.length}`);
+  if (!Array.isArray(data.json?.daily) || data.json.daily.length < 1) fail('daily trend', 'missing');
+  else ok('daily trend', `days=${data.json.daily.length}`);
+  const heat = data.json?.heatmap;
+  if (!heat || !Array.isArray(heat.cells) || heat.cells.length !== 7 || heat.cells.some((row) => !Array.isArray(row) || row.length !== 24)) {
+    fail('heatmap', 'expected 7x24');
+  } else ok('heatmap', `max=${heat.max}`);
+  if (!Array.isArray(data.json?.avgDaysOnStage) || data.json.avgDaysOnStage.length !== 6) fail('avg days on stage', 'expected 6 stages');
+  else ok('avg days on stage', `stages=${data.json.avgDaysOnStage.length}`);
   await req('GET', '/api/recruitment/vacancies', admin);
   ok('vacancies for filters');
 

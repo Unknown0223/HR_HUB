@@ -22,6 +22,9 @@ test('page grants: bypass or matching href', () => {
   assert.equal(applicationsPageAllowed({ bypass: false, allowed: ['/catalog/applications'] }), true);
   assert.equal(applicationsPageAllowed({ bypass: false, allowed: ['/catalog/candidates'] }), true);
   assert.equal(applicationsPageAllowed({ bypass: false, allowed: ['/catalog/vacancies'] }), false);
+  assert.equal(candidatesPageAllowed({ bypass: false, allowed: ['/catalog/applications'] }), true);
+  assert.equal(candidatesPageAllowed({ bypass: false, allowed: ['/catalog/vacancies'] }), false);
+  assert.equal(recruitmentAnalyticsPageAllowed({ bypass: false, allowed: ['/catalog/applications'] }), false);
 });
 
 test('mutate: HR yes, manager no', () => {

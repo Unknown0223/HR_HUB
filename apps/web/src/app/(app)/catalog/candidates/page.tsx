@@ -154,6 +154,9 @@ function CandidatesInner() {
           </p>
         </div>
         <div className={shared.pageHeaderActions}>
+          <Link href="/catalog/applications" className={styles.btn}>
+            <i className="fas fa-inbox" aria-hidden /> Заявки
+          </Link>
           <Link href="/catalog/recruitment-analytics" className={styles.btn}>
             <i className="fas fa-chart-bar" aria-hidden /> Аналитика
           </Link>

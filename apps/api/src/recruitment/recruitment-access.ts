@@ -23,13 +23,14 @@ function pageAllowed(access: MyAccess, page: string): boolean {
   return access.allowed.some((g) => covers(g, page));
 }
 
+/** Кандидаты и заявки — одни записи: грант любой из двух страниц открывает обе. */
 export function candidatesPageAllowed(access: MyAccess): boolean {
-  return pageAllowed(access, CANDIDATES_PAGE);
+  return pageAllowed(access, CANDIDATES_PAGE) || pageAllowed(access, APPLICATIONS_PAGE);
 }
 
 /** Заявки list: own grant, or the existing candidates grant (same records). */
 export function applicationsPageAllowed(access: MyAccess): boolean {
-  return pageAllowed(access, APPLICATIONS_PAGE) || candidatesPageAllowed(access);
+  return pageAllowed(access, APPLICATIONS_PAGE) || pageAllowed(access, CANDIDATES_PAGE);
 }
 
 export function vacanciesPageAllowed(access: MyAccess): boolean {

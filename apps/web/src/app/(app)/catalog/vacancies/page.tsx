@@ -315,6 +315,9 @@ function VacanciesInner() {
         </div>
         <input type="search" placeholder="Поиск по названию, подразделению…" value={q} onChange={(e) => setQ(e.target.value)} />
         <span className={styles.spacer} />
+        <Link href="/catalog/applications" className={styles.btn}>
+          <i className="fas fa-inbox" aria-hidden /> Заявки
+        </Link>
         <Link href="/catalog/candidates" className={styles.btn}>
           <i className="fas fa-columns" aria-hidden /> Воронка кандидатов
         </Link>

@@ -81,6 +81,12 @@ export const UZ_PAGES: UzDictionary = {
       'Nomzod yetib borgan har bir bosqichda hisobga olinadi (keyin rad etilgan bo‘lsa ham).',
     'Отклики и наймы по неделям': 'Haftalar bo‘yicha arizalar va qabullar',
     'Отклики': 'Arizalar',
+    'Динамика поступления заявок': 'Arizalar kelishi dinamikasi',
+    'Среднее время на этапе (дней)': 'Bosqichdagi o‘rtacha vaqt (kun)',
+    'Когда приходят заявки': 'Arizalar qachon keladi',
+    'Тепловая карта по дню недели и часу (Ташкент) — для планирования откликов.':
+      'Hafta kuni va soat bo‘yicha issiqlik xarita (Toshkent) — arizalarni rejalash uchun.',
+    'Принято': 'Qabul qilindi',
     'Источники откликов': 'Ariza manbalari',
     'Сайт (анкета)': 'Sayt (anketa)',
     'Причины отказов': 'Rad etish sabablari',
@@ -184,6 +190,11 @@ export const UZ_PAGES: UzDictionary = {
     'Аналитика подбора': 'Saralash tahlili',
     'Заявки': 'Arizalar',
     'Заявки кандидатов': 'Nomzod arizalari',
+    'Воронка': 'Voronka',
+    'Таблица откликов: дата, вакансия, этап и источник. Карточка открывается в воронке.':
+      'Arizalar jadvali: sana, vakansiya, bosqich va manba. Kartochka voronkada ochiladi.',
+    'Заявок за выбранный период нет': 'Tanlangan davrda arizalar yo‘q',
+    'Все этапы': 'Barcha bosqichlar',
     'Рассылка новостей и решений': 'Yangiliklar va qarorlar tarqatmasi',
     'Предложения и жалобы': 'Taklif va shikoyatlar',
     'Видео-отметка': 'Video-belgilash',
@@ -221,6 +232,8 @@ export const UZ_PAGES: UzDictionary = {
     ['Задачи Bitrix24 за {0}', '{0} davomidagi Bitrix24 vazifalari'],
     ['{0}% от пред. · {1}%', 'oldingidan {0}% · {1}%'],
     ['Неделя с {0}: {1} откл., {2} принято', '{0} dan boshlangan hafta: {1} ariza, {2} qabul'],
+    ['{0} заявок', '{0} ta ariza'],
+    ['{0}: {1} заявок, {2} принято', '{0}: {1} ta ariza, {2} ta qabul'],
     ['Принято: {0}, конверсия {1}%', 'Qabul qilindi: {0}, konversiya {1}%'],
   ],
 };

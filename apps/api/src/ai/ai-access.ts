@@ -41,6 +41,15 @@ export function pagesForApi(apiPath: string): string[] | 'always' {
   if (!first) return [];
   if (ALWAYS.includes(first)) return 'always';
   if (FIXED_ALWAYS_PATHS[first]) return FIXED_ALWAYS_PATHS[first];
+  if (first === 'recruitment') {
+    if (second === 'analytics') return ['/catalog/recruitment-analytics'];
+    if (second === 'candidates') return ['/catalog/applications', '/catalog/candidates'];
+    if (second === 'vacancies' || second === 'career-token' || second === 'default-questions') {
+      return FIXED.recruitment;
+    }
+    if (second === 'meta') return FIXED.recruitment;
+    return FIXED.recruitment;
+  }
   if (first === 'catalog') {
     if (second === 'analytics') return ['/catalog/dismissal-analytics', '/catalog/year-summary', '/catalog/division-stats', '/reports'];
     if (second === 'reports') return ['/reports'];
@@ -87,7 +96,7 @@ export const TOOL_PAGES: Record<string, string[] | 'always'> = {
   hires_dismissals: ['/employees', '/catalog/dismissal-analytics', '/catalog/personnel-changes'],
   manager_turnover: ['/catalog/dismissal-analytics'],
   year_summary: ['/catalog/year-summary'],
-  recruitment_funnel: ['/catalog/recruitment-analytics', '/catalog/vacancies', '/catalog/applications', '/catalog/candidates'],
+  recruitment_funnel: ['/catalog/recruitment-analytics'],
   tenure_overview: ['/tenure'],
   payroll_summary: ['/payroll'],
 };
