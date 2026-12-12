@@ -233,7 +233,7 @@ export function ManagerTurnoverMatrix() {
       {loading && !data ? <p className={styles.loading}>Загрузка…</p> : null}
 
       {data && !data.rows.length ? (
-        <p className={mx.noData}>За {year} год нет приёмов и увольнений</p>
+        <p className={mx.noData}>{`За ${year} год нет приёмов и увольнений`}</p>
       ) : null}
 
       {data && data.rows.length ? (

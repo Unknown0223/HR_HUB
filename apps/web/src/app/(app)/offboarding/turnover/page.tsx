@@ -305,6 +305,7 @@ export default function TurnoverPage() {
             <div><b>{data.hired365}</b><span>Нанято за 12 месяцев</span></div>
             <div><b>{data.dismissed365}</b><span>Уволено за 12 месяцев</span></div>
             <div><b>{data.dismissed7}</b><span>7 дней</span></div>
+            <div><b>{data.dismissed30}</b><span>30 дней</span></div>
             <div><b>{data.dismissed60}</b><span>60 дней</span></div>
             <div><b>{data.dismissed90}</b><span>90 дней</span></div>
             <div><b>{data.dismissed180}</b><span>180 дней</span></div>
