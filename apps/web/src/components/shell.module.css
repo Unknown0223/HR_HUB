@@ -529,6 +529,13 @@
   flex-shrink: 0;
 }
 
+.searchMark {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
 .searchHitText {
   display: flex;
   flex-direction: column;

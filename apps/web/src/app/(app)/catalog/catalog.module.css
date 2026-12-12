@@ -60,6 +60,15 @@
   color: var(--accent);
 }
 
+.sectionMark {
+  font-size: 22px;
+}
+
+.itemMark {
+  font-size: 16px;
+  flex: none;
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));

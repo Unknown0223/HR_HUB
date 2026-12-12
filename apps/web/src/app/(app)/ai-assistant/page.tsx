@@ -11,6 +11,7 @@ import rs from '../catalog/recruitment.module.css';
 import ai from './ai.module.css';
 import { Composer, MessageList, useAutoScroll } from './ChatThread';
 import { ProvidersSettings } from './ProvidersSettings';
+import { AssistantMark } from './AssistantMark';
 import { useAiChat } from './useAiChat';
 
 type Division = { id: string; name: string; isActive?: boolean };
@@ -143,7 +144,15 @@ function FilterBar({
   );
 }
 
-function ChatTab({ isAdmin, onOpenSettings }: { isAdmin: boolean; onOpenSettings: () => void }) {
+function ChatTab({
+  isAdmin,
+  onOpenSettings,
+  onBusy,
+}: {
+  isAdmin: boolean;
+  onOpenSettings: () => void;
+  onBusy: (busy: boolean) => void;
+}) {
   const [convId] = useUrlParam('c', '');
   const setParams = useSetUrlParams();
   const [items, setItems] = useState<AiConversationItem[]>([]);
@@ -176,6 +185,10 @@ function ChatTab({ isAdmin, onOpenSettings }: { isAdmin: boolean; onOpenSettings
     page: () => ({ path: '/ai-assistant', title: 'AI-ассистент' }),
   });
   const { conv } = chat;
+  useEffect(() => {
+    onBusy(chat.sending || chat.pending);
+    return () => onBusy(false);
+  }, [chat.sending, chat.pending, onBusy]);
   const scrollRef = useAutoScroll(conv);
 
   useEffect(() => {
@@ -284,7 +297,7 @@ function ChatTab({ isAdmin, onOpenSettings }: { isAdmin: boolean; onOpenSettings
           {!conv?.messages.length ? (
             <div className={ai.hello}>
               <div className={ai.helloIcon}>
-                <i className="fas fa-robot" aria-hidden />
+                <AssistantMark pending={chat.sending || chat.pending} />
               </div>
               <h2>{name ? `${name}, чем помочь?` : 'Чем помочь?'}</h2>
               <p className={rs.muted}>
@@ -317,6 +330,7 @@ function AssistantInner() {
   const [tab] = useUrlParam('tab', 'chat');
   const setParams = useSetUrlParams();
   const [role, setRole] = useState('');
+  const [busy, setBusy] = useState(false);
   useEffect(() => setRole(getSession()?.user.role ?? ''), []);
   const isAdmin = canMutateAiProviders(role);
   const current = isAdmin && tab === 'settings' ? 'settings' : 'chat';
@@ -324,8 +338,8 @@ function AssistantInner() {
   return (
     <div className={rs.wrap}>
       <div className={shared.pageHeader}>
-        <div className={shared.pageIconBadge}>
-          <i className="fas fa-robot" aria-hidden />
+        <div className={`${shared.pageIconBadge} ${ai.markBadge}`}>
+          <AssistantMark pending={busy} />
         </div>
         <div className={shared.pageHeaderText}>
           <h1 className={shared.pageTitle}>AI-ассистент</h1>
@@ -360,7 +374,7 @@ function AssistantInner() {
       {current === 'settings' ? (
         <ProvidersSettings />
       ) : (
-        <ChatTab isAdmin={isAdmin} onOpenSettings={() => setParams({ tab: 'settings' })} />
+        <ChatTab isAdmin={isAdmin} onOpenSettings={() => setParams({ tab: 'settings' })} onBusy={setBusy} />
       )}
     </div>
   );

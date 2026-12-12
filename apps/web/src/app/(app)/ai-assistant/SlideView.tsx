@@ -1,5 +1,6 @@
 import { PALETTE, type Slide } from '@/lib/ai';
 import { useI18n } from '@/lib/i18n';
+import { AssistantMark } from './AssistantMark';
 import ai from './ai.module.css';
 
 const fmt = (n: number) =>
@@ -212,7 +213,7 @@ export function SlideView({ slide, index, total, deckTitle }: { slide: Slide; in
       <div className={`${ai.slide} ${ai.slideTitle}`}>
         <div className={ai.slideTitleInner}>
           <div className={ai.slideBrand}>
-            <i className="fas fa-robot" aria-hidden /> {t('Worklyn · AI-ассистент')}
+            <AssistantMark /> {t('Worklyn · AI-ассистент')}
           </div>
           <h2 data-no-translate>{slide.title}</h2>
           {slide.subtitle ? <p data-no-translate>{slide.subtitle}</p> : null}

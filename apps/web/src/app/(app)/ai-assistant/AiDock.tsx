@@ -17,6 +17,7 @@ import {
   type AiMessage,
   type AiStatus,
 } from '@/lib/ai';
+import { AssistantMark } from './AssistantMark';
 import ai from './ai.module.css';
 import { ActionPageLink, Composer, MessageList, useAutoScroll } from './ChatThread';
 import { useAiChat, useAiWatchId, type AiChat } from './useAiChat';
@@ -223,7 +224,7 @@ export function AiDock() {
   if (mode !== 'open') {
     return (
       <button type="button" className={ai.dockFab} onClick={() => setMode('open')} aria-label="Открыть AI-ассистента" title="AI-ассистент">
-        <i className={`fas ${working ? 'fa-spinner fa-spin' : 'fa-robot'}`} aria-hidden />
+        <AssistantMark pending={working} />
         {working ? <span className={ai.dockFabBadge}>работает</span> : null}
       </button>
     );
@@ -233,7 +234,7 @@ export function AiDock() {
     <section className={ai.dock} aria-label="AI-ассистент">
       <header className={ai.dockHead}>
         <span className={ai.dockAvatar}>
-          <i className="fas fa-robot" aria-hidden />
+          <AssistantMark pending={working} />
         </span>
         <div className={ai.dockTitle}>
           <strong>{chat.conv?.title && hasThread ? chat.conv.title : 'AI-ассистент'}</strong>
@@ -360,19 +361,11 @@ function MiniCard({
     <section className={`${ai.mini} ${ai[`mini_${state}`] ?? ''}`} aria-label="Ход работы AI-ассистента" aria-live="polite">
       <header className={ai.miniHead}>
         <span className={ai.miniIcon}>
-          <i
-            className={`fas ${
-              state === 'working'
-                ? 'fa-spinner fa-spin'
-                : state === 'confirm'
-                  ? 'fa-hand-paper'
-                  : state === 'error'
-                    ? 'fa-exclamation'
-                    : state === 'stopped'
-                      ? 'fa-stop'
-                      : 'fa-check'
-            }`}
-            aria-hidden
+          <AssistantMark
+            pending={state === 'working'}
+            waiting={state === 'confirm'}
+            failed={state === 'error' || state === 'stopped'}
+            done={state === 'done'}
           />
         </span>
         <div className={ai.miniTitle}>

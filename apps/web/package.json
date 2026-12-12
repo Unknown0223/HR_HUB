@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "sh -c 'next start -H 0.0.0.0 -p ${PORT:-3001}'",
     "lint": "node -e \"console.log('Web ESLint deferred (no eslint-config-next); CI typecheck is authoritative.'); process.exit(0)\"",
-    "test": "npx --yes tsx --test src/lib/role-access-home.spec.ts src/lib/apply-form.spec.ts src/lib/vacancy-view.spec.ts \"src/app/(app)/catalog/reports/attendance-overview/settings.spec.ts\" \"src/app/(app)/catalog/applications/card-location.spec.ts\""
+    "test": "npx --yes tsx --test src/lib/role-access-home.spec.ts src/lib/apply-form.spec.ts src/lib/vacancy-view.spec.ts src/lib/assistant-mark.spec.ts \"src/app/(app)/catalog/reports/attendance-overview/settings.spec.ts\" \"src/app/(app)/catalog/applications/card-location.spec.ts\""
   },
   "dependencies": {
     "exceljs": "^4.4.0",

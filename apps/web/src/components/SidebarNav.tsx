@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useI18n } from '@/lib/i18n';
 import type { NavSection, NavSectionId } from '@/lib/nav-registry';
+import { AssistantMark } from '@/app/(app)/ai-assistant/AssistantMark';
 import sb from './sidebar.module.css';
 
 type Props = {
@@ -49,8 +50,8 @@ export function SidebarNav({
                 title={compact ? secLabel : undefined}
                 onClick={onNavigate}
               >
-                <span className={sb.sectionIcon} aria-hidden>
-                  <i className={`fas ${sec.faIcon}`} />
+                <span className={sec.id === 'assistant' ? `${sb.sectionIcon} ${sb.sectionIconMark}` : sb.sectionIcon} aria-hidden>
+                  {sec.id === 'assistant' ? <AssistantMark /> : <i className={`fas ${sec.faIcon}`} />}
                 </span>
                 <span className={sb.sectionLabel}>{secLabel}</span>
               </Link>

@@ -32,6 +32,7 @@ import {
 import { CATALOG_SIBLING_KEY, FORM_SIBLINGS } from '@/lib/form-siblings';
 import { applyTheme, storedTheme, type ThemeMode } from '@/lib/theme';
 import { I18nProvider, LANGS, useI18n } from '@/lib/i18n';
+import { AssistantMark } from '@/app/(app)/ai-assistant/AssistantMark';
 import { SidebarNav } from './SidebarNav';
 import { BrandMark } from './BrandMark';
 import { formatDateTime, NotificationPrefsDialog, SessionsDialog } from './ProfileDialogs';
@@ -768,7 +769,11 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                                 className={styles.searchHit}
                                 onClick={() => setSearchOpen(false)}
                               >
-                                <i className={`fas ${h.faIcon}`} aria-hidden />
+                                {h.href === '/ai-assistant' ? (
+                                  <AssistantMark className={styles.searchMark} />
+                                ) : (
+                                  <i className={`fas ${h.faIcon}`} aria-hidden />
+                                )}
                                 <span className={styles.searchHitText}>
                                   <span>{h.label}</span>
                                   <span className={styles.searchHitPath}>{h.path}</span>
@@ -1379,7 +1384,11 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               className={active ? sb.bottomActive : sb.bottomItem}
               aria-current={active ? 'page' : undefined}
             >
-              <i className={`fas ${NAV_SECTIONS.find((n) => n.id === s.section)?.faIcon ?? 'fa-circle'}`} aria-hidden />
+              {s.section === 'assistant' ? (
+                <AssistantMark className={sb.bottomMark} tone={active ? 'blue' : 'ink'} />
+              ) : (
+                <i className={`fas ${NAV_SECTIONS.find((n) => n.id === s.section)?.faIcon ?? 'fa-circle'}`} aria-hidden />
+              )}
               <span>{t(s.label)}</span>
             </Link>
           );

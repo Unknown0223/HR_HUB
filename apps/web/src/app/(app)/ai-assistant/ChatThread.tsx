@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { confirm } from '@/lib/dialogs';
+import { AssistantMark } from './AssistantMark';
 import {
   ATTACH_ACCEPT,
   attachmentUrl,
@@ -285,12 +286,14 @@ export function AssistantMessage({
   onRetry,
   onDecide,
   canDecide,
+  latest,
 }: {
   m: AiMessage;
   convId?: string;
   onRetry?: () => void;
   onDecide?: (approve: boolean, ids?: string[]) => Promise<void>;
   canDecide?: boolean;
+  latest?: boolean;
 }) {
   const steps = m.meta?.steps ?? [];
   const failed = m.meta?.failedAttempts ?? [];
@@ -298,7 +301,12 @@ export function AssistantMessage({
   return (
     <div className={ai.botRow}>
       <div className={ai.botAvatar}>
-        <i className="fas fa-robot" aria-hidden />
+        <AssistantMark
+          pending={m.status === 'pending'}
+          waiting={actions.some((a) => a.status === 'awaiting')}
+          failed={m.status === 'error'}
+          done={Boolean(latest) && m.status !== 'pending' && m.status !== 'error' && !actions.some((a) => a.status === 'awaiting')}
+        />
       </div>
       <div className={ai.botBody}>
         {m.status === 'pending' ? (
@@ -434,6 +442,7 @@ export function MessageList({ conv, chat, onRetry }: { conv: AiConversation; cha
             convId={conv.id}
             canDecide={!chat.pending}
             onDecide={(approve, ids) => chat.decide(m.id, approve, ids)}
+            latest={m === last}
             onRetry={m.status === 'error' && lastUser && m === last ? () => onRetry(lastUser.content) : undefined}
           />
         ),

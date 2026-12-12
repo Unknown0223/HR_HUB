@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { apiFetch, getSession } from '@/lib/api';
+import { AssistantMark } from '@/app/(app)/ai-assistant/AssistantMark';
 import { NAV_SECTIONS } from '@/lib/nav-registry';
 import { filterNavItems, type MyAccess } from '@/lib/role-access';
 import shared from '../../page-shared.module.css';
@@ -70,7 +71,7 @@ export default function CatalogIndexPage() {
         sections.map((s) => (
           <section key={s.id} className={styles.section} aria-labelledby={`catalog-${s.id}`}>
             <h2 id={`catalog-${s.id}`} className={styles.sectionTitle}>
-              <i className={`fas ${s.faIcon}`} aria-hidden /> {s.label}
+              {s.id === 'assistant' ? <AssistantMark className={styles.sectionMark} /> : <i className={`fas ${s.faIcon}`} aria-hidden />} {s.label}
             </h2>
             <div className={styles.grid}>
               {s.groups.map((g) => (
@@ -82,7 +83,7 @@ export default function CatalogIndexPage() {
                     {g.items.map((i) => (
                       <li key={i.id}>
                         <Link className={styles.link} href={i.href}>
-                          <i className={`fas ${i.faIcon}`} aria-hidden />
+                          {i.id === 'ai-assistant' ? <AssistantMark className={styles.itemMark} /> : <i className={`fas ${i.faIcon}`} aria-hidden />}
                           {i.label}
                         </Link>
                       </li>
