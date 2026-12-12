@@ -59,6 +59,10 @@ export type Candidate = {
   vacancyId: string | null;
   recruiterId: string | null;
   answers: CandidateAnswer[] | null;
+  aiScore: number | null;
+  aiSummary: string | null;
+  aiReasoning: string | null;
+  aiScoredAt: string | null;
   telegramUserId: string | null;
   telegramUsername: string | null;
   employeeId: string | null;

@@ -3770,7 +3770,8 @@ export class HrService {
         ? await this.prisma.position.findFirst({ where: { id: positionId, tenantId }, select: { name: true } })
         : null;
       const cfg = await this.prisma.recruitmentConfig.findUnique({ where: { tenantId } });
-      const questions = normalizeQuestions(cfg?.defaultQuestions);
+      const questions =
+        cfg?.defaultQuestions == null ? DEFAULT_QUESTIONS : normalizeQuestions(cfg.defaultQuestions);
       await this.prisma.vacancy.create({
         data: {
           tenantId,
@@ -3782,7 +3783,7 @@ export class HrService {
           status: 'open',
           openedAt: docDate,
           publicToken: newToken(),
-          questions: (questions.length ? questions : DEFAULT_QUESTIONS) as unknown as Prisma.InputJsonValue,
+          questions: questions as unknown as Prisma.InputJsonValue,
           note: row.note || `Из заявки ${row.number || row.id}`,
         },
       });

@@ -4,12 +4,20 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { CandidateStage, Prisma, Role, VacancyStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmployeesService } from '../employees/employees.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { TelegramBotClient } from '../telegram/telegram-bot.client';
+import { AiSettingsService } from '../ai/ai-settings.service';
+import { AllProvidersFailedError, LlmRouter } from '../ai/llm-router';
+import {
+  buildCandidateScorePrompt,
+  parseCandidateScore,
+  type CandidateScoreInput,
+} from './candidate-score';
 import { ATTENDANCE_TZ, ymdInTz } from '../attendance/attendance-day';
 import { applicationHeatmap, avgDaysOnStage, dailyApplicationTrend } from './recruitment-insights';
 import {
@@ -66,6 +74,19 @@ export type ApplicationInput = {
   telegramUsername?: string | null;
 };
 
+function answersOf(raw: unknown): CandidateAnswer[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item) => {
+    if (!item || typeof item !== 'object') return [];
+    const row = item as Record<string, unknown>;
+    const questionId = typeof row.questionId === 'string' ? row.questionId : '';
+    const label = typeof row.label === 'string' ? row.label : '';
+    const value = row.value == null ? '' : String(row.value);
+    if (!questionId && !label) return [];
+    return [{ questionId, label, value }];
+  });
+}
+
 function dateOrNull(v?: string | null) {
   if (!v) return null;
   const d = new Date(v);
@@ -85,6 +106,8 @@ export class RecruitmentService {
     private readonly employees: EmployeesService,
     private readonly notifications: NotificationsService,
     private readonly bot: TelegramBotClient,
+    private readonly aiSettings: AiSettingsService,
+    private readonly llm: LlmRouter,
   ) {}
 
   requireTenant(tenantId: string | null): string {
@@ -306,6 +329,18 @@ export class RecruitmentService {
       ...(reopening ? { closedAt: null } : {}),
     };
     const row = await this.prisma.vacancy.update({ where: { id }, data, include: VACANCY_INCLUDE });
+    if (
+      dto.questions !== undefined ||
+      dto.requirements !== undefined ||
+      dto.description !== undefined ||
+      dto.title !== undefined
+    ) {
+      await this.prisma.candidate.updateMany({
+        where: { tenantId, vacancyId: id },
+        data: { aiScore: null, aiSummary: null, aiReasoning: null, aiScoredAt: null },
+      });
+      this.queueVacancyScores(tenantId, id);
+    }
     return { ...row, questions: normalizeQuestions(row.questions) };
   }
 
@@ -703,12 +738,16 @@ export class RecruitmentService {
     });
     const answersJson = input.answers as unknown as Prisma.InputJsonValue;
     if (duplicate) {
-      return this.prisma.candidate.update({
+      const updated = await this.prisma.candidate.update({
         where: { id: duplicate.id },
         data: {
           fullName: input.fullName,
           email: input.email ?? duplicate.email,
           answers: answersJson,
+          aiScore: null,
+          aiSummary: null,
+          aiReasoning: null,
+          aiScoredAt: null,
           ...(input.telegramUserId ? { telegramUserId: input.telegramUserId } : {}),
           ...(input.telegramUsername ? { telegramUsername: input.telegramUsername } : {}),
           stageEvents: {
@@ -721,6 +760,8 @@ export class RecruitmentService {
           },
         },
       });
+      this.queueScore(tenantId, updated.id);
+      return updated;
     }
 
     const age = input.answers.find((a) => a.questionId === 'age')?.value;
@@ -762,7 +803,85 @@ export class RecruitmentService {
         href: `/catalog/candidates?candidate=${candidate.id}`,
       })
       .catch((e) => this.logger.warn(`notify recruiters failed: ${e instanceof Error ? e.message : e}`));
+    this.queueScore(tenantId, candidate.id);
     return candidate;
+  }
+
+  /** HR rerun. Saves the model result; a failed call leaves the previous score in place. */
+  async evaluateCandidate(tenantId: string, id: string) {
+    const current = await this.prisma.candidate.findFirst({
+      where: { id, tenantId },
+      include: { vacancy: true },
+    });
+    if (!current) throw new NotFoundException('Кандидат не найден');
+    const providers = await this.aiSettings.resolved(tenantId);
+    if (!providers.length) {
+      throw new ServiceUnavailableException('AI-провайдеры не настроены. Добавьте ключ в настройках ИИ.');
+    }
+    const input: CandidateScoreInput = {
+      fullName: current.fullName,
+      vacancyTitle: current.vacancy?.title ?? 'Без вакансии',
+      requirements: current.vacancy?.requirements,
+      description: current.vacancy?.description,
+      questions: normalizeQuestions(current.vacancy?.questions),
+      answers: answersOf(current.answers),
+    };
+    let text = '';
+    try {
+      const { result } = await this.llm.chat(providers, {
+        messages: [
+          { role: 'system', content: 'Ответь только JSON. Не добавляй пояснений вокруг объекта.' },
+          { role: 'user', content: buildCandidateScorePrompt(input) },
+        ],
+        maxTokens: 700,
+      });
+      text = result.content;
+    } catch (e) {
+      const message =
+        e instanceof AllProvidersFailedError
+          ? e.message
+          : e instanceof Error
+            ? e.message
+            : 'AI недоступен';
+      throw new ServiceUnavailableException(message);
+    }
+    let parsed;
+    try {
+      parsed = parseCandidateScore(text);
+    } catch {
+      throw new ServiceUnavailableException('AI вернул ответ без оценки. Запустите анализ ещё раз.');
+    }
+    await this.prisma.candidate.update({
+      where: { id },
+      data: {
+        aiScore: parsed.score,
+        aiSummary: parsed.summary,
+        aiReasoning: parsed.reasoning,
+        aiScoredAt: new Date(),
+      },
+    });
+    return this.getCandidate(tenantId, id);
+  }
+
+  private queueScore(tenantId: string, id: string) {
+    void this.evaluateCandidate(tenantId, id).catch((e) => {
+      this.logger.warn(`candidate score failed: ${e instanceof Error ? e.message : e}`);
+    });
+  }
+
+  private queueVacancyScores(tenantId: string, vacancyId: string) {
+    void this.prisma.candidate
+      .findMany({ where: { tenantId, vacancyId }, select: { id: true } })
+      .then(async (rows) => {
+        for (const row of rows) {
+          try {
+            await this.evaluateCandidate(tenantId, row.id);
+          } catch (e) {
+            this.logger.warn(`vacancy rescore failed: ${e instanceof Error ? e.message : e}`);
+          }
+        }
+      })
+      .catch((e) => this.logger.warn(`vacancy rescore failed: ${e instanceof Error ? e.message : e}`));
   }
 
   // ── Analytics ────────────────────────────────────────────────────────

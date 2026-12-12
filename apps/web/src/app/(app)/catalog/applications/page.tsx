@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { PageSubnav } from '@/components/PageSubnav';
 import { apiFetch, getSession } from '@/lib/api';
+import { SCORE_COLORS, scoreLabel, scoreTone } from '@/lib/candidate-score';
 import { canMutateRecruitment } from '@/lib/role-access';
 import {
   CHANNEL_LABELS,
@@ -48,6 +49,7 @@ function ApplicationsInner() {
   const [move, setMove] = useState<{ c: Candidate; stage: CandidateStage } | null>(null);
   const [hireFor, setHireFor] = useState<Candidate | null>(null);
   const [formFor, setFormFor] = useState<Candidate | null>(null);
+  const [scoringId, setScoringId] = useState('');
   const [drawerKey, setDrawerKey] = useState(0);
   const canWrite = canMutateRecruitment(getSession()?.user?.role);
 
@@ -131,6 +133,20 @@ function ApplicationsInner() {
     void quickMove(c, next);
   };
 
+  const runScore = async (id: string) => {
+    setScoringId(id);
+    setError('');
+    try {
+      const row = await apiFetch<Candidate>(`/api/recruitment/candidates/${id}/evaluate`, { method: 'POST' });
+      setRows((list) => list.map((c) => (c.id === id ? { ...c, ...row } : c)));
+      setDrawerKey((k) => k + 1);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось получить AI-оценку');
+    } finally {
+      setScoringId('');
+    }
+  };
+
   const openCard = (id: string) => setParams({ candidate: id });
   const closeDrawer = useCallback(() => setParams({ candidate: '' }), [setParams]);
 
@@ -152,7 +168,7 @@ function ApplicationsInner() {
         </div>
         <div className={shared.pageHeaderText}>
           <h1 className={shared.pageTitle}>Заявки кандидатов</h1>
-          <p className={shared.pageSubtitle}>Таблица откликов: дата, вакансия, этап и источник. Карточка открывается на этой странице.</p>
+          <p className={shared.pageSubtitle}>Таблица откликов: дата, вакансия, этап, источник и AI-оценка. Карточка открывается на этой странице.</p>
         </div>
         <div className={shared.pageHeaderActions}>
           <Link href="/catalog/candidates" className={styles.btn}>
@@ -228,6 +244,7 @@ function ApplicationsInner() {
               <tr>
                 <th>Кандидат</th>
                 <th>Вакансия</th>
+                <th>AI SCORE</th>
                 <th>Этап</th>
                 <th>Источник</th>
                 <th>Рекрутер</th>
@@ -246,6 +263,14 @@ function ApplicationsInner() {
                   </td>
                   <td>{c.vacancy?.title ?? 'Без вакансии'}</td>
                   <td>
+                    <span
+                      className={styles.score}
+                      style={c.aiScore == null ? undefined : { color: SCORE_COLORS[scoreTone(c.aiScore)] }}
+                    >
+                      {scoringId === c.id ? '…' : scoreLabel(c.aiScore)}
+                    </span>
+                  </td>
+                  <td>
                     <span className={styles.badge} style={{ background: `${STAGE_COLORS[c.stage]}22`, color: STAGE_COLORS[c.stage] }}>
                       {STAGE_LABELS[c.stage]}
                     </span>
@@ -262,6 +287,16 @@ function ApplicationsInner() {
                     >
                       <i className="fas fa-id-card" aria-hidden /> Карточка
                     </button>
+                    {canWrite ? (
+                      <button
+                        type="button"
+                        className={`${styles.btn} ${styles.btnSm}`}
+                        disabled={scoringId === c.id}
+                        onClick={() => void runScore(c.id)}
+                      >
+                        <i className="fas fa-magic" aria-hidden /> AI
+                      </button>
+                    ) : null}
                   </td>
                 </tr>
               ))}
@@ -282,6 +317,7 @@ function ApplicationsInner() {
           closeDrawer();
           void load();
         }}
+        onScored={() => void load()}
       />
 
       <MoveStageModal

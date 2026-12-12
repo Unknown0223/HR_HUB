@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { apiFetch } from '@/lib/api';
+import { SCORE_COLORS, scoreLabel, scoreTone } from '@/lib/candidate-score';
 import { confirm } from '@/lib/dialogs';
 import {
   CHANNEL_ICONS,
@@ -28,6 +29,7 @@ export function CandidateDrawer({
   onHire,
   onEdit,
   onDeleted,
+  onScored,
   canWrite = true,
 }: {
   candidateId: string | null;
@@ -38,9 +40,11 @@ export function CandidateDrawer({
   onHire: (c: Candidate) => void;
   onEdit: (c: Candidate) => void;
   onDeleted: () => void;
+  onScored?: () => void;
 }) {
   const [c, setC] = useState<Candidate | null>(null);
   const [error, setError] = useState('');
+  const [scoring, setScoring] = useState(false);
 
   const load = useCallback(async () => {
     if (!candidateId) return;
@@ -76,6 +80,20 @@ export function CandidateDrawer({
       onDeleted();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Ошибка');
+    }
+  };
+
+  const rerun = async () => {
+    if (!c) return;
+    setScoring(true);
+    setError('');
+    try {
+      setC(await apiFetch<Candidate>(`/api/recruitment/candidates/${c.id}/evaluate`, { method: 'POST' }));
+      onScored?.();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось получить AI-оценку');
+    } finally {
+      setScoring(false);
     }
   };
 
@@ -228,6 +246,32 @@ export function CandidateDrawer({
                     </>
                   ) : null}
                 </dl>
+              </section>
+
+              <section className={styles.block}>
+                <div className={styles.scoreHead}>
+                  <h3 className={styles.blockTitle}>AI-анализ</h3>
+                  {canWrite ? (
+                    <button
+                      type="button"
+                      className={`${styles.btn} ${styles.btnSm}`}
+                      disabled={scoring}
+                      onClick={() => void rerun()}
+                    >
+                      <i className="fas fa-magic" aria-hidden /> {scoring ? 'Считаем…' : 'Пересчитать'}
+                    </button>
+                  ) : null}
+                </div>
+                <p className={styles.scoreBig} style={c.aiScore == null ? undefined : { color: SCORE_COLORS[scoreTone(c.aiScore)] }}>
+                  AI-оценка: {scoreLabel(c.aiScore)}
+                </p>
+                {c.aiSummary ? <p className={styles.scoreText}>{c.aiSummary}</p> : null}
+                {c.aiReasoning ? <p className={styles.scoreReason}>{c.aiReasoning}</p> : null}
+                {c.aiScore == null && !c.aiSummary ? (
+                  <p className={styles.muted} style={{ margin: 0 }}>
+                    Оценки ещё нет. Анализ читает требования вакансии и ответы анкеты.
+                  </p>
+                ) : null}
               </section>
 
               <section className={styles.block}>

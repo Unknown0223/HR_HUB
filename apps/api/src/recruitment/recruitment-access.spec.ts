@@ -37,12 +37,25 @@ test('mutate: HR yes, manager no', () => {
 });
 
 test('redact candidate contact for non-HR', () => {
-  const row = { id: '1', fullName: 'A', phone: '+998', email: 'a@b.c', telegramUserId: '99', answers: [] };
+  const row = {
+    id: '1',
+    fullName: 'A',
+    phone: '+998',
+    email: 'a@b.c',
+    telegramUserId: '99',
+    answers: [],
+    aiScore: 30,
+    aiSummary: 'Shahar mos',
+    aiReasoning: 'Namangan',
+  };
   const hr = redactCandidatePii(row, 'hr');
   assert.equal(hr.phone, '+998');
   const mgr = redactCandidatePii(row, 'manager');
   assert.equal(mgr.phone, null);
   assert.equal(mgr.email, null);
   assert.equal(mgr.answers, null);
+  assert.equal(mgr.aiScore, 30);
+  assert.equal(mgr.aiSummary, null);
+  assert.equal(mgr.aiReasoning, null);
   assert.equal(mgr.fullName, 'A');
 });

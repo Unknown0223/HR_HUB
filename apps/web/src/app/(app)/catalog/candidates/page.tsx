@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { PageSubnav } from '@/components/PageSubnav';
 import { apiFetch, getSession } from '@/lib/api';
+import { SCORE_COLORS, scoreLabel, scoreTone } from '@/lib/candidate-score';
 import { canMutateRecruitment } from '@/lib/role-access';
 import {
   CHANNEL_ICONS,
@@ -259,7 +260,15 @@ function CandidatesInner() {
                   }}
                   onClick={() => setParams({ candidate: c.id })}
                 >
-                  <span className={styles.candName}>{c.fullName}</span>
+                  <span className={styles.candName}>
+                    {c.fullName}
+                    <span
+                      className={styles.score}
+                      style={c.aiScore == null ? undefined : { color: SCORE_COLORS[scoreTone(c.aiScore)] }}
+                    >
+                      {scoreLabel(c.aiScore)}
+                    </span>
+                  </span>
                   <span className={styles.candLine}>
                     <i className="fas fa-briefcase" aria-hidden />
                     <span>{c.vacancy?.title ?? 'Без вакансии'}</span>
@@ -309,6 +318,7 @@ function CandidatesInner() {
           closeDrawer();
           void load();
         }}
+        onScored={() => void load()}
       />
 
       <MoveStageModal

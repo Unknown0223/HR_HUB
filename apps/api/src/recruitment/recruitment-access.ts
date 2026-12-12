@@ -77,6 +77,8 @@ export function redactCandidatePii<T extends Record<string, unknown>>(
     email: null,
     telegramUserId: null,
     answers: null,
+    aiSummary: null,
+    aiReasoning: null,
   };
 }
 

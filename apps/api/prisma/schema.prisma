@@ -3718,6 +3718,11 @@ model Candidate {
   recruiterId      String?        @map("recruiter_id") @db.Uuid
   /// Questionnaire answers: [{ questionId, label, value }]
   answers          Json?
+  /// AI fit for the vacancy questionnaire, 0–100. Null until a model returns a score.
+  aiScore          Int?           @map("ai_score")
+  aiSummary        String?        @map("ai_summary")
+  aiReasoning      String?        @map("ai_reasoning")
+  aiScoredAt       DateTime?      @map("ai_scored_at")
   telegramUserId   String?        @map("telegram_user_id")
   telegramUsername String?        @map("telegram_username")
   employeeId       String?        @map("employee_id") @db.Uuid

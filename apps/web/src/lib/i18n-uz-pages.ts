@@ -200,8 +200,16 @@ export const UZ_PAGES: UzDictionary = {
     'Заявки': 'Arizalar',
     'Заявки кандидатов': 'Nomzod arizalari',
     'Воронка': 'Voronka',
-    'Таблица откликов: дата, вакансия, этап и источник. Карточка открывается на этой странице.':
-      'Arizalar jadvali: sana, vakansiya, bosqich va manba. Kartochka shu sahifada ochiladi.',
+    'Таблица откликов: дата, вакансия, этап, источник и AI-оценка. Карточка открывается на этой странице.':
+      'Arizalar jadvali: sana, vakansiya, bosqich, manba va AI baho. Kartochka shu sahifada ochiladi.',
+    'AI SCORE': 'AI BALL',
+    'AI-анализ': 'AI tahlil',
+    'AI-оценка:': 'AI baho:',
+    'Пересчитать': 'Qayta hisoblash',
+    'Считаем…': 'Hisoblanmoqda…',
+    'Оценки ещё нет. Анализ читает требования вакансии и ответы анкеты.':
+      'Hali baho yo‘q. Tahlil vakansiya talablari va anketa javoblarini o‘qiydi.',
+    'Не удалось получить AI-оценку': 'AI bahoni olib bo‘lmadi',
     'Карточка кандидата': 'Nomzod kartochkasi',
     'Заявок за выбранный период нет': 'Tanlangan davrda arizalar yo‘q',
     'Все этапы': 'Barcha bosqichlar',

@@ -273,6 +273,19 @@ export class RecruitmentController {
   }
 
   @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
+  @Post('candidates/:id/evaluate')
+  async evaluateCandidate(
+    @CurrentTenant() tenantId: string | null,
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    this.requireMutate(user);
+    const tid = await this.requireApplicationsPage(tenantId, user);
+    const row = await this.svc.evaluateCandidate(tid, id);
+    return redactCandidatePii(row as unknown as Record<string, unknown>, user.role);
+  }
+
+  @Roles(Role.platform_admin, Role.tenant_admin, Role.hr)
   @Post('candidates/:id/stage')
   async moveStage(
     @CurrentTenant() tenantId: string | null,
