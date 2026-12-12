@@ -21,6 +21,7 @@ import {
   type VacancyStatus,
 } from '@/lib/recruitment';
 import { useUrlParam } from '@/lib/use-url-state';
+import { VACANCY_VIEWS, vacancyViewFromParam } from '@/lib/vacancy-view';
 import shared from '../../../page-shared.module.css';
 import styles from '../recruitment.module.css';
 import { CopyLink } from './CopyLink';
@@ -73,6 +74,8 @@ function VacanciesInner() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [tab, setTab] = useUrlParam('tab', 'active', STATUS_TABS);
+  const [viewParam, setView] = useUrlParam('view', 'grid', VACANCY_VIEWS);
+  const view = vacancyViewFromParam(viewParam);
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState<Vacancy | 'new' | null>(null);
   const [form, setForm] = useState<VacancyForm | null>(null);
@@ -314,6 +317,24 @@ function VacanciesInner() {
           ))}
         </div>
         <input type="search" placeholder="Поиск по названию, подразделению…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className={styles.viewToggle} role="group" aria-label="Вид вакансий">
+          <button
+            type="button"
+            className={view === 'grid' ? styles.viewBtnActive : styles.viewBtn}
+            aria-pressed={view === 'grid'}
+            onClick={() => setView('grid')}
+          >
+            <i className="fas fa-th-large" aria-hidden /> Сетка
+          </button>
+          <button
+            type="button"
+            className={view === 'list' ? styles.viewBtnActive : styles.viewBtn}
+            aria-pressed={view === 'list'}
+            onClick={() => setView('list')}
+          >
+            <i className="fas fa-list" aria-hidden /> Список
+          </button>
+        </div>
         <span className={styles.spacer} />
         <Link href="/catalog/applications" className={styles.btn}>
           <i className="fas fa-inbox" aria-hidden /> Заявки
@@ -336,6 +357,104 @@ function VacanciesInner() {
         </div>
       ) : null}
 
+      {view === 'list' && visible.length > 0 ? (
+        <div className={styles.vacList}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>Вакансия</th>
+                <th>Статус</th>
+                <th>Подразделение</th>
+                <th>Должность</th>
+                <th>Зарплата</th>
+                <th className={styles.num}>Набрано</th>
+                <th className={styles.num}>Отклики</th>
+                <th>Рекрутер</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((v) => {
+                const salary = fmtSalary(v.salaryFrom, v.salaryTo);
+                const hired = v.hired ?? 0;
+                const active = ACTIVE.includes(v.status);
+                return (
+                  <tr key={v.id}>
+                    <td>
+                      <div className={styles.vacListName}>{v.title}</div>
+                      {active ? (
+                        <div className={styles.shareRow} style={{ gap: 6, marginTop: 6 }}>
+                          <CopyLink url={applyUrl(v.publicToken)} icon="fas fa-globe" title="Ссылка на анкету" />
+                          {meta?.botUsername ? (
+                            <CopyLink
+                              url={botUrl(meta.botUsername, `vac_${v.publicToken}`)}
+                              icon="fab fa-telegram-plane"
+                              title="Анкета в Telegram"
+                            />
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </td>
+                    <td>{statusBadge(v.status)}</td>
+                    <td>{v.division?.name ?? '—'}</td>
+                    <td>{v.position?.name ?? '—'}</td>
+                    <td>{salary || '—'}</td>
+                    <td className={styles.num}>
+                      {hired} / {v.headcount}
+                    </td>
+                    <td className={styles.num}>{v.candidatesTotal ?? 0}</td>
+                    <td>{v.recruiter?.fullName ?? 'Рекрутер не назначен'}</td>
+                    <td>
+                      {canWrite ? (
+                        <div className={styles.vacListActions}>
+                          <button type="button" className={`${styles.btn} ${styles.btnSm}`} onClick={() => openForm(v)}>
+                            <i className="fas fa-pen" aria-hidden /> Изменить
+                          </button>
+                          {v.status === 'open' ? (
+                            <button type="button" className={`${styles.btn} ${styles.btnSm}`} onClick={() => void setStatus(v, 'paused')}>
+                              Пауза
+                            </button>
+                          ) : null}
+                          {v.status !== 'open' ? (
+                            <button type="button" className={`${styles.btn} ${styles.btnSm}`} onClick={() => void setStatus(v, 'open')}>
+                              Открыть
+                            </button>
+                          ) : null}
+                          {active ? (
+                            <button type="button" className={`${styles.btn} ${styles.btnSm}`} onClick={() => void setStatus(v, 'filled')}>
+                              Набрано
+                            </button>
+                          ) : null}
+                          {active ? (
+                            <button type="button" className={styles.iconBtn} title="Новая ссылка" onClick={() => void rotate(v)}>
+                              <i className="fas fa-sync-alt" aria-hidden />
+                            </button>
+                          ) : null}
+                          {active ? (
+                            <button type="button" className={styles.iconBtn} title="Отменить вакансию" onClick={() => void setStatus(v, 'cancelled')}>
+                              <i className="fas fa-ban" aria-hidden />
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            className={`${styles.iconBtn} ${styles.iconBtnDanger}`}
+                            title="Удалить"
+                            onClick={() => void remove(v)}
+                          >
+                            <i className="fas fa-trash-alt" aria-hidden />
+                          </button>
+                        </div>
+                      ) : null}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+
+      {view === 'grid' ? (
       <div className={styles.vacGrid}>
         {visible.map((v) => {
           const salary = fmtSalary(v.salaryFrom, v.salaryTo);
@@ -459,6 +578,7 @@ function VacanciesInner() {
           );
         })}
       </div>
+      ) : null}
 
       <FormModal
         open={Boolean(editing && form)}
@@ -564,7 +684,7 @@ function VacanciesInner() {
         open={defaultsOpen}
         title="Анкета по умолчанию"
         onClose={() => setDefaultsOpen(false)}
-        width="lg"
+        width="xl"
         footer={
           <>
             <button type="button" className={styles.btn} onClick={() => setDefaultsOpen(false)}>
@@ -576,9 +696,19 @@ function VacanciesInner() {
           </>
         }
       >
-        <p className={styles.muted} style={{ marginTop: 0 }}>
+        <p className={styles.defaultsLead}>
           Эти вопросы подставляются в каждую новую вакансию (и в вакансии из кадровых заявок). Уже созданные
           вакансии не меняются.
+          <span className={styles.defaultsCount}>
+            {defaults.length}{' '}
+            {defaults.length % 10 === 1 && defaults.length % 100 !== 11
+              ? 'вопрос'
+              : defaults.length % 10 >= 2 &&
+                  defaults.length % 10 <= 4 &&
+                  (defaults.length % 100 < 12 || defaults.length % 100 > 14)
+                ? 'вопроса'
+                : 'вопросов'}
+          </span>
         </p>
         {formError ? <p className={styles.error}>{formError}</p> : null}
         <QuestionsEditor value={defaults} onChange={setDefaults} />

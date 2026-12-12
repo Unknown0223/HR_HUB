@@ -508,45 +508,63 @@
 }
 
 .qItem {
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) 170px auto;
-  align-items: start;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
-  padding: 10px;
+  padding: 12px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--surface-muted);
 }
 
-.qNum {
-  padding-top: 8px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink-faint);
-  text-align: center;
+.qTop {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) minmax(150px, 190px) auto;
+  align-items: center;
+  gap: 8px;
 }
 
-.qItem input,
-.qItem select,
-.qItem textarea {
-  width: 100%;
+.qNum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-strong);
+  background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 7px;
-  padding: 6px 9px;
+}
+
+.qItem input:not([type='checkbox']),
+.qItem select {
+  width: 100%;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
   font: inherit;
   font-size: 13px;
   background: var(--surface);
   color: var(--ink-strong);
 }
 
-.qItem input,
-.qItem select {
-  height: 32px;
+.qOptions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding-left: 36px;
 }
 
-.qOptions {
-  grid-column: 2 / 4;
-  min-height: 54px;
+.qOption {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  width: 100%;
+  align-items: center;
 }
 
 .qSide {
@@ -556,8 +574,111 @@
 }
 
 .qReq {
-  grid-column: 2 / 4;
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 36px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-strong);
+  cursor: pointer;
+}
+
+.qReq input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #1768f5;
+}
+
+.viewToggle {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+}
+
+.viewBtn,
+.viewBtnActive {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.viewBtnActive {
+  background: var(--surface);
+  color: var(--ink-strong);
+  box-shadow: 0 1px 3px rgba(16, 30, 54, 0.12);
+}
+
+.vacList {
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.vacList .table {
+  min-width: 1120px;
+}
+
+.vacList .table th,
+.vacList .table td {
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.vacList .table td:first-child {
+  white-space: normal;
+  min-width: 240px;
+}
+
+.vacList .table th:last-child,
+.vacList .table td:last-child {
+  position: sticky;
+  right: 0;
+  background: var(--surface);
+  box-shadow: -10px 0 12px -12px rgba(16, 30, 54, 0.45);
+}
+
+.vacListName {
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+
+.vacListActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: flex-end;
+}
+
+.defaultsLead {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-muted);
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.defaultsCount {
+  display: inline-block;
+  margin-top: 6px;
+  font-weight: 700;
+  color: var(--ink-strong);
 }
 
 /* ── Kanban ── */
@@ -1150,20 +1271,27 @@
 }
 
 @media (max-width: 720px) {
+  .vacList .table th:last-child,
+  .vacList .table td:last-child {
+    position: static;
+    box-shadow: none;
+  }
+
   .wrap {
     padding: 12px 12px 40px;
   }
   .form {
     grid-template-columns: 1fr;
   }
-  .qItem {
-    grid-template-columns: 22px minmax(0, 1fr) auto;
+  .qTop {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
   }
-  .qItem > select {
-    grid-column: 2 / 3;
+  .qTop select {
+    grid-column: 2 / 4;
   }
   .qOptions,
   .qReq {
-    grid-column: 2 / 3;
+    margin-left: 0;
+    padding-left: 0;
   }
 }

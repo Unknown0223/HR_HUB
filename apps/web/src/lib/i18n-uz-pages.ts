@@ -65,6 +65,15 @@ export const UZ_PAGES: UzDictionary = {
     'Поиск по названию, подразделению…': 'Nomi yoki bo‘linma bo‘yicha qidirish…',
     'Ссылка на анкету': 'Anketa havolasi',
     'Отменить вакансию': 'Vakansiyani bekor qilish',
+    'Сетка': 'Katak',
+    'Список': 'Ro‘yxat',
+    'Добавить вариант': 'Variant qo‘shish',
+    'Удалить вариант': 'Variantni o‘chirish',
+    'Вариант ответа': 'Javob varianti',
+    'вопросов': 'savol',
+    'вопроса': 'savol',
+    'вопрос': 'savol',
+    'Вид вакансий': 'Vakansiyalar ko‘rinishi',
 
     // Recruitment analytics
     'Воронка, источники откликов, эффективность рекрутеров и вакансий': 'Voronka, ariza manbalari, rekruterlar va vakansiyalar samaradorligi',

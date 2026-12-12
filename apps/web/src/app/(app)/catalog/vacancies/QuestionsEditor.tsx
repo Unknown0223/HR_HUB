@@ -32,62 +32,106 @@ export function QuestionsEditor({
       {value.length === 0 ? (
         <p className={styles.muted}>Вопросов нет — кандидат укажет только ФИО и телефон.</p>
       ) : null}
-      {value.map((q, i) => (
-        <div key={q.id} className={styles.qItem}>
-          <span className={styles.qNum}>{i + 1}</span>
-          <input
-            value={q.label}
-            placeholder="Текст вопроса (на языке кандидата)"
-            maxLength={300}
-            onChange={(e) => patch(i, { label: e.target.value })}
-          />
-          <select
-            value={q.type}
-            onChange={(e) => {
-              const type = e.target.value as QuestionType;
-              patch(i, { type, options: type === 'choice' ? q.options ?? [] : undefined });
-            }}
-          >
-            {TYPES.map((t) => (
-              <option key={t} value={t}>
-                {QUESTION_TYPE_LABELS[t]}
-              </option>
-            ))}
-          </select>
-          <div className={styles.qSide}>
-            <button type="button" className={styles.iconBtn} title="Выше" onClick={() => move(i, -1)}>
-              <i className="fas fa-arrow-up" aria-hidden />
-            </button>
-            <button type="button" className={styles.iconBtn} title="Ниже" onClick={() => move(i, 1)}>
-              <i className="fas fa-arrow-down" aria-hidden />
-            </button>
-            <button
-              type="button"
-              className={`${styles.iconBtn} ${styles.iconBtnDanger}`}
-              title="Удалить вопрос"
-              onClick={() => onChange(value.filter((_, j) => j !== i))}
-            >
-              <i className="fas fa-trash-alt" aria-hidden />
-            </button>
+      {value.map((q, i) => {
+        const options = q.options?.length ? q.options : [''];
+        return (
+          <div key={q.id} className={styles.qItem}>
+            <div className={styles.qTop}>
+              <span className={styles.qNum}>{i + 1}</span>
+              <input
+                value={q.label}
+                placeholder="Текст вопроса (на языке кандидата)"
+                maxLength={300}
+                aria-label={`Вопрос ${i + 1}`}
+                onChange={(e) => patch(i, { label: e.target.value })}
+              />
+              <select
+                value={q.type}
+                aria-label={`Тип вопроса ${i + 1}`}
+                onChange={(e) => {
+                  const type = e.target.value as QuestionType;
+                  patch(i, { type, options: type === 'choice' ? q.options ?? [''] : undefined });
+                }}
+              >
+                {TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {QUESTION_TYPE_LABELS[t]}
+                  </option>
+                ))}
+              </select>
+              <div className={styles.qSide}>
+                <button type="button" className={styles.iconBtn} title="Выше" disabled={i === 0} onClick={() => move(i, -1)}>
+                  <i className="fas fa-arrow-up" aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  className={styles.iconBtn}
+                  title="Ниже"
+                  disabled={i === value.length - 1}
+                  onClick={() => move(i, 1)}
+                >
+                  <i className="fas fa-arrow-down" aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.iconBtn} ${styles.iconBtnDanger}`}
+                  title="Удалить вопрос"
+                  onClick={() => onChange(value.filter((_, j) => j !== i))}
+                >
+                  <i className="fas fa-trash-alt" aria-hidden />
+                </button>
+              </div>
+            </div>
+            {q.type === 'choice' ? (
+              <div className={styles.qOptions}>
+                {options.map((option, oi) => (
+                  <div key={oi} className={styles.qOption}>
+                    <input
+                      value={option}
+                      maxLength={120}
+                      placeholder="Вариант ответа"
+                      aria-label={`Вариант ${oi + 1}`}
+                      onChange={(e) =>
+                        patch(i, {
+                          options: options.map((item, j) => (j === oi ? e.target.value : item)),
+                        })
+                      }
+                    />
+                    <button
+                      type="button"
+                      className={styles.iconBtn}
+                      title="Удалить вариант"
+                      disabled={options.length === 1 && !option}
+                      onClick={() => {
+                        const next = options.filter((_, j) => j !== oi);
+                        patch(i, { options: next.length ? next : [''] });
+                      }}
+                    >
+                      <i className="fas fa-times" aria-hidden />
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  className={`${styles.btn} ${styles.btnSm}`}
+                  disabled={options.length >= 20}
+                  onClick={() => patch(i, { options: [...options, ''] })}
+                >
+                  <i className="fas fa-plus" aria-hidden /> Добавить вариант
+                </button>
+              </div>
+            ) : null}
+            <label className={styles.qReq}>
+              <input
+                type="checkbox"
+                checked={q.required}
+                onChange={(e) => patch(i, { required: e.target.checked })}
+              />
+              Обязательный вопрос
+            </label>
           </div>
-          {q.type === 'choice' ? (
-            <textarea
-              className={styles.qOptions}
-              placeholder="Варианты ответа — каждый с новой строки"
-              value={(q.options ?? []).join('\n')}
-              onChange={(e) => patch(i, { options: e.target.value.split('\n') })}
-            />
-          ) : null}
-          <label className={`${styles.check} ${styles.qReq}`}>
-            <input
-              type="checkbox"
-              checked={q.required}
-              onChange={(e) => patch(i, { required: e.target.checked })}
-            />
-            Обязательный вопрос
-          </label>
-        </div>
-      ))}
+        );
+      })}
       <div>
         <button
           type="button"
