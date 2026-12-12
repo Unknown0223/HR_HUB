@@ -13,7 +13,6 @@ export type NavSectionId =
   | 'home'
   | 'assistant'
   | 'employees'
-  | 'offboarding'
   | 'hr-docs'
   | 'org'
   | 'attendance'
@@ -122,26 +121,6 @@ export const NAV_SECTIONS: NavSection[] = [
             label: 'Аналитика подбора',
             href: '/catalog/recruitment-analytics',
             faIcon: 'fa-chart-bar',
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'offboarding',
-    label: 'Оффбординг',
-    faIcon: 'fa-door-closed',
-    prefixes: ['/offboarding'],
-    groups: [
-      {
-        id: 'offboarding',
-        title: 'Оффбординг',
-        items: [
-          {
-            id: 'turnover',
-            label: 'Текучесть кадров',
-            href: '/offboarding/turnover',
-            faIcon: 'fa-chart-line',
           },
         ],
       },
@@ -405,7 +384,7 @@ export const NAV_SECTIONS: NavSection[] = [
     id: 'analytics',
     label: 'Аналитика',
     faIcon: 'fa-chart-line',
-    prefixes: [],
+    prefixes: ['/offboarding'],
     groups: [
       {
         id: 'analytics',
@@ -414,6 +393,7 @@ export const NAV_SECTIONS: NavSection[] = [
           { id: 'division-stats', label: 'Статистика работы подразделений', href: '/catalog/division-stats', faIcon: 'fa-calendar-alt' },
           { id: 'year-summary', label: 'Итоги года', href: '/catalog/year-summary', faIcon: 'fa-chart-area' },
           { id: 'dismissal-analytics', label: 'Причины увольнений', href: '/catalog/dismissal-analytics', faIcon: 'fa-chart-line' },
+          { id: 'turnover', label: 'Текучесть кадров', href: '/offboarding/turnover', faIcon: 'fa-chart-line' },
           { id: 'personnel-changes', label: 'Кадровые изменения', href: '/catalog/personnel-changes', faIcon: 'fa-exchange-alt' },
           {
             id: 'personnel-moves',
