@@ -53,5 +53,6 @@ describe('isHrefAllowed recruitment applications', () => {
     assert.equal(isHrefAllowed('/catalog/applications', '', ['/catalog/applications'], false), true);
     assert.equal(isHrefAllowed('/catalog/applications', '', ['/catalog/vacancies'], false), false);
     assert.equal(isHrefAllowed('/catalog/candidates', '?candidate=1', ['/catalog/applications'], false), true);
+    assert.equal(isHrefAllowed('/catalog/applications', '?candidate=1', ['/catalog/applications'], false), true);
   });
 });

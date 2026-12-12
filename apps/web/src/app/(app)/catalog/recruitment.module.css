@@ -93,6 +93,22 @@
   border-radius: 7px;
 }
 
+.nameBtn {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--accent, #1768f5);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  text-align: left;
+}
+
+.nameBtn:hover {
+  text-decoration: underline;
+}
+
 .iconBtn {
   appearance: none;
   display: inline-grid;

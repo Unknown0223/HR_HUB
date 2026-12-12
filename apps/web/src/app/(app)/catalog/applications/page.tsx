@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { PageSubnav } from '@/components/PageSubnav';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, getSession } from '@/lib/api';
+import { canMutateRecruitment } from '@/lib/role-access';
 import {
   CHANNEL_LABELS,
   STAGES,
@@ -11,12 +12,15 @@ import {
   STAGE_LABELS,
   type Candidate,
   type CandidateStage,
+  type RecruitMeta,
   type Vacancy,
 } from '@/lib/recruitment';
 import { dayEndIso, dayStartIso, fmtDateTimeTz, ymdToday } from '@/lib/tz';
 import { useSetUrlParams, useUrlParam } from '@/lib/use-url-state';
 import shared from '../../../page-shared.module.css';
 import styles from '../recruitment.module.css';
+import { CandidateDrawer } from '../candidates/CandidateDrawer';
+import { CandidateFormModal, HireModal, MoveStageModal } from '../candidates/StageModals';
 
 function addDays(ymd: string, n: number) {
   const d = new Date(`${ymd}T12:00:00Z`);
@@ -31,14 +35,21 @@ function ApplicationsInner() {
   const [vacancyId] = useUrlParam('vacancy', '');
   const [stage] = useUrlParam('stage', '');
   const [channel] = useUrlParam('channel', '');
+  const [openId] = useUrlParam('candidate', '');
   const setParams = useSetUrlParams();
   const [q, setQ] = useState('');
   const [debouncedQ, setDebouncedQ] = useState('');
+  const [meta, setMeta] = useState<RecruitMeta | null>(null);
   const [vacancies, setVacancies] = useState<Vacancy[]>([]);
   const [rows, setRows] = useState<Candidate[]>([]);
   const [stageCounts, setStageCounts] = useState<Record<CandidateStage, number> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [move, setMove] = useState<{ c: Candidate; stage: CandidateStage } | null>(null);
+  const [hireFor, setHireFor] = useState<Candidate | null>(null);
+  const [formFor, setFormFor] = useState<Candidate | null>(null);
+  const [drawerKey, setDrawerKey] = useState(0);
+  const canWrite = canMutateRecruitment(getSession()?.user?.role);
 
   useEffect(() => {
     const t = window.setTimeout(() => setDebouncedQ(q.trim()), 300);
@@ -46,8 +57,14 @@ function ApplicationsInner() {
   }, [q]);
 
   useEffect(() => {
-    apiFetch<Vacancy[]>('/api/recruitment/vacancies')
-      .then(setVacancies)
+    Promise.all([
+      apiFetch<RecruitMeta>('/api/recruitment/meta'),
+      apiFetch<Vacancy[]>('/api/recruitment/vacancies'),
+    ])
+      .then(([m, v]) => {
+        setMeta(m);
+        setVacancies(v);
+      })
       .catch((e) => setError(e instanceof Error ? e.message : 'Ошибка загрузки'));
   }, []);
 
@@ -82,6 +99,41 @@ function ApplicationsInner() {
     void load();
   }, [load]);
 
+  const refresh = useCallback(async () => {
+    await load();
+    setDrawerKey((k) => k + 1);
+  }, [load]);
+
+  const quickMove = async (c: Candidate, next: CandidateStage) => {
+    setRows((list) => list.map((x) => (x.id === c.id ? { ...x, stage: next, stageChangedAt: new Date().toISOString() } : x)));
+    try {
+      await apiFetch(`/api/recruitment/candidates/${c.id}/stage`, {
+        method: 'POST',
+        body: JSON.stringify({ stage: next, notifyCandidate: false }),
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Ошибка');
+    }
+    await refresh();
+  };
+
+  const requestMove = (c: Candidate, next: CandidateStage) => {
+    if (!canWrite) return;
+    if (c.stage === next) return;
+    if (next === 'hired' && !c.employeeId) {
+      setHireFor(c);
+      return;
+    }
+    if (next === 'interview' || next === 'rejected' || c.telegramUserId) {
+      setMove({ c, stage: next });
+      return;
+    }
+    void quickMove(c, next);
+  };
+
+  const openCard = (id: string) => setParams({ candidate: id });
+  const closeDrawer = useCallback(() => setParams({ candidate: '' }), [setParams]);
+
   const filtersOn = Boolean(vacancyId || stage || channel || q || from !== addDays(today, -89) || to !== today);
   const byStage = useMemo(() => {
     if (stageCounts) return stageCounts;
@@ -100,7 +152,7 @@ function ApplicationsInner() {
         </div>
         <div className={shared.pageHeaderText}>
           <h1 className={shared.pageTitle}>Заявки кандидатов</h1>
-          <p className={shared.pageSubtitle}>Таблица откликов: дата, вакансия, этап и источник. Карточка открывается в воронке.</p>
+          <p className={shared.pageSubtitle}>Таблица откликов: дата, вакансия, этап и источник. Карточка открывается на этой странице.</p>
         </div>
         <div className={shared.pageHeaderActions}>
           <Link href="/catalog/candidates" className={styles.btn}>
@@ -187,7 +239,9 @@ function ApplicationsInner() {
               {rows.map((c) => (
                 <tr key={c.id}>
                   <td>
-                    <Link href={`/catalog/candidates?candidate=${c.id}`}>{c.fullName}</Link>
+                    <button type="button" className={styles.nameBtn} onClick={() => openCard(c.id)}>
+                      {c.fullName}
+                    </button>
                     <div className={styles.muted}>{c.phone || c.email || '—'}</div>
                   </td>
                   <td>{c.vacancy?.title ?? 'Без вакансии'}</td>
@@ -200,9 +254,14 @@ function ApplicationsInner() {
                   <td>{c.recruiter?.fullName ?? '—'}</td>
                   <td>{fmtDateTimeTz(c.createdAt)}</td>
                   <td>
-                    <Link href={`/catalog/candidates?candidate=${c.id}`} className={`${styles.btn} ${styles.btnSm}`}>
-                      Открыть
-                    </Link>
+                    <button
+                      type="button"
+                      className={`${styles.btn} ${styles.btnSm}`}
+                      aria-label="Карточка кандидата"
+                      onClick={() => openCard(c.id)}
+                    >
+                      <i className="fas fa-id-card" aria-hidden /> Карточка
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -210,6 +269,49 @@ function ApplicationsInner() {
           </table>
         </div>
       ) : null}
+
+      <CandidateDrawer
+        candidateId={openId || null}
+        reloadKey={drawerKey}
+        canWrite={canWrite}
+        onClose={closeDrawer}
+        onMove={requestMove}
+        onHire={setHireFor}
+        onEdit={setFormFor}
+        onDeleted={() => {
+          closeDrawer();
+          void load();
+        }}
+      />
+
+      <MoveStageModal
+        candidate={move?.c ?? null}
+        stage={move?.stage ?? null}
+        onClose={() => setMove(null)}
+        onDone={() => {
+          setMove(null);
+          void refresh();
+        }}
+      />
+
+      <HireModal
+        candidate={hireFor}
+        meta={meta}
+        onClose={() => setHireFor(null)}
+        onDone={() => void refresh()}
+      />
+
+      <CandidateFormModal
+        open={formFor !== null}
+        candidate={formFor}
+        meta={meta}
+        vacancies={vacancies}
+        onClose={() => setFormFor(null)}
+        onSaved={() => {
+          setFormFor(null);
+          void refresh();
+        }}
+      />
     </div>
   );
 }

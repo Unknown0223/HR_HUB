@@ -191,8 +191,9 @@ export const UZ_PAGES: UzDictionary = {
     'Заявки': 'Arizalar',
     'Заявки кандидатов': 'Nomzod arizalari',
     'Воронка': 'Voronka',
-    'Таблица откликов: дата, вакансия, этап и источник. Карточка открывается в воронке.':
-      'Arizalar jadvali: sana, vakansiya, bosqich va manba. Kartochka voronkada ochiladi.',
+    'Таблица откликов: дата, вакансия, этап и источник. Карточка открывается на этой странице.':
+      'Arizalar jadvali: sana, vakansiya, bosqich va manba. Kartochka shu sahifada ochiladi.',
+    'Карточка кандидата': 'Nomzod kartochkasi',
     'Заявок за выбранный период нет': 'Tanlangan davrda arizalar yo‘q',
     'Все этапы': 'Barcha bosqichlar',
     'Рассылка новостей и решений': 'Yangiliklar va qarorlar tarqatmasi',

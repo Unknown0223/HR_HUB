@@ -164,3 +164,12 @@ export function applyUrl(token: string) {
 export function botUrl(botUsername: string | null, start: string) {
   return botUsername ? `https://t.me/${botUsername}?start=${start}` : '';
 }
+
+/** Candidate card opened from the applications table stays on that page. */
+export function applicationsCardLocation(candidateId: string) {
+  const id = candidateId.trim();
+  return {
+    pathname: '/catalog/applications' as const,
+    search: id ? `?candidate=${encodeURIComponent(id)}` : '',
+  };
+}
