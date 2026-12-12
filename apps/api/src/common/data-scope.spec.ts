@@ -4,6 +4,7 @@ import {
   currentEmployeeScope,
   runUnscoped,
   runWithRequestContext,
+  scopeWhereForModel,
   scopedEmployeeWhere,
   setRequestScope,
 } from './data-scope';
@@ -38,6 +39,22 @@ describe('data-scope', () => {
       assert.deepEqual(currentEmployeeScope(), { locationIds: ['l1'], employeeIds: [] });
     });
     assert.equal(currentEmployeeScope(), null);
+  });
+
+  it('leaves recruiting candidates visible when HR has no филиал', () => {
+    assert.equal(scopeWhereForModel('Candidate', true, { locationIds: [], employeeIds: [] }), null);
+  });
+
+  it('still hides employees when HR has no филиал', () => {
+    assert.deepEqual(scopeWhereForModel('Employee', false, { locationIds: [], employeeIds: [] }), {
+      id: { in: [] },
+    });
+  });
+
+  it('keeps other employee-linked records inside the филиал scope', () => {
+    assert.deepEqual(scopeWhereForModel('AttendanceMark', true, { locationIds: [], employeeIds: [] }), {
+      employee: { is: { id: { in: [] } } },
+    });
   });
 
   it('runUnscoped hides the scope even for lazily started thenables', async () => {

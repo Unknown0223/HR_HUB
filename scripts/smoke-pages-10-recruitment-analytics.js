@@ -130,8 +130,10 @@ async function main() {
   try {
     const hr = await login('hr@demo.local');
     ok('login hr');
-    await req('GET', `/api/recruitment/analytics?${qs}`, hr);
-    ok('hr analytics 200');
+    const hrAnalytics = await req('GET', `/api/recruitment/analytics?${qs}`, hr);
+    const hrApps = hrAnalytics.json?.totals?.applications;
+    if (typeof hrApps === 'number' && hrApps > 0) ok('hr analytics 200', `applications=${hrApps}`);
+    else fail('hr analytics 200', `applications=${hrApps}`);
   } catch (e) {
     console.log(`  · skip hr: ${e.message.slice(0, 80)}`);
   }

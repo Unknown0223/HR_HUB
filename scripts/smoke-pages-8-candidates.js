@@ -135,8 +135,12 @@ async function main() {
   try {
     const hr = await login('hr@demo.local');
     ok('login hr');
-    await req('GET', '/api/recruitment/candidates', hr);
-    ok('hr list 200');
+    const hrList = await req('GET', '/api/recruitment/candidates', hr);
+    const hrRows = Array.isArray(hrList.json) ? hrList.json : [];
+    const adminList = await req('GET', '/api/recruitment/candidates', admin);
+    const adminRows = Array.isArray(adminList.json) ? adminList.json : [];
+    if (adminRows.length > 0 && hrRows.length === 0) fail('hr list 200', 'HR sees no candidates');
+    else ok('hr list 200', `count=${hrRows.length}`);
   } catch (e) {
     console.log(`  · skip hr: ${e.message.slice(0, 80)}`);
   }

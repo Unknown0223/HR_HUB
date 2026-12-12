@@ -32,6 +32,22 @@ export function runUnscoped<T>(fn: () => T | PromiseLike<T>): Promise<T> {
   return storage.run({ ...store, bypass: true }, () => Promise.resolve(fn()).then((v) => v));
 }
 
+/**
+ * Extra Prisma where for a scoped HR/manager request.
+ * Candidate rows stay visible: a funnel card exists before any employee card,
+ * and recruiting access is already limited by the page grant.
+ */
+export function scopeWhereForModel(
+  model: string,
+  hasEmployeeRelation: boolean,
+  scope: EmployeeScope,
+): object | null {
+  if (model === 'Employee') return scopedEmployeeWhere(scope);
+  if (model === 'Candidate') return null;
+  if (hasEmployeeRelation) return { employee: { is: scopedEmployeeWhere(scope) } };
+  return null;
+}
+
 export function scopedEmployeeWhere(scope: EmployeeScope): Prisma.EmployeeWhereInput {
   const { locationIds, employeeIds } = scope;
   if (!locationIds.length) return { id: { in: [] } };

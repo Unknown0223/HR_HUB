@@ -1,6 +1,6 @@
 import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
-import { currentEmployeeScope, scopedEmployeeWhere } from '../common/data-scope';
+import { currentEmployeeScope, scopeWhereForModel } from '../common/data-scope';
 
 const SCOPED_OPERATIONS = new Set([
   'findMany',
@@ -47,15 +47,9 @@ export class PrismaService
           async $allOperations({ model, operation, args, query }) {
             const scope = currentEmployeeScope();
             if (!scope || !SCOPED_OPERATIONS.has(operation)) return query(args);
-            if (model === 'Employee') {
-              return query(withExtraWhere(args, scopedEmployeeWhere(scope)) as typeof args);
-            }
-            if (MODELS_WITH_EMPLOYEE.has(model)) {
-              return query(
-                withExtraWhere(args, { employee: { is: scopedEmployeeWhere(scope) } }) as typeof args,
-              );
-            }
-            return query(args);
+            const extra = scopeWhereForModel(model, MODELS_WITH_EMPLOYEE.has(model), scope);
+            if (!extra) return query(args);
+            return query(withExtraWhere(args, extra) as typeof args);
           },
         },
       },
