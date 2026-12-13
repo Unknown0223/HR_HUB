@@ -9,8 +9,14 @@ describe('notification preferences', () => {
     assert.equal(categoryOf('attendance_arrival'), 'attendance');
     assert.equal(categoryOf('wage-change'), 'documents');
     assert.equal(categoryOf('news'), 'news');
+    assert.equal(categoryOf('learning'), 'learning');
+    assert.equal(categoryOf('attestation'), 'learning');
     assert.equal(categoryOf('something-new'), null);
     assert.equal(categoryOf(null), null);
+  });
+
+  it('learning notifications use the learning category', () => {
+    assert.equal(categoryOf('learning'), 'learning');
   });
 
   it('treats every category as on unless explicitly switched off', () => {
@@ -25,5 +31,10 @@ describe('notification preferences', () => {
     assert.equal(wantsNotification(meta, 'news'), false);
     assert.equal(wantsNotification(meta, undefined), true);
     assert.equal(wantsNotification(meta, 'something-new'), true);
+  });
+
+  it('does not deliver learning notices when learning is switched off', () => {
+    const meta = { notificationPrefs: { learning: false } };
+    assert.equal(wantsNotification(meta, 'learning'), false);
   });
 });

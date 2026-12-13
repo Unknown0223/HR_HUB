@@ -1,5 +1,5 @@
 /** OpenAI-compatible chat providers with a free tier. Base URLs end without a trailing slash. */
-export type ProviderKind = 'gemini' | 'groq' | 'openrouter' | 'github' | 'custom';
+export type ProviderKind = 'gemini' | 'groq' | 'openrouter' | 'anyrouter' | 'github' | 'custom';
 
 export type ProviderPreset = {
   kind: ProviderKind;
@@ -41,6 +41,15 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     envKey: 'OPENROUTER_API_KEY',
   },
   {
+    kind: 'anyrouter',
+    label: 'AnyRouter',
+    baseUrl: 'https://anyrouter.dev/api/v1',
+    defaultModel: 'anyrouter/auto',
+    keyUrl: 'https://anyrouter.dev/dashboard/keys',
+    note: 'Нужны credits или BYOK на anyrouter.dev. Модель anyrouter/auto подбирает маршрут сама.',
+    envKey: 'ANYROUTER_API_KEY',
+  },
+  {
     kind: 'github',
     label: 'GitHub Models',
     baseUrl: 'https://models.github.ai/inference',
@@ -67,6 +76,7 @@ const PREFERRED: Partial<Record<ProviderKind, RegExp[]>> = {
   gemini: [/^gemini-\d+(\.\d+)?-flash$/, /^gemini-\d+(\.\d+)?-flash-lite$/, /^gemini-\d+(\.\d+)?-pro$/],
   groq: [/gpt-oss-120b/, /llama-4-maverick/, /llama-4-scout/, /qwen3/, /gpt-oss-20b/, /llama-3\.3-70b/],
   openrouter: [/gemma-4-31b.*:free$/, /nemotron-3-super.*:free$/, /gpt-oss-120b:free$/, /gemma.*:free$/, /:free$/],
+  anyrouter: [/^anyrouter\/auto$/, /^anyrouter\/free$/, /^google\/gemma-4/, /^deepseek\//],
   github: [/gpt-4\.1-mini$/, /gpt-4o-mini$/, /gpt-4\.1$/],
 };
 

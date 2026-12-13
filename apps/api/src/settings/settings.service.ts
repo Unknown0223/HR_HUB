@@ -23,6 +23,9 @@ import {
   UpdateSystemSettingsDto,
   UpdateUserDto,
 } from './dto';
+import { attestationGrantFallback } from '../attestation/attestation-access';
+import { learningGrantFallback } from '../learning/learning-access';
+import { assignedGrantKeys } from './role-grant-keys';
 import { maskSecrets, secretPatch } from './integration-secrets';
 import { KNOWN_DICTIONARIES, KNOWN_INTEGRATIONS } from './known-dictionaries';
 import {
@@ -916,6 +919,9 @@ export class SettingsService {
     if (!configured) {
       return { bypass: true, allowed: [] as string[] };
     }
+    const grantKeys = assignedGrantKeys(grants, roleIds);
+    for (const href of attestationGrantFallback(user.role, grantKeys)) allowed.add(href);
+    for (const href of learningGrantFallback(user.role, grantKeys)) allowed.add(href);
     return { bypass: false, allowed: [...allowed] };
   }
 

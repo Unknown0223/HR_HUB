@@ -221,8 +221,8 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
   // Block routes the user is not granted (admins / unconfigured roles bypass).
   useEffect(() => {
-    if (!session || !access || access.bypass) return;
-    if (isHrefAllowed(pathname, search, access.allowed, false)) return;
+    if (!session || !access) return;
+    if (isHrefAllowed(pathname, search, access.allowed, access.bypass, session.user.role)) return;
     router.replace(homeHrefForRole(session.user.role, access.allowed));
   }, [session, access, pathname, search, router]);
 

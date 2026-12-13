@@ -452,7 +452,9 @@ function PersonnelChangesInner() {
         <div className={shared.pageHeaderText}>
           <h1 className={shared.pageTitle}>Кадровые изменения</h1>
           <p className={shared.pageSubtitle}>
-            Приём, выбытие, текучесть и ССЧ по периодам и подразделениям
+            {groupBy === 'position'
+              ? 'Приём, выбытие, текучесть и ССЧ по периодам и должностям'
+              : 'Приём, выбытие, текучесть и ССЧ по периодам и подразделениям'}
           </p>
         </div>
         <div className={shared.pageHeaderActions}>

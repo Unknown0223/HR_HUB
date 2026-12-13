@@ -1,11 +1,14 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  CompleteMultipartUploadCommand,
   CreateBucketCommand,
+  CreateMultipartUploadCommand,
   DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
   PutObjectCommand,
+  UploadPartCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
@@ -178,5 +181,90 @@ export class StorageService implements OnModuleInit {
       stream.on('end', () => resolve(Buffer.concat(chunks)));
       stream.on('error', reject);
     });
+  }
+
+  async createMultipartUpload(key: string, contentType: string): Promise<string> {
+    if (!this.ready) {
+      throw new Error('storage unavailable');
+    }
+    const res = await this.client.send(
+      new CreateMultipartUploadCommand({
+        Bucket: this.bucket,
+        Key: key,
+        ContentType: contentType,
+      }),
+    );
+    if (!res.UploadId) {
+      throw new Error('multipart upload failed');
+    }
+    return res.UploadId;
+  }
+
+  async uploadPart(
+    key: string,
+    uploadId: string,
+    partNumber: number,
+    body: Readable | Buffer,
+  ): Promise<string> {
+    if (!this.ready) {
+      throw new Error('storage unavailable');
+    }
+    const res = await this.client.send(
+      new UploadPartCommand({
+        Bucket: this.bucket,
+        Key: key,
+        UploadId: uploadId,
+        PartNumber: partNumber,
+        Body: body,
+      }),
+    );
+    if (!res.ETag) {
+      throw new Error('upload part failed');
+    }
+    return res.ETag;
+  }
+
+  async completeMultipartUpload(
+    key: string,
+    uploadId: string,
+    parts: { partNumber: number; etag: string }[],
+  ): Promise<void> {
+    if (!this.ready) {
+      throw new Error('storage unavailable');
+    }
+    await this.client.send(
+      new CompleteMultipartUploadCommand({
+        Bucket: this.bucket,
+        Key: key,
+        UploadId: uploadId,
+        MultipartUpload: {
+          Parts: parts
+            .slice()
+            .sort((a, b) => a.partNumber - b.partNumber)
+            .map((p) => ({ ETag: p.etag, PartNumber: p.partNumber })),
+        },
+      }),
+    );
+  }
+
+  async openObjectStream(key: string): Promise<{
+    stream: Readable;
+    contentType: string | undefined;
+    contentLength: number | undefined;
+  } | null> {
+    if (!this.ready) return null;
+    try {
+      const res = await this.client.send(
+        new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+      );
+      if (!res.Body) return null;
+      return {
+        stream: res.Body as Readable,
+        contentType: res.ContentType,
+        contentLength: res.ContentLength,
+      };
+    } catch {
+      return null;
+    }
   }
 }

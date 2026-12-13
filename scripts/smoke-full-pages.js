@@ -661,6 +661,7 @@ async function main() {
     '/api/mobile/v1/notifications',
     '/api/notifications',
     '/api/notifications/unread-count',
+    '/api/dashboard/overview',
     '/api/dashboard/stats',
     '/api/users',
     '/api/employees',

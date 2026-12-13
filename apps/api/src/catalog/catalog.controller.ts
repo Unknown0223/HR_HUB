@@ -2323,11 +2323,11 @@ export class CatalogController {
   ) {
     const tenantId = await this.guardHardenedRead(t, user, 'position-schedules');
     const { buffer, filename } = await this.catalog.downloadScheduleTemplate(tenantId, {
-      resource: 'position-schedules',
-      month,
-      documentId,
-      divisionId,
-      fillOnlyWithEmployees: fillOnlyWithEmployees !== '0' && fillOnlyWithEmployees !== 'false',
+        resource: 'position-schedules',
+        month,
+        documentId,
+        divisionId,
+        fillOnlyWithEmployees: fillOnlyWithEmployees !== '0' && fillOnlyWithEmployees !== 'false',
     });
     return sendExcelAttachment(res, buffer, filename);
   }

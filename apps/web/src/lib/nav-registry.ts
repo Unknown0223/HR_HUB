@@ -17,6 +17,8 @@ export type NavSectionId =
   | 'org'
   | 'attendance'
   | 'schedules'
+  | 'learning'
+  | 'attestation'
   | 'requests'
   | 'payroll'
   | 'payments'
@@ -268,6 +270,61 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
+    id: 'learning',
+    label: 'Обучение',
+    faIcon: 'fa-graduation-cap',
+    prefixes: ['/learning'],
+    groups: [
+      {
+        id: 'learning',
+        title: 'Обучение',
+        items: [
+          { id: 'learning-courses', label: 'Курсы', href: '/learning/courses', faIcon: 'fa-book-open' },
+          { id: 'learning-students', label: 'Ученики', href: '/learning/students', faIcon: 'fa-user-graduate' },
+          { id: 'learning-progress', label: 'Прогресс', href: '/learning/progress', faIcon: 'fa-chart-line' },
+          { id: 'learning-certificates', label: 'Сертификаты', href: '/learning/certificates', faIcon: 'fa-certificate' },
+          {
+            id: 'learning-schedule',
+            label: 'Расписание тренингов',
+            href: '/learning/schedule',
+            faIcon: 'fa-calendar-week',
+          },
+          { id: 'learning-my-courses', label: 'Мои курсы', href: '/learning/my-courses', faIcon: 'fa-book-reader' },
+          {
+            id: 'learning-my-certificates',
+            label: 'Мои сертификаты',
+            href: '/learning/my-certificates',
+            faIcon: 'fa-award',
+          },
+          {
+            id: 'learning-my-schedule',
+            label: 'Моё расписание',
+            href: '/learning/my-schedule',
+            faIcon: 'fa-calendar-alt',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'attestation',
+    label: 'Аттестация',
+    faIcon: 'fa-clipboard-check',
+    prefixes: ['/attestation'],
+    groups: [
+      {
+        id: 'attestation',
+        title: 'Аттестация',
+        items: [
+          { id: 'attestation-exams', label: 'Экзамены', href: '/attestation/exams', faIcon: 'fa-file-alt' },
+          { id: 'attestation-assign', label: 'Назначение экзаменов', href: '/attestation/assign', faIcon: 'fa-user-check' },
+          { id: 'attestation-results', label: 'Результаты', href: '/attestation/results', faIcon: 'fa-chart-bar' },
+          { id: 'attestation-my', label: 'Мои экзамены', href: '/attestation/my', faIcon: 'fa-pen' },
+        ],
+      },
+    ],
+  },
+  {
     id: 'requests',
     label: 'Заявки',
     faIcon: 'fa-inbox',
@@ -394,12 +451,12 @@ export const NAV_SECTIONS: NavSection[] = [
           { id: 'year-summary', label: 'Итоги года', href: '/catalog/year-summary', faIcon: 'fa-chart-area' },
           { id: 'dismissal-analytics', label: 'Причины увольнений', href: '/catalog/dismissal-analytics', faIcon: 'fa-chart-line' },
           { id: 'turnover', label: 'Текучесть кадров', href: '/offboarding/turnover', faIcon: 'fa-chart-line' },
-          { id: 'personnel-changes', label: 'Кадровые изменения', href: '/catalog/personnel-changes', faIcon: 'fa-exchange-alt' },
           {
-            id: 'personnel-moves',
-            label: 'Кадровые перемещения',
-            href: '/catalog/personnel-changes?groupBy=position',
-            faIcon: 'fa-chart-bar',
+            id: 'personnel-changes',
+            label: 'Кадровые изменения',
+            href: '/catalog/personnel-changes',
+            faIcon: 'fa-exchange-alt',
+            aliases: ['/catalog/personnel-changes?groupBy=position'],
           },
         ],
       },

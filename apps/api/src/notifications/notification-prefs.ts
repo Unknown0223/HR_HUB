@@ -42,6 +42,12 @@ export const NOTIFICATION_CATEGORIES = [
     hint: 'Годовщины работы, конец испытательного срока, рекомендации по повышению оклада',
     entities: ['tenure', 'salary-recommendation'],
   },
+  {
+    id: 'learning',
+    label: 'Обучение',
+    hint: 'Назначенные курсы и обучение',
+    entities: ['learning', 'attestation'],
+  },
 ] as const;
 
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number]['id'];

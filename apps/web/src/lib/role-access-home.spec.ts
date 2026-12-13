@@ -47,6 +47,62 @@ describe('homeHrefForRole', () => {
   });
 });
 
+describe('isHrefAllowed personnel changes', () => {
+  it('opens the page for the old position grant', () => {
+    const allowed = ['/catalog/personnel-changes?groupBy=position'];
+    assert.equal(isHrefAllowed('/catalog/personnel-changes', '', allowed, false), true);
+    assert.equal(isHrefAllowed('/catalog/personnel-changes', '?groupBy=position', allowed, false), true);
+    assert.equal(isHrefAllowed('/catalog/year-summary', '', allowed, false), false);
+  });
+});
+
+describe('isHrefAllowed new pages', () => {
+  it('opens turnover from the dismissal analytics grant and personnel changes from its own grant', () => {
+    assert.equal(isHrefAllowed('/offboarding/turnover', '', ['/catalog/dismissal-analytics'], false, 'hr'), true);
+    assert.equal(isHrefAllowed('/offboarding/turnover', '', ['/offboarding/turnover'], false, 'hr'), true);
+    assert.equal(isHrefAllowed('/catalog/personnel-changes', '', ['/catalog/personnel-changes'], false, 'hr'), true);
+    assert.equal(isHrefAllowed('/catalog/personnel-changes', '', ['/catalog/dismissal-analytics'], false, 'hr'), false);
+  });
+});
+
+describe('isHrefAllowed learning', () => {
+  it('allows a granted HR courses path when role is passed', () => {
+    const allowed = ['/learning/courses'];
+    assert.equal(
+      isHrefAllowed('/learning/courses', '', allowed, false, 'hr'),
+      true,
+    );
+    assert.equal(
+      isHrefAllowed('/learning/courses/abc', '', allowed, false, 'hr'),
+      true,
+    );
+  });
+
+  it('denies a granted courses path for employee even with grant', () => {
+    const allowed = ['/learning/courses'];
+    assert.equal(
+      isHrefAllowed('/learning/courses', '', allowed, false, 'employee'),
+      false,
+    );
+  });
+
+  it('keeps the learning role gate when page grants are bypassed', () => {
+    assert.equal(isHrefAllowed('/learning/courses', '', [], true, 'employee'), false);
+    assert.equal(isHrefAllowed('/learning/my-courses', '', [], true, 'employee'), true);
+    assert.equal(isHrefAllowed('/learning/courses', '', [], true, 'hr'), true);
+  });
+});
+
+describe('isHrefAllowed attestation', () => {
+  it('keeps the attestation role gate when page grants are bypassed', () => {
+    assert.equal(isHrefAllowed('/attestation/exams', '', [], true, 'employee'), false);
+    assert.equal(isHrefAllowed('/attestation/my', '', [], true, 'employee'), true);
+    assert.equal(isHrefAllowed('/attestation/exams', '', [], true, 'hr'), true);
+    assert.equal(isHrefAllowed('/attestation/exams', '', [], true, 'manager'), false);
+    assert.equal(isHrefAllowed('/attestation/results', '', [], true, 'manager'), true);
+  });
+});
+
 describe('isHrefAllowed recruitment applications', () => {
   it('opens the applications table from a candidates grant', () => {
     assert.equal(isHrefAllowed('/catalog/applications', '', ['/catalog/candidates'], false), true);

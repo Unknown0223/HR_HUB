@@ -87,8 +87,7 @@ export const REPORTS: ReportDefinition[] = [
   { id: 'division-stats', category: 'analytics', href: '/catalog/division-stats', faIcon: 'fa-chart-area', title: 'Статистика работы подразделений', description: 'Открытие и закрытие подразделений, соответствие режиму работы' },
   { id: 'year-summary', category: 'analytics', href: '/catalog/year-summary', faIcon: 'fa-calendar-alt', title: 'Итоги года', description: 'Численность, текучесть, посещаемость и ФОТ в одном дашборде' },
   { id: 'dismissal-analytics', category: 'analytics', href: '/catalog/dismissal-analytics', faIcon: 'fa-chart-pie', title: 'Причины увольнений', description: 'Аналитика выбытия персонала: подразделения, должности, стаж и направления ухода' },
-  { id: 'personnel-changes', category: 'analytics', href: '/catalog/personnel-changes', faIcon: 'fa-user-edit', title: 'Кадровые изменения', description: 'Приём, выбытие, текучесть и ССЧ по периодам и подразделениям', keywords: ['текучесть'] },
-  { id: 'personnel-changes-position', category: 'analytics', href: '/catalog/personnel-changes?groupBy=position', faIcon: 'fa-people-arrows', title: 'Кадровые перемещения', description: 'Кадровые изменения в разрезе должностей' },
+  { id: 'personnel-changes', category: 'analytics', href: '/catalog/personnel-changes', faIcon: 'fa-user-edit', title: 'Кадровые изменения', description: 'Приём, выбытие, текучесть и ССЧ по периодам, подразделениям и должностям', keywords: ['текучесть'] },
 
   // Быстрые отчёты (/reports tabs)
   { id: 'quick-overview', category: 'quick', href: '/reports?tab=overview', faIcon: 'fa-tachometer-alt', title: 'Сводная панель', description: 'Активные сотрудники, отметки за сегодня, ожидающие заявки и проблемные отметки' },

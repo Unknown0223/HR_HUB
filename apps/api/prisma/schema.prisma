@@ -309,6 +309,26 @@ model Tenant {
   deviceCredentialVault         DeviceCredentialVault[]
   deviceCredentialAudits        DeviceCredentialAudit[]
   employeeJoinRequests          EmployeeJoinRequest[]
+  learningCourses               LearningCourse[]
+  learningModules               LearningModule[]
+  learningLessons               LearningLesson[]
+  learningBlocks                LearningBlock[]
+  learningQuestions             LearningQuestion[]
+  learningAssignments           LearningAssignment[]
+  learningLessonProgress        LearningLessonProgress[]
+  learningAttempts              LearningAttempt[]
+  learningCertificateSettings   LearningCertificateSettings?
+  learningCertificates          LearningCertificate[]
+  learningCertificateCounter    LearningCertificateCounter?
+  learningScheduleMonths        LearningScheduleMonth[]
+  learningScheduleSessions      LearningScheduleSession[]
+  attestationExams              AttestationExam[]
+  attestationBlocks             AttestationBlock[]
+  attestationQuestions          AttestationQuestion[]
+  attestationAssignments        AttestationAssignment[]
+  attestationAttempts           AttestationAttempt[]
+  attestationMonthScores        AttestationMonthScore[]
+  attestationYearClears         AttestationYearClear[]
 
   @@map("tenants")
 }
@@ -675,6 +695,11 @@ model Employee {
   bitrixLink                    BitrixUserLink?
   salaryRecommendations         SalaryRecommendation[]
   tenureEvents                  TenureEvent[]
+  learningAssignments           LearningAssignment[]
+  learningCertificates          LearningCertificate[]
+  attestationAssignments        AttestationAssignment[]
+  attestationAttempts           AttestationAttempt[]
+  attestationMonthScores        AttestationMonthScore[]
 
   @@unique([tenantId, tabNumber])
   @@index([tenantId])
@@ -4059,7 +4084,7 @@ model AiAttachment {
 model AiProvider {
   id         String    @id @default(uuid()) @db.Uuid
   tenantId   String    @map("tenant_id") @db.Uuid
-  /// gemini | groq | openrouter | cerebras | mistral | github | custom
+  /// gemini | groq | openrouter | anyrouter | github | custom
   kind       String
   label      String
   baseUrl    String    @map("base_url")
@@ -4480,4 +4505,449 @@ model EmployeeJoinRequest {
   @@index([tenantId, inviteCode])
   @@index([telegramUserId])
   @@map("employee_join_requests")
+}
+
+enum LearningCourseStatus {
+  draft
+  published
+}
+
+enum LearningBlockKind {
+  video
+  presentation
+  material
+  markdown
+}
+
+/// HR learning course (Обучение).
+model LearningCourse {
+  id          String               @id @default(uuid()) @db.Uuid
+  tenantId    String               @map("tenant_id") @db.Uuid
+  title       String
+  description String               @default("")
+  category    String?
+  sortOrder   Int                  @default(0) @map("sort_order")
+  coverKey    String?              @map("cover_key")
+  status      LearningCourseStatus @default(draft)
+  createdAt   DateTime             @default(now()) @map("created_at")
+  updatedAt   DateTime             @updatedAt @map("updated_at")
+
+  tenant      Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  modules     LearningModule[]
+  assignments LearningAssignment[]
+  certificates LearningCertificate[]
+
+  @@index([tenantId, status, sortOrder])
+  @@map("learning_courses")
+}
+
+model LearningModule {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  courseId  String   @map("course_id") @db.Uuid
+  title     String
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  tenant  Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  course  LearningCourse   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons LearningLesson[]
+
+  @@index([courseId, sortOrder])
+  @@index([tenantId])
+  @@map("learning_modules")
+}
+
+model LearningLesson {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  moduleId  String   @map("module_id") @db.Uuid
+  title     String   @default("")
+  sortOrder Int      @default(0) @map("sort_order")
+  required  Boolean  @default(true)
+  passScore Int      @default(70) @map("pass_score")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  tenant    Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  module    LearningModule           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  blocks    LearningBlock[]
+  questions LearningQuestion[]
+  progress  LearningLessonProgress[]
+  attempts  LearningAttempt[]
+
+  @@index([moduleId, sortOrder])
+  @@index([tenantId])
+  @@map("learning_lessons")
+}
+
+model LearningBlock {
+  id          String            @id @default(uuid()) @db.Uuid
+  tenantId    String            @map("tenant_id") @db.Uuid
+  lessonId    String            @map("lesson_id") @db.Uuid
+  kind        LearningBlockKind
+  sortOrder   Int               @default(0) @map("sort_order")
+  fileKey     String?           @map("file_key")
+  fileName    String?           @map("file_name")
+  contentType String?           @map("content_type")
+  fileSize    Int?              @map("file_size")
+  markdown    String?
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  tenant Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lesson LearningLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@index([lessonId, sortOrder])
+  @@index([tenantId])
+  @@map("learning_blocks")
+}
+
+model LearningQuestion {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  lessonId  String   @map("lesson_id") @db.Uuid
+  prompt    String
+  points    Int      @default(1)
+  sortOrder Int      @default(0) @map("sort_order")
+  /// [{ id, text, correct }] — exactly one option has correct: true
+  options   Json
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lesson LearningLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@index([lessonId, sortOrder])
+  @@index([tenantId])
+  @@map("learning_questions")
+}
+
+/// One row per employee and course; `removedAt` null while the assignment is active.
+model LearningAssignment {
+  id              String    @id @default(uuid()) @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  courseId        String    @map("course_id") @db.Uuid
+  employeeId      String    @map("employee_id") @db.Uuid
+  progressPercent Int       @default(0) @map("progress_percent")
+  completed       Boolean   @default(false)
+  lastActivityAt  DateTime? @map("last_activity_at")
+  removedAt       DateTime? @map("removed_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  tenant   Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  course   LearningCourse           @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  employee Employee                 @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  progress LearningLessonProgress[]
+  attempts LearningAttempt[]
+
+  @@unique([tenantId, courseId, employeeId])
+  @@index([tenantId, courseId])
+  @@index([tenantId, employeeId, removedAt])
+  @@map("learning_assignments")
+}
+
+model LearningLessonProgress {
+  id           String    @id @default(uuid()) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  assignmentId String    @map("assignment_id") @db.Uuid
+  lessonId     String    @map("lesson_id") @db.Uuid
+  viewedAt     DateTime? @map("viewed_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  tenant     Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  assignment LearningAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  lesson     LearningLesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([assignmentId, lessonId])
+  @@index([tenantId])
+  @@map("learning_lesson_progress")
+}
+
+model LearningAttempt {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  assignmentId  String   @map("assignment_id") @db.Uuid
+  lessonId      String   @map("lesson_id") @db.Uuid
+  scorePercent  Int      @map("score_percent")
+  passed        Boolean
+  /// [{ questionId, optionId }]
+  answers       Json
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  tenant     Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  assignment LearningAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  lesson     LearningLesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@index([assignmentId, lessonId, createdAt])
+  @@index([tenantId])
+  @@map("learning_attempts")
+}
+
+/// One settings row per company (certificate layout).
+model LearningCertificateSettings {
+  tenantId              String   @id @map("tenant_id") @db.Uuid
+  title                 String   @default("")
+  subtitle              String   @default("")
+  intro                 String   @default("")
+  nameCourseText        String   @default("") @map("name_course_text")
+  organization          String   @default("")
+  leftSignature         String   @default("") @map("left_signature")
+  rightSignature        String   @default("") @map("right_signature")
+  topRightNote          String?  @map("top_right_note")
+  showAverageScore      Boolean  @default(true) @map("show_average_score")
+  scoreLabel            String   @default("") @map("score_label")
+  showCertificateNumber Boolean  @default(true) @map("show_certificate_number")
+  numberPrefix          String   @default("") @map("number_prefix")
+  colors                Json?
+  logoKey               String?  @map("logo_key")
+  logoUrl               String?  @map("logo_url")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("learning_certificate_settings")
+}
+
+/// Issued once per employee and course at first completion.
+model LearningCertificate {
+  id                String   @id @default(uuid()) @db.Uuid
+  tenantId          String   @map("tenant_id") @db.Uuid
+  employeeId        String   @map("employee_id") @db.Uuid
+  courseId          String   @map("course_id") @db.Uuid
+  certificateNumber String   @map("certificate_number")
+  issuedAt          DateTime @default(now()) @map("issued_at")
+  employeeName      String   @map("employee_name")
+  courseTitle       String   @map("course_title")
+  scorePercent      Int?     @map("score_percent")
+  settingsSnapshot  Json     @map("settings_snapshot")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  tenant   Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee Employee       @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  course   LearningCourse @relation(fields: [courseId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, employeeId, courseId])
+  @@unique([tenantId, certificateNumber])
+  @@index([tenantId, employeeId])
+  @@map("learning_certificates")
+}
+
+/// Next certificate sequence per company.
+model LearningCertificateCounter {
+  tenantId   String @id @map("tenant_id") @db.Uuid
+  nextNumber Int    @default(1) @map("next_number")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("learning_certificate_counters")
+}
+
+model LearningScheduleMonth {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  year      Int
+  month     Int
+  visible   Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  tenant   Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sessions LearningScheduleSession[]
+
+  @@unique([tenantId, year, month])
+  @@index([tenantId, visible])
+  @@map("learning_schedule_months")
+}
+
+model LearningScheduleSession {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  monthId     String   @map("month_id") @db.Uuid
+  weekNumber  Int      @map("week_number")
+  weekday     String
+  sessionDate DateTime @map("session_date") @db.Date
+  time        String?
+  location    String?
+  topic       String
+  audience    String   @default("Торговые представители")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  month  LearningScheduleMonth @relation(fields: [monthId], references: [id], onDelete: Cascade)
+
+  @@index([monthId, sessionDate])
+  @@index([tenantId])
+  @@map("learning_schedule_sessions")
+}
+
+enum AttestationExamType {
+  monthly
+  quarterly
+}
+
+enum AttestationQuestionType {
+  single
+  multiple
+  true_false
+  text
+  number
+  video
+}
+
+enum AttestationAttemptStatus {
+  in_progress
+  pending_review
+  finished
+}
+
+model AttestationExam {
+  id           String              @id @default(uuid()) @db.Uuid
+  tenantId     String              @map("tenant_id") @db.Uuid
+  title        String
+  description  String              @default("")
+  examType     AttestationExamType @map("exam_type")
+  passScore    Int                 @default(70) @map("pass_score")
+  timeLimitMin Int?                @map("time_limit_min")
+  isActive     Boolean             @default(false) @map("is_active")
+  createdAt    DateTime            @default(now()) @map("created_at")
+  updatedAt    DateTime            @updatedAt @map("updated_at")
+
+  tenant      Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  blocks      AttestationBlock[]
+  questions   AttestationQuestion[]
+  assignments AttestationAssignment[]
+  attempts    AttestationAttempt[]
+
+  @@index([tenantId])
+  @@map("attestation_exams")
+}
+
+model AttestationBlock {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  examId       String   @map("exam_id") @db.Uuid
+  title        String
+  description  String   @default("")
+  displayOrder Int      @default(0) @map("display_order")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  tenant    Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  exam      AttestationExam        @relation(fields: [examId], references: [id], onDelete: Cascade)
+  questions AttestationQuestion[]
+
+  @@index([examId, displayOrder])
+  @@index([tenantId])
+  @@map("attestation_blocks")
+}
+
+model AttestationQuestion {
+  id           String                   @id @default(uuid()) @db.Uuid
+  tenantId     String                   @map("tenant_id") @db.Uuid
+  examId       String                   @map("exam_id") @db.Uuid
+  blockId      String                   @map("block_id") @db.Uuid
+  questionText String                   @map("question_text")
+  questionType AttestationQuestionType  @map("question_type")
+  options      Json
+  correct      Json
+  points       Int                      @default(1)
+  displayOrder Int                      @default(0) @map("display_order")
+  imageKey     String?                  @map("image_key")
+  explanation  String                   @default("")
+  createdAt    DateTime                 @default(now()) @map("created_at")
+  updatedAt    DateTime                 @updatedAt @map("updated_at")
+
+  tenant Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  exam   AttestationExam  @relation(fields: [examId], references: [id], onDelete: Cascade)
+  block  AttestationBlock @relation(fields: [blockId], references: [id], onDelete: Cascade)
+
+  @@index([blockId, displayOrder])
+  @@index([examId])
+  @@index([tenantId])
+  @@map("attestation_questions")
+}
+
+model AttestationAssignment {
+  id         String    @id @default(uuid()) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  examId     String    @map("exam_id") @db.Uuid
+  employeeId String    @map("employee_id") @db.Uuid
+  deadline   DateTime?
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  tenant   Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  exam     AttestationExam      @relation(fields: [examId], references: [id], onDelete: Cascade)
+  employee Employee             @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  attempts AttestationAttempt[]
+
+  @@unique([tenantId, examId, employeeId])
+  @@index([tenantId, employeeId])
+  @@map("attestation_assignments")
+}
+
+model AttestationAttempt {
+  id           String                    @id @default(uuid()) @db.Uuid
+  tenantId     String                    @map("tenant_id") @db.Uuid
+  assignmentId String                    @map("assignment_id") @db.Uuid
+  examId       String                    @map("exam_id") @db.Uuid
+  employeeId   String                    @map("employee_id") @db.Uuid
+  status       AttestationAttemptStatus  @default(in_progress)
+  answers      Json
+  reviewPoints Json                      @map("review_points")
+  flags        Json
+  scorePercent Float?                    @map("score_percent")
+  passed       Boolean                   @default(false)
+  timedOut     Boolean                   @default(false) @map("timed_out")
+  startedAt    DateTime                  @default(now()) @map("started_at")
+  finishedAt   DateTime?                 @map("finished_at")
+  createdAt    DateTime                  @default(now()) @map("created_at")
+  updatedAt    DateTime                  @updatedAt @map("updated_at")
+
+  tenant     Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  assignment AttestationAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  exam       AttestationExam       @relation(fields: [examId], references: [id], onDelete: Cascade)
+  employee   Employee              @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, employeeId])
+  @@index([assignmentId, startedAt])
+  @@index([examId, finishedAt])
+  @@map("attestation_attempts")
+}
+
+model AttestationMonthScore {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  year       Int
+  month      Int
+  score      Float?
+  skipped    Boolean  @default(false)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, employeeId, year, month])
+  @@index([tenantId, year])
+  @@map("attestation_month_scores")
+}
+
+model AttestationYearClear {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  year      Int
+  clearedAt DateTime @default(now()) @map("cleared_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, year])
+  @@map("attestation_year_clears")
 }

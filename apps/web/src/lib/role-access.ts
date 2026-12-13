@@ -3,6 +3,8 @@
  * Grant keys look like `/employees::*`, `/divisions?tab=divisions::*`.
  */
 
+import { attestationHrefAllowed } from './attestation-nav';
+import { learningHrefAllowed } from './learning-nav';
 import { NAV_SECTIONS } from './nav-registry';
 import { REPORTS } from './reports-registry';
 
@@ -60,6 +62,31 @@ export function canMutateEmployees(role?: string | null) {
 /** Raise rules + decisions on /tenure (managers never write). */
 export function canMutateTenure(role?: string | null) {
   return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Обучение — курсы, назначения, сертификаты, расписание (HR/admins). */
+export function canMutateLearning(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Аттестация — экзамены, назначение, проверка, импорт (HR/admins). */
+export function canMutateAttestation(role?: string | null) {
+  return Boolean(role && EMPLOYEE_MUTATE_ROLES.has(role));
+}
+
+/** Назначения обучения — HR/admins only. */
+export function canMutateLearningAssignments(role?: string | null) {
+  return canMutateLearning(role);
+}
+
+/** Прогресс обучения — HR, admins, managers. */
+export function canReadLearningProgressPage(role?: string | null) {
+  return (
+    role === 'platform_admin' ||
+    role === 'tenant_admin' ||
+    role === 'hr' ||
+    role === 'manager'
+  );
 }
 
 /** Физические лица create/edit/bulk — HR/admins; managers read-only. */
@@ -536,13 +563,21 @@ export function homeHrefForRole(role?: string | null, allowed: string[] = []) {
   return first?.split('?')[0] || '/ai-assistant';
 }
 
+function learningGrantAllowed(pathname: string, authRole?: string | null): boolean {
+  if (pathname.startsWith('/attestation')) return attestationHrefAllowed(pathname, authRole);
+  if (!pathname.startsWith('/learning')) return true;
+  return learningHrefAllowed(pathname, authRole);
+}
+
 /** True if current location is covered by an allowed grant href. */
 export function isHrefAllowed(
   pathname: string,
   search: string,
   allowed: string[],
   bypass: boolean,
+  authRole?: string | null,
 ): boolean {
+  if (!learningGrantAllowed(pathname, authRole)) return false;
   if (bypass) return true;
   // Fallback landing so a locked user is never stuck on a blank shell.
   if (pathname === '/dashboard' || pathname === '/') return true;
@@ -557,6 +592,13 @@ export function isHrefAllowed(
   if (pathname === '/offboarding/turnover' && allowed.some((h) => h.split('?')[0] === '/catalog/dismissal-analytics')) {
     return true;
   }
+  // The old Кадровые перемещения grant is the same personnel-changes page.
+  if (
+    pathname === '/catalog/personnel-changes' &&
+    allowed.some((h) => h.split('?')[0] === '/catalog/personnel-changes')
+  ) {
+    return true;
+  }
 
   const qs = search.startsWith('?') ? search.slice(1) : search;
   const have = new URLSearchParams(qs);
@@ -565,7 +607,7 @@ export function isHrefAllowed(
     const [path, wantQs] = href.split('?');
     const nested = path !== '/' && !EXACT_GRANTS.has(path) && pathname.startsWith(path + '/');
     if (pathname !== path && !nested) continue;
-    if (!wantQs) return true;
+    if (!wantQs) return learningGrantAllowed(pathname, authRole);
     const want = new URLSearchParams(wantQs);
     let ok = true;
     for (const [k, v] of want.entries()) {
@@ -574,20 +616,23 @@ export function isHrefAllowed(
         break;
       }
     }
-    if (ok) return true;
+    if (ok) return learningGrantAllowed(pathname, authRole);
   }
-  return reportHubAllowed(pathname, have, allowed) || accessHubAllowed(pathname, allowed);
+  return (
+    reportHubAllowed(pathname, have, allowed, authRole) ||
+    accessHubAllowed(pathname, allowed, authRole)
+  );
 }
 
 /** The /access overview opens for anyone granted at least one page of the access section. */
-function accessHubAllowed(pathname: string, allowed: string[]) {
+function accessHubAllowed(pathname: string, allowed: string[], authRole?: string | null) {
   if (pathname !== '/access') return false;
   const section = NAV_SECTIONS.find((s) => s.id === 'access');
   return (section?.groups ?? []).some((g) =>
     g.items.some((i) => {
       if (i.href === '/access') return false;
       const [path, qs] = i.href.split('?');
-      return isHrefAllowed(path, qs ? `?${qs}` : '', allowed, false);
+      return isHrefAllowed(path, qs ? `?${qs}` : '', allowed, false, authRole);
     }),
   );
 }
@@ -597,13 +642,18 @@ function accessHubAllowed(pathname: string, allowed: string[]) {
  * report in scope; the hub itself lists only the granted reports. Quick-report tabs
  * (`?tab=`) still need the `/reports` grant.
  */
-function reportHubAllowed(pathname: string, have: URLSearchParams, allowed: string[]) {
+function reportHubAllowed(
+  pathname: string,
+  have: URLSearchParams,
+  allowed: string[],
+  authRole?: string | null,
+) {
   if (pathname !== '/reports' || have.has('tab')) return false;
   const category = have.get('category');
   return REPORTS.some((r) => {
     if (r.category === 'quick' || (category && r.category !== category)) return false;
     const [path, qs] = r.href.split('?');
-    return isHrefAllowed(path, qs ? `?${qs}` : '', allowed, false);
+    return isHrefAllowed(path, qs ? `?${qs}` : '', allowed, false, authRole);
   });
 }
 
@@ -626,12 +676,15 @@ export function filterMegaItems<T extends { href: string; badge?: string }>(
 ): T[] {
   return items.filter((i) => {
     if (i.badge === 'platform' && authRole !== 'platform_admin') return false;
+    if (!learningHrefAllowed(i.href, authRole)) return false;
+    if (!attestationHrefAllowed(i.href, authRole)) return false;
     if (!access || access.bypass) return true;
     return isHrefAllowed(
       i.href.split('?')[0],
       i.href.includes('?') ? `?${i.href.split('?')[1]}` : '',
       access.allowed,
       false,
+      authRole,
     );
   });
 }

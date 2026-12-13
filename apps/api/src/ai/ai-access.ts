@@ -39,7 +39,27 @@ export function pagesForApi(apiPath: string): string[] | 'always' {
   const segs = apiPath.split('/').filter(Boolean).slice(1);
   const [first, second] = segs;
   if (!first) return [];
+  if (first === 'me' && second === 'learning') {
+    const third = segs[2];
+    if (third === 'certificates') return ['/learning/my-certificates'];
+    if (third === 'schedule') return ['/learning/my-schedule'];
+    if (third === 'files') return ['/learning/my-courses', '/learning/my-certificates'];
+    return ['/learning/my-courses'];
+  }
+  if (first === 'me' && second === 'attestation') return ['/attestation/my'];
   if (ALWAYS.includes(first)) return 'always';
+  if (first === 'learning') {
+    if (second === 'progress') return ['/learning/progress'];
+    if (second === 'students' || second === 'assignments') return ['/learning/students'];
+    if (second === 'certificates' || second === 'certificate-settings') return ['/learning/certificates'];
+    if (second === 'schedule') return ['/learning/schedule'];
+    return ['/learning/courses'];
+  }
+  if (first === 'attestation') {
+    if (second === 'assign') return ['/attestation/assign'];
+    if (second === 'results') return ['/attestation/results'];
+    return ['/attestation/exams'];
+  }
   if (FIXED_ALWAYS_PATHS[first]) return FIXED_ALWAYS_PATHS[first];
   if (first === 'recruitment') {
     if (second === 'analytics') return ['/catalog/recruitment-analytics'];

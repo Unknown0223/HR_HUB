@@ -7,10 +7,12 @@
     "build": "next build",
     "start": "sh -c 'next start -H 0.0.0.0 -p ${PORT:-3001}'",
     "lint": "node -e \"console.log('Web ESLint deferred (no eslint-config-next); CI typecheck is authoritative.'); process.exit(0)\"",
-    "test": "npx --yes tsx --test src/lib/nav-turnover.spec.ts src/lib/role-access-home.spec.ts src/lib/apply-form.spec.ts src/lib/vacancy-view.spec.ts src/lib/candidate-score.spec.ts src/lib/assistant-mark.spec.ts \"src/app/(app)/catalog/reports/attendance-overview/settings.spec.ts\" \"src/app/(app)/catalog/applications/card-location.spec.ts\""
+    "test": "npx --yes tsx --test src/lib/access-catalog.spec.ts src/lib/nav-turnover.spec.ts src/lib/role-access-home.spec.ts src/lib/learning-nav.spec.ts src/lib/attestation-nav.spec.ts src/lib/learning-study-file.spec.ts src/lib/learning-cover.spec.ts src/lib/learning-progress-view.spec.ts src/lib/learning-certificate-view.spec.ts src/lib/learning-schedule-view.spec.ts src/lib/apply-form.spec.ts src/lib/vacancy-view.spec.ts src/lib/candidate-score.spec.ts src/lib/assistant-mark.spec.ts \"src/app/(app)/catalog/reports/attendance-overview/settings.spec.ts\" \"src/app/(app)/catalog/applications/card-location.spec.ts\""
   },
   "dependencies": {
     "exceljs": "^4.4.0",
+    "jszip": "^3.10.2",
+    "mammoth": "^1.13.1",
     "next": "^15.1.6",
     "pptxgenjs": "^4.0.1",
     "react": "^19.0.0",

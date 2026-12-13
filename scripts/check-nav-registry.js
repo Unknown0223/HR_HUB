@@ -99,7 +99,10 @@ for (const [p, hrefs] of byPath) {
   if (hrefs.length > 1) info.push(`query variants of ${p}: ${hrefs.join(', ')}`);
 }
 
-const grantable = new Set([...NAV_ITEMS.map((i) => i.href), ...reportHrefs]);
+const grantable = new Set([
+  ...NAV_ITEMS.flatMap((i) => [i.href, ...(i.aliases || [])]),
+  ...reportHrefs,
+]);
 for (const href of legacy) {
   if (!grantable.has(href)) errors.push(`legacy roleAccess key lost: ${href}`);
 }

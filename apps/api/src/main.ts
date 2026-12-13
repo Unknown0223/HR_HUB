@@ -21,6 +21,10 @@ async function bootstrap() {
     '/api/attendance/hikvision/events',
     express.raw({ type: () => true, limit: bodyLimit }),
   );
+  app.use(
+    '/api/learning/uploads',
+    express.raw({ type: 'application/octet-stream', limit: '9mb' }),
+  );
   app.useBodyParser('json', { limit: bodyLimit });
   app.useBodyParser('urlencoded', { limit: bodyLimit, extended: true });
 
